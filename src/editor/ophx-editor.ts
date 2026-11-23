@@ -7,8 +7,8 @@ import { Table } from '@tiptap/extension-table'
 import { TableRow } from '@tiptap/extension-table-row'
 import { TableHeader } from '@tiptap/extension-table-header'
 import { TableCell } from '@tiptap/extension-table-cell'
-import { mountToolbar, type ToolbarOptions } from './toolbar'
-import { downloadBlob, exportOphx, importOphx, type OphxDocument, type OphxExportOptions } from './ophx-archive'
+import { mountToolbar, type ToolbarOptions } from './toolbar.js'
+import { downloadBlob, exportOphx, importOphx, type OphxDocument, type OphxExportOptions } from './ophx-archive.js'
 import {
   CollapsibleHeading,
   Indentation,
@@ -24,7 +24,7 @@ import {
   WysiwymRules,
   templateFillKey,
   isValidOphxFieldId,
-} from './extensions'
+} from './extensions.js'
 
 export interface OphxFieldValue {
   id: string

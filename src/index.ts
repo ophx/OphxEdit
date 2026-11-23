@@ -1,14 +1,14 @@
 import './editor/ophx.css'
 
-export { OphxEditor, type OphxEditorMode, type OphxEditorOptions, type OphxFieldValue, type OphxSetContentOptions } from './editor/ophx-editor'
-export { mountToolbar, type ToolbarOptions } from './editor/toolbar'
+export { OphxEditor, type OphxEditorMode, type OphxEditorOptions, type OphxFieldValue, type OphxSetContentOptions } from './editor/ophx-editor.js'
+export { mountToolbar, type ToolbarOptions } from './editor/toolbar.js'
 export {
 	exportOphx,
 	importOphx,
 	downloadBlob,
 	type OphxDocument,
 	type OphxExportOptions,
-} from './editor/ophx-archive'
+} from './editor/ophx-archive.js'
 export {
 	CollapsibleHeading,
 	Indentation,
@@ -25,5 +25,5 @@ export {
 	isTemplateFillActive,
 	type TemplateFillStorage,
 	isValidOphxFieldId,
-} from './editor/extensions'
-export { convertUnderscoresToFields, type UnderscoreFieldConversion } from './editor/template-fields'
+} from './editor/extensions.js'
+export { convertUnderscoresToFields, type UnderscoreFieldConversion } from './editor/template-fields.js'

@@ -1,6 +1,6 @@
 import { getMarkRange, type Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
-import { canEditStructure } from './extensions'
+import { canEditStructure } from './extensions.js'
 
 export interface ToolbarOptions {
   onInsertImage?: (file: File) => void
