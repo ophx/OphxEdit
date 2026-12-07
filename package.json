@@ -1,7 +1,7 @@
 {
   "name": "@phenix1024/editor",
   "private": false,
-  "version": "0.3.4",
+  "version": "0.4.0",
   "description": "Framework-agnostic WYSIWYM document editor and .ophx archive tools, powered by Tiptap",
   "license": "MIT",
   "type": "module",
@@ -16,6 +16,11 @@
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
+      "import": "./dist/ophx-editor.js",
+      "require": "./dist/ophx-editor.cjs"
+    },
+    "./styles": {
+      "types": "./dist/types/editor/styles.d.ts",
       "import": "./dist/ophx-editor.js",
       "require": "./dist/ophx-editor.cjs"
     },

@@ -4,6 +4,11 @@ import { canEditStructure } from './extensions.js'
 
 export interface ToolbarOptions {
   onInsertImage?: (file: File) => void
+  /**
+   * Root for the floating popovers (table, image, link, label). Pass the editor's shadow root when
+   * the toolbar lives inside one; defaults to `document.body`.
+   */
+  popoverContainer?: ShadowRoot | HTMLElement
 }
 
 const BUTTONS: Array<{ action: string; label: string; title: string }> = [
@@ -45,8 +50,11 @@ const BUTTONS: Array<{ action: string; label: string; title: string }> = [
 export function mountToolbar(host: HTMLElement, editor: Editor, options: ToolbarOptions = {}): () => void {
   host.classList.add('ophx-toolbar')
   host.replaceChildren()
+  // Popovers must live in the same tree as the toolbar, otherwise they stay unstyled inside a shadow root.
+  const ownerDocument = host.ownerDocument
+  const popoverContainer: ShadowRoot | HTMLElement = options.popoverContainer ?? ownerDocument.body
   // Tools wrap onto full-width rows; the search box always ends the first row (see layoutSearch).
-  const tools = document.createElement('div')
+  const tools = ownerDocument.createElement('div')
   tools.className = 'ophx-toolbar__tools'
   host.append(tools)
 
@@ -63,21 +71,21 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     buttons.get('toc')?.setAttribute('aria-expanded', 'false')
   }
 
-  const formatWrap = document.createElement('div')
+  const formatWrap = ownerDocument.createElement('div')
   formatWrap.className = 'ophx-toolbar__style-wrap'
 
-  const formatButton = document.createElement('button')
+  const formatButton = ownerDocument.createElement('button')
   formatButton.type = 'button'
   formatButton.className = 'ophx-toolbar__style'
   formatButton.setAttribute('aria-label', 'Стиль текста')
   formatButton.setAttribute('aria-haspopup', 'listbox')
   formatButton.setAttribute('aria-expanded', 'false')
 
-  const formatLabel = document.createElement('span')
+  const formatLabel = ownerDocument.createElement('span')
   formatLabel.className = 'ophx-toolbar__style-label'
   formatButton.append(formatLabel)
 
-  const formatMenu = document.createElement('div')
+  const formatMenu = ownerDocument.createElement('div')
   formatMenu.className = 'ophx-toolbar__style-menu'
   setPopupVisible(formatMenu, false)
 
@@ -97,7 +105,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   }
 
   for (const option of formatOptions) {
-    const item = document.createElement('button')
+    const item = ownerDocument.createElement('button')
     item.type = 'button'
     item.className = 'ophx-toolbar__style-option'
     item.dataset.value = option.value
@@ -140,9 +148,9 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   })
 
   document.addEventListener('click', (event) => {
-    const target = event.target as Node
-    const clickedInsideFormat = formatWrap.contains(target)
-    const clickedInsideToc = toc.contains(target)
+    const path = event.composedPath()
+    const clickedInsideFormat = path.includes(formatWrap)
+    const clickedInsideToc = path.includes(toc)
     if (!clickedInsideFormat && !clickedInsideToc) closeAllPopups()
   })
 
@@ -151,12 +159,12 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const buttons = new Map<string, HTMLButtonElement>()
   // Undo and redo share one wrapper so they always wrap onto a new row together.
-  const historyGroup = document.createElement('div')
+  const historyGroup = ownerDocument.createElement('div')
   historyGroup.className = 'ophx-toolbar__group'
   historyGroup.setAttribute('role', 'group')
   historyGroup.setAttribute('aria-label', 'История изменений')
   for (const item of BUTTONS) {
-    const button = document.createElement('button')
+    const button = ownerDocument.createElement('button')
     button.type = 'button'
     button.className = 'ophx-toolbar__button'
     button.dataset.action = item.action
@@ -195,7 +203,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
   }
 
-  const search = document.createElement('input')
+  const search = ownerDocument.createElement('input')
   search.type = 'search'
   search.className = 'ophx-toolbar__search'
   search.placeholder = 'Поиск…'
@@ -233,7 +241,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   document.fonts?.ready.then(layoutSearch).catch(() => {})
   layoutSearch()
 
-  const imageInput = document.createElement('input')
+  const imageInput = ownerDocument.createElement('input')
   imageInput.type = 'file'
   imageInput.accept = 'image/*'
   imageInput.hidden = true
@@ -253,7 +261,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   })
   host.append(imageInput)
 
-  const tablePopover = document.createElement('form')
+  const tablePopover = ownerDocument.createElement('form')
   tablePopover.className = 'ophx-table-popover'
   tablePopover.setAttribute('aria-label', 'Создать таблицу')
   tablePopover.hidden = true
@@ -263,7 +271,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     <label class="ophx-table-popover__header"><input name="header" type="checkbox" checked> Заголовок таблицы</label>
     <button class="ophx-table-popover__insert" type="submit">Вставить таблицу</button>
   `
-  document.body.append(tablePopover)
+  popoverContainer.append(tablePopover)
   const tableButton = buttons.get('table')!
   const tableRowsInput = tablePopover.querySelector<HTMLInputElement>('input[name="rows"]')!
   const tableColsInput = tablePopover.querySelector<HTMLInputElement>('input[name="cols"]')!
@@ -320,12 +328,12 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
   })
   const handleTableOutsideClick = (event: MouseEvent) => {
-    const target = event.target as Node
-    if (!tablePopover.contains(target) && !tableButton.contains(target)) closeTablePopover()
+    const path = event.composedPath()
+    if (!path.includes(tablePopover) && !path.includes(tableButton)) closeTablePopover()
   }
   document.addEventListener('click', handleTableOutsideClick)
 
-  const tableContextPopover = document.createElement('div')
+  const tableContextPopover = ownerDocument.createElement('div')
   tableContextPopover.className = 'ophx-table-context'
   tableContextPopover.setAttribute('role', 'toolbar')
   tableContextPopover.setAttribute('aria-label', 'Действия с таблицей')
@@ -337,7 +345,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     <button type="button" data-command="addColumn" aria-label="Добавить столбец справа" title="Добавить столбец справа"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M20 12h-4M18 10v4"/></svg></button>
     <button type="button" data-command="deleteColumn" aria-label="Удалить столбец" title="Удалить столбец"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M18 10v4"/></svg></button>
   `
-  document.body.append(tableContextPopover)
+  popoverContainer.append(tableContextPopover)
 
   const activeTableElement = (): HTMLTableElement | null => {
     const { $from } = editor.state.selection
@@ -390,15 +398,15 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   })
   const handleTableContextOutsideClick = (event: MouseEvent) => {
     if (tableContextPopover.hidden) return
-    const target = event.target as Node
+    const path = event.composedPath()
     const table = activeTableElement()
-    if (!tableContextPopover.contains(target) && !table?.contains(target)) {
+    if (!path.includes(tableContextPopover) && !(table && path.includes(table))) {
       tableContextPopover.hidden = true
     }
   }
   document.addEventListener('click', handleTableContextOutsideClick)
 
-  const imagePopover = document.createElement('div')
+  const imagePopover = ownerDocument.createElement('div')
   imagePopover.className = 'ophx-image-popover'
   imagePopover.setAttribute('role', 'dialog')
   imagePopover.setAttribute('aria-label', 'Размер и обтекание изображения')
@@ -419,7 +427,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     </div>
     <div class="ophx-image-popover__size" aria-live="polite"></div>
   `
-  document.body.append(imagePopover)
+  popoverContainer.append(imagePopover)
 
   const imageSizeLabel = imagePopover.querySelector<HTMLElement>('.ophx-image-popover__size')!
   let selectedImagePosition: number | null = null
@@ -512,14 +520,17 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
   })
   const handleImageOutsideClick = (event: MouseEvent) => {
-    const target = event.target as Node
-    const targetImageNode = (event.target as HTMLElement).closest?.('.ophx-image-node')
-    const clickedEditorImage = Boolean(targetImageNode && editor.view.dom.contains(targetImageNode))
-    if (!imagePopover.contains(target) && !clickedEditorImage) closeImagePopover()
+    const path = event.composedPath()
+    const clickedEditorImage = path.some((node) => {
+      if (!(node instanceof Element)) return false
+      const imageNode = node.closest('.ophx-image-node')
+      return Boolean(imageNode && editor.view.dom.contains(imageNode))
+    })
+    if (!path.includes(imagePopover) && !clickedEditorImage) closeImagePopover()
   }
   document.addEventListener('click', handleImageOutsideClick)
 
-  const toc = document.createElement('nav')
+  const toc = ownerDocument.createElement('nav')
   toc.className = 'ophx-toc'
   toc.setAttribute('aria-label', 'Содержание документа')
   setPopupVisible(toc, false)
@@ -540,7 +551,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     })
   }
 
-  const linkPopover = document.createElement('form')
+  const linkPopover = ownerDocument.createElement('form')
   linkPopover.className = 'ophx-link-popover'
   linkPopover.setAttribute('role', 'dialog')
   linkPopover.setAttribute('aria-label', 'Добавить ссылку')
@@ -557,7 +568,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       <button class="ophx-link-popover__submit" type="submit">ОК</button>
     </div>
   `
-  document.body.append(linkPopover)
+  popoverContainer.append(linkPopover)
 
   const linkInput = linkPopover.querySelector<HTMLInputElement>('.ophx-link-popover__input')!
   const goLinkButton = linkPopover.querySelector<HTMLButtonElement>('.ophx-link-popover__go')!
@@ -679,13 +690,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
   })
   const handleLinkOutsideClick = (event: MouseEvent) => {
-    const target = event.target as Node
-    if (!linkPopover.contains(target) && !linkButton.contains(target)) closeLinkPopover()
+    const path = event.composedPath()
+    if (!path.includes(linkPopover) && !path.includes(linkButton)) closeLinkPopover()
   }
   document.addEventListener('click', handleLinkOutsideClick)
 
   const LABEL_PRESETS = ['важно', 'идея']
-  const labelPopover = document.createElement('form')
+  const labelPopover = ownerDocument.createElement('form')
   labelPopover.className = 'ophx-link-popover ophx-label-popover'
   labelPopover.setAttribute('role', 'dialog')
   labelPopover.hidden = true
@@ -711,7 +722,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       </div>
     </div>
   `
-  document.body.append(labelPopover)
+  popoverContainer.append(labelPopover)
 
   const labelInput = labelPopover.querySelector<HTMLInputElement>('#ophx-label-name')!
   const labelChip = labelPopover.querySelector<HTMLElement>('.ophx-label-popover__chip')!
@@ -749,11 +760,11 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   function renderLabelPresets(current: string): void {
     labelPresets.replaceChildren()
     for (const name of documentLabels()) {
-      const preset = document.createElement('button')
+      const preset = ownerDocument.createElement('button')
       preset.type = 'button'
       preset.className = 'ophx-label-popover__preset'
       preset.classList.toggle('is-selected', name === current)
-      const swatch = document.createElement('mark')
+      const swatch = ownerDocument.createElement('mark')
       swatch.dataset.label = name
       swatch.textContent = name
       preset.append(swatch)
@@ -871,8 +882,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
   })
   const handleLabelOutsideClick = (event: MouseEvent) => {
-    const target = event.target as Node
-    if (!labelPopover.contains(target) && !labelButton?.contains(target)) closeLabelPopover()
+    const path = event.composedPath()
+    if (!path.includes(labelPopover) && !(labelButton && path.includes(labelButton))) closeLabelPopover()
   }
   document.addEventListener('click', handleLabelOutsideClick)
 
@@ -914,7 +925,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     toc.replaceChildren()
     editor.state.doc.descendants((node, position) => {
       if (node.type.name !== 'heading') return
-      const item = document.createElement('button')
+      const item = ownerDocument.createElement('button')
       item.type = 'button'
       item.className = 'ophx-toc__item'
       item.style.paddingInlineStart = `${Math.max(0, Number(node.attrs.level) - 1) * 12}px`

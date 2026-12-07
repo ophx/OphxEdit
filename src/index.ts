@@ -2,6 +2,7 @@ import './editor/ophx.css'
 
 export { OphxEditor, type OphxEditorMode, type OphxEditorOptions, type OphxFieldValue, type OphxSetContentOptions } from './editor/ophx-editor.js'
 export { mountToolbar, type ToolbarOptions } from './editor/toolbar.js'
+export { installOphxStyles, ophxStyles, type InstallOphxStylesOptions } from './editor/styles.js'
 export {
 	exportOphx,
 	importOphx,

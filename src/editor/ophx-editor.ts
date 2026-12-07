@@ -59,6 +59,11 @@ export interface OphxEditorOptions {
   editableStorageKey?: string | null
   onUpdate?: EditorOptions['onUpdate']
   extensions?: NonNullable<EditorOptions['extensions']>
+  /**
+   * Root for the floating popovers of the built-in toolbar. Defaults to the shadow root of
+   * `element` when the editor lives inside one, otherwise to `document.body`.
+   */
+  popoverContainer?: ShadowRoot | HTMLElement
 }
 
 /** edit: full editing; fill: only template fields (.ophx-field) can change; view: read-only. */
@@ -74,6 +79,12 @@ function resolveElement(target: HTMLElement | string, option: string): HTMLEleme
   const element = document.querySelector<HTMLElement>(target)
   if (!element) throw new Error(`OphxEditor: элемент для опции "${option}" не найден по селектору "${target}"`)
   return element
+}
+
+/** Shadow root when the container lives inside one, otherwise the document body. */
+function defaultPopoverContainer(element: HTMLElement): ShadowRoot | HTMLElement {
+  const root = element.getRootNode()
+  return root instanceof ShadowRoot ? root : element.ownerDocument.body
 }
 
 const DEFAULT_EDITABLE_STORAGE_KEY = 'ophx-editor-editable'
@@ -92,8 +103,9 @@ export class OphxEditor {
     const initialMode: OphxEditorMode = this.readStoredMode()
       ?? options.mode
       ?? (options.editable === false ? 'view' : 'edit')
+    const editorElement = resolveElement(options.element, 'element')
     this.editor = new Editor({
-      element: resolveElement(options.element, 'element'),
+      element: editorElement,
       content: options.content ?? '<p></p>',
       editable: initialMode !== 'view',
       extensions: [
@@ -152,7 +164,12 @@ export class OphxEditor {
     })
     this.applyMode(initialMode)
     if (options.toolbar) {
-      this.unmountToolbar = mountToolbar(resolveElement(options.toolbar, 'toolbar'), this.editor, options.toolbarOptions)
+      const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
+      this.unmountToolbar = mountToolbar(
+        resolveElement(options.toolbar, 'toolbar'),
+        this.editor,
+        { ...options.toolbarOptions, popoverContainer },
+      )
     }
   }
 

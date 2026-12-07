@@ -281,8 +281,8 @@ onBeforeUnmount(() => editor?.destroy())
 ### Без сборщика (CDN)
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.3.3/dist/ophx-editor.css">
-<script src="https://unpkg.com/@phenix1024/editor@0.3.3/dist/ophx-editor.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.4.0/dist/ophx-editor.css">
+<script src="https://unpkg.com/@phenix1024/editor@0.4.0/dist/ophx-editor.iife.js"></script>
 
 <div id="toolbar"></div>
 <div id="editor"></div>
@@ -291,7 +291,44 @@ onBeforeUnmount(() => editor?.destroy())
 </script>
 ```
 
-Через jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.3.3/dist/...`. Версию в ссылке лучше фиксировать.
+Через jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.4.0/dist/...`. Версию в ссылке лучше фиксировать.
+
+### Web Components и Shadow DOM
+
+Внутрь shadow root не проникают ни глобальные стили страницы, ни `<link>` из документа — поэтому редактору нужен CSS в том же корне, где он живёт:
+
+```ts
+import { OphxEditor, installOphxStyles } from '@phenix1024/editor'
+
+class OphxWidget extends HTMLElement {
+  private editor?: OphxEditor
+  private disposeStyles?: () => void
+
+  connectedCallback() {
+    const root = this.attachShadow({ mode: 'open' })
+    root.innerHTML = '<div id="toolbar"></div><div id="editor"></div>'
+    this.disposeStyles = installOphxStyles(root)
+    this.editor = new OphxEditor({
+      element: root.querySelector<HTMLElement>('#editor')!,
+      toolbar: root.querySelector<HTMLElement>('#toolbar')!,
+      content: '<p>Привет</p>',
+    })
+  }
+
+  disconnectedCallback() {
+    this.editor?.destroy()
+    this.disposeStyles?.()
+  }
+}
+```
+
+`installOphxStyles(root)` кладёт CSS в `root.adoptedStyleSheets` (в браузерах без constructable stylesheets — в `<style>` внутри `root`) и возвращает функцию удаления. Повторный вызов для того же корня ничего не дублирует, свой CSS добавляется рядом: `installOphxStyles(root, { css: '.ophx-label { … }' })`.
+
+Поповеры панели (таблица, изображение, ссылка, метка) монтируются в тот же корень, что и элемент редактора: внутри shadow root — в этот shadow root, в обычном документе — по-прежнему в `document.body`. Если панель рендерится отдельно, корень задаётся явно:
+
+```ts
+new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadowRoot })
+```
 
 ## API
 
@@ -309,6 +346,7 @@ onBeforeUnmount(() => editor?.destroy())
 | `editableStorageKey` | `string \| null` | `'ophx-editor-editable'` | Ключ `localStorage` для режима; `null` отключает хранение. |
 | `onUpdate` | `({ editor }) => void` | — | Вызывается при каждом изменении документа. |
 | `extensions` | `Extension[]` | `[]` | Дополнительные расширения Tiptap. |
+| `popoverContainer` | `ShadowRoot \| HTMLElement` | shadow root элемента редактора или `document.body` | Куда монтировать поповеры встроенной панели (таблица, изображение, ссылка, метка). |
 
 ### Методы и свойства
 
@@ -333,7 +371,8 @@ onBeforeUnmount(() => editor?.destroy())
 
 ### Другие экспорты
 
-- `mountToolbar(host, tiptapEditor, options?)` — смонтировать панель вручную. Возвращает функцию очистки.
+- `mountToolbar(host, tiptapEditor, options?)` — смонтировать панель вручную. Возвращает функцию очистки. Опция `popoverContainer` задаёт корень для поповеров.
+- `installOphxStyles(root, { css?, nonce? })` — положить CSS библиотеки в `Document` или `ShadowRoot`; возвращает функцию удаления. `ophxStyles` — тот же CSS строкой (для своих `<style>`/`CSSStyleSheet`).
 - `exportOphx(html, options)`, `importOphx(file)`, `downloadBlob(blob, filename)` — работа с архивами без редактора.
 - `convertUnderscoresToFields(html, prefix?)` — превращает `___` в поля шаблона.
 - `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — для своей панели инструментов: включён ли режим заполнения и можно ли менять форматирование.
