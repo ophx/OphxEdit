@@ -41,11 +41,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mars102/pluginEditor.git"
+    "url": "git+https://github.com/ophx/OphxEdit.git"
   },
-  "homepage": "https://github.com/mars102/pluginEditor#readme",
+  "homepage": "https://github.com/ophx/OphxEdit#readme",
   "bugs": {
-    "url": "https://github.com/mars102/pluginEditor/issues"
+    "url": "https://github.com/ophx/OphxEdit/issues"
   },
   "keywords": [
     "tiptap",
