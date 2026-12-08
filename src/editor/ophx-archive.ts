@@ -19,6 +19,12 @@ export interface OphxDocument {
   css: string
   /** Filename of the active stylesheet (a key of `styles`), or `null` when no CSS is linked. */
   activeStylesheet: string | null
+  /**
+   * Original image bytes keyed by their exact (decoded) archive filename. The editor renders
+   * these as data: URIs internally; `assets` keeps the source bytes and names for a lossless
+   * re-export. Empty when the document has no local images.
+   */
+  assets: Record<string, Blob | Uint8Array | ArrayBuffer>
   bodyContentEditable?: 'true' | 'false'
   /** `OPHX_SPEC_VERSION` when read as OPHX 0.2.0, or `null` for a legacy archive. */
   specVersion: string | null
@@ -35,7 +41,11 @@ export interface OphxExportOptions {
    * Omitted (undefined) picks the first stylesheet for backward compatibility.
    */
   activeStylesheet?: string | null
-  /** Files for already-referenced local image names, keyed by exact archive filename. */
+  /**
+   * Files for local image references, keyed by their archive filename. For an imported
+   * document these are the preserved originals; callers can also pass files for new local
+   * `<img src="...">` references.
+   */
   assets?: Record<string, Blob | Uint8Array | ArrayBuffer>
   /**
    * Whether the exported <body> is non-editable. OPHX 0.2.0 forbids `contenteditable="true"`
@@ -69,12 +79,34 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   validateOphx20BodyEditable(document)
   const fallbackName = safeDocumentName(options.filename ?? options.title ?? 'Документ')
   const title = options.title ?? document.title ?? fallbackName
-  const assets = options.assets ?? {}
-  const mediaNames = new Set(Object.keys(assets).map(decodeArchiveName))
+  const assets = normalizeAssets(options.assets ?? {})
+  const reservedNames = new Set(Object.keys(assets))
+  const packedNames = new Set<string>()
   let mediaIndex = 0
   const resources: Array<{ name: string; content: string | Blob | Uint8Array | ArrayBuffer }> = []
 
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
+    // Imported images carry the original archive filename in data-ophx-source. When their src
+    // still equals the data: URI derived from that file, restore the original name and bytes.
+    const sourceName = image.getAttribute('data-ophx-source')
+    if (sourceName) {
+      image.removeAttribute('data-ophx-source')
+      if (isFlatFilename(sourceName)) {
+        const asset = assets[sourceName]
+        if (asset) {
+          const expected = await imageToDataUri(sourceName, asset)
+          if (image.getAttribute('src')?.trim() === expected) {
+            image.setAttribute('src', encodeURIComponent(sourceName))
+            if (!packedNames.has(sourceName)) {
+              packedNames.add(sourceName)
+              resources.push({ name: sourceName, content: asset })
+            }
+            continue
+          }
+        }
+      }
+    }
+
     const source = image.getAttribute('src')?.trim()
     if (!source || /^https?:\/\//i.test(source) || /^data:(?!image\/)/i.test(source)) continue
 
@@ -85,9 +117,10 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
         const blob = await response.blob()
         if (!blob.type.startsWith('image/')) throw new Error('Вложение с data/blob URL не является изображением')
         let filename = `image-${++mediaIndex}.${extensionFor(blob.type, source)}`
-        while (mediaNames.has(filename)) filename = `image-${++mediaIndex}.${extensionFor(blob.type, source)}`
+        while (reservedNames.has(filename)) filename = `image-${++mediaIndex}.${extensionFor(blob.type, source)}`
         resources.push({ name: filename, content: blob })
-        mediaNames.add(filename)
+        reservedNames.add(filename)
+        packedNames.add(filename)
         image.setAttribute('src', encodeURIComponent(filename))
       } catch (error) {
         throw new Error('Не удалось добавить изображение в архив ophx', { cause: error })
@@ -100,10 +133,13 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
       throw new Error(`Путь изображения должен быть простым именем файла: ${source}`)
     }
     const asset = assets[filename]
-    if (!asset && !mediaNames.has(filename)) {
+    if (!asset && !packedNames.has(filename)) {
       throw new Error(`Для локального изображения «${filename}» не передан файл media`)
     }
-    if (asset) resources.push({ name: filename, content: asset })
+    if (asset && !packedNames.has(filename)) {
+      packedNames.add(filename)
+      resources.push({ name: filename, content: asset })
+    }
     image.setAttribute('src', encodeURIComponent(filename))
   }
 
@@ -181,6 +217,7 @@ async function importOphx20(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): 
     styles: parsed.styles,
     css: parsed.css,
     activeStylesheet: parsed.activeStylesheet,
+    assets: parsed.assets,
     bodyContentEditable: parsed.bodyContentEditable,
     specVersion: OPHX_SPEC_VERSION,
   }
@@ -206,6 +243,7 @@ async function importLegacy(zip: JSZip): Promise<OphxDocument> {
     styles: parsed.styles,
     css: parsed.css,
     activeStylesheet: parsed.activeStylesheet,
+    assets: parsed.assets,
     bodyContentEditable: parsed.bodyContentEditable,
     specVersion: null,
   }
@@ -217,6 +255,7 @@ interface ParsedDocument {
   styles: Record<string, string>
   css: string
   activeStylesheet: string | null
+  assets: Record<string, Blob | Uint8Array | ArrayBuffer>
   bodyContentEditable?: 'true' | 'false'
 }
 
@@ -273,6 +312,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
     activeStylesheet = Object.keys(styles)[0] ?? null
   }
 
+  const assets: Record<string, Blob | Uint8Array | ArrayBuffer> = {}
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
     const sourceRef = image.getAttribute('src')?.trim()
     if (!sourceRef || isExternalUrl(sourceRef)) continue
@@ -280,10 +320,10 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
     if (!isFlatFilename(filename)) throw new Error(`Ссылка на изображение должна быть простым именем файла: ${sourceRef}`)
     const imageFile = zip.file(filename)
     if (!imageFile) throw new Error(`Файл изображения «${filename}» отсутствует в архиве`)
-    const base64 = await imageFile.async('base64')
-    const extension = filename.split('.').pop()?.toLowerCase() ?? ''
-    const mime = MIME_BY_EXTENSION[extension] ?? (extension ? `image/${extension}` : 'application/octet-stream')
-    image.setAttribute('src', `data:${mime};base64,${base64}`)
+    const bytes = await imageFile.async('uint8array')
+    assets[filename] = bytes
+    image.setAttribute('src', await imageToDataUri(filename, bytes))
+    image.setAttribute('data-ophx-source', filename)
   }
 
   const bodyContentEditable = document.body.getAttribute('contenteditable')
@@ -301,6 +341,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
     styles,
     css: styleEntries[0]?.[1] ?? '',
     activeStylesheet,
+    assets,
     bodyContentEditable: bodyContentEditable === 'true' || bodyContentEditable === 'false'
       ? bodyContentEditable
       : undefined,
@@ -413,6 +454,32 @@ function decodeArchiveName(value: string): string {
   } catch {
     throw new Error(`Некорректное percent-экранирование в имени ресурса: ${value}`)
   }
+}
+
+function imageMime(filename: string): string {
+  const extension = filename.split('.').pop()?.toLowerCase() ?? ''
+  return MIME_BY_EXTENSION[extension] ?? (extension ? `image/${extension}` : 'application/octet-stream')
+}
+
+/** Builds the data: URI the editor uses to display an image, derived from its archive bytes. */
+async function imageToDataUri(filename: string, content: Blob | Uint8Array | ArrayBuffer): Promise<string> {
+  const blob = new Blob([content as BlobPart], { type: imageMime(filename) })
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('Не удалось прочитать изображение'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+function normalizeAssets(assets: Record<string, Blob | Uint8Array | ArrayBuffer>): Record<string, Blob | Uint8Array | ArrayBuffer> {
+  const normalized: Record<string, Blob | Uint8Array | ArrayBuffer> = {}
+  for (const [rawName, content] of Object.entries(assets)) {
+    const filename = decodeArchiveName(rawName)
+    if (!isFlatFilename(filename)) throw new Error(`Имя файла ресурса должно быть плоским: ${rawName}`)
+    normalized[filename] = content
+  }
+  return normalized
 }
 
 function isExternalUrl(value: string): boolean {

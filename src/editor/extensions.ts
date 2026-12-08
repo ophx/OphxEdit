@@ -77,6 +77,12 @@ export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabe
   addAttributes() {
     return {
       ...this.parent?.(),
+      sourceName: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-ophx-source'),
+        renderHTML: (attributes: { sourceName?: string | null }) =>
+          attributes.sourceName ? { 'data-ophx-source': attributes.sourceName } : {},
+      },
       width: {
         default: null,
         parseHTML: (element: HTMLElement) => parseImageWidth(element.getAttribute('width')),
