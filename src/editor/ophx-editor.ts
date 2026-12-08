@@ -97,7 +97,7 @@ const DEFAULT_EDITABLE_STORAGE_KEY = 'ophx-editor-editable'
 /** A framework-neutral Tiptap editor wrapper. UI is intentionally optional. */
 export class OphxEditor {
   readonly editor: Editor
-  private archiveDefaults: Pick<OphxExportOptions, 'filename' | 'title' | 'styles' | 'bodyContentEditable'> | null = null
+  private archiveDefaults: Pick<OphxExportOptions, 'filename' | 'title' | 'styles' | 'activeStylesheet' | 'bodyContentEditable'> | null = null
   private readonly editableStorageKey: string | null
   private unmountToolbar: (() => void) | null = null
   private readonly locale: OphxLocale
@@ -318,6 +318,7 @@ export class OphxEditor {
       filename: document.filename,
       title: document.title,
       styles: document.styles,
+      activeStylesheet: document.activeStylesheet,
       bodyContentEditable: document.bodyContentEditable,
     }
     return document
@@ -325,7 +326,7 @@ export class OphxEditor {
 
   /** Create an .ophx archive Blob; callers can persist it or pass it to downloadBlob(). */
   saveOphx(options: OphxExportOptions = {}): Promise<Blob> {
-    return exportOphx(this.getHTML(), { ...this.archiveDefaults, ...options })
+    return exportOphx(this.getHTML(), mergeArchiveDefaults(this.archiveDefaults, options))
   }
 
   /** Trigger a browser download of the current document as an .ophx archive. */
@@ -370,5 +371,31 @@ export class OphxEditor {
     this.unmountToolbar?.()
     this.unmountToolbar = null
     this.editor.destroy()
+  }
+}
+
+/**
+ * Merges archive defaults (captured by loadOphx) with save options without relying on the
+ * spread operator's accidental behavior for `activeStylesheet`.
+ */
+function mergeArchiveDefaults(
+  defaults: Pick<OphxExportOptions, 'filename' | 'title' | 'styles' | 'activeStylesheet' | 'bodyContentEditable'> | null,
+  options: OphxExportOptions,
+): OphxExportOptions {
+  const styles = options.styles !== undefined ? options.styles : defaults?.styles
+
+  let activeStylesheet: string | null | undefined
+  if (options.activeStylesheet !== undefined) {
+    activeStylesheet = options.activeStylesheet
+  } else if (options.styles === undefined) {
+    activeStylesheet = defaults?.activeStylesheet
+  }
+
+  return {
+    filename: options.filename ?? defaults?.filename,
+    title: options.title ?? defaults?.title,
+    styles,
+    activeStylesheet,
+    bodyContentEditable: options.bodyContentEditable ?? defaults?.bodyContentEditable,
   }
 }

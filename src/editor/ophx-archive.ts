@@ -17,6 +17,8 @@ export interface OphxDocument {
   styles: Record<string, string>
   /** Convenience alias for the first stylesheet, if present. */
   css: string
+  /** Filename of the active stylesheet (a key of `styles`), or `null` when no CSS is linked. */
+  activeStylesheet: string | null
   bodyContentEditable?: 'true' | 'false'
   /** `OPHX_SPEC_VERSION` when read as OPHX 0.2.0, or `null` for a legacy archive. */
   specVersion: string | null
@@ -28,6 +30,11 @@ export interface OphxExportOptions {
   title?: string
   /** Flat stylesheet filenames mapped to CSS source. */
   styles?: Record<string, string>
+  /**
+   * Filename of the single stylesheet to link in document.html, or `null` to link none.
+   * Omitted (undefined) picks the first stylesheet for backward compatibility.
+   */
+  activeStylesheet?: string | null
   /** Files for already-referenced local image names, keyed by exact archive filename. */
   assets?: Record<string, Blob | Uint8Array | ArrayBuffer>
   bodyContentEditable?: 'true' | 'false'
@@ -92,11 +99,12 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   }
 
   const styles = normalizeStyles(options.styles ?? {})
+  const activeStylesheet = resolveActiveStylesheet(options.activeStylesheet, Object.keys(styles))
   for (const [filename, source] of Object.entries(styles)) resources.push({ name: filename, content: source })
 
-  const styleLinks = Object.keys(styles)
-    .map((filename) => `<link rel="stylesheet" href="${escapeHtml(encodeURIComponent(filename))}">`)
-    .join('')
+  const styleLinks = activeStylesheet
+    ? `<link rel="stylesheet" href="${escapeHtml(encodeURIComponent(activeStylesheet))}">`
+    : ''
   const language = document.documentElement.lang || 'ru'
   const bodyEditable = options.bodyContentEditable
     ? ` contenteditable="${options.bodyContentEditable}"`
@@ -155,7 +163,7 @@ async function importOphx20(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): 
 
   parseManifestVersion(await zip.file('ophx.xml')!.async('string'))
 
-  const parsed = await parseDocument(await zip.file('document.html')!.async('string'), zip)
+  const parsed = await parseDocument(await zip.file('document.html')!.async('string'), zip, 'ophx20')
   const filename = preferredFilename(file, parsed.title)
   return {
     html: parsed.html,
@@ -163,6 +171,7 @@ async function importOphx20(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): 
     filename,
     styles: parsed.styles,
     css: parsed.css,
+    activeStylesheet: parsed.activeStylesheet,
     bodyContentEditable: parsed.bodyContentEditable,
     specVersion: OPHX_SPEC_VERSION,
   }
@@ -180,13 +189,14 @@ async function importLegacy(zip: JSZip): Promise<OphxDocument> {
 
   const htmlFile = htmlFiles[0]
   const documentName = htmlFile.name.slice(0, -'.html'.length)
-  const parsed = await parseDocument(await htmlFile.async('string'), zip)
+  const parsed = await parseDocument(await htmlFile.async('string'), zip, 'legacy')
   return {
     html: parsed.html,
     title: parsed.title || documentName,
     filename: documentName,
     styles: parsed.styles,
     css: parsed.css,
+    activeStylesheet: parsed.activeStylesheet,
     bodyContentEditable: parsed.bodyContentEditable,
     specVersion: null,
   }
@@ -197,10 +207,11 @@ interface ParsedDocument {
   title: string
   styles: Record<string, string>
   css: string
+  activeStylesheet: string | null
   bodyContentEditable?: 'true' | 'false'
 }
 
-async function parseDocument(source: string, zip: JSZip): Promise<ParsedDocument> {
+async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legacy'): Promise<ParsedDocument> {
   if (!/^\s*<!doctype\s+html\b/i.test(source)) {
     throw new Error('Основной файл .ophx должен начинаться с <!doctype html>')
   }
@@ -209,17 +220,43 @@ async function parseDocument(source: string, zip: JSZip): Promise<ParsedDocument
   if (charset !== 'utf-8') throw new Error('В <head> документа требуется <meta charset="utf-8">')
 
   const styles: Record<string, string> = {}
-  for (const link of Array.from(document.querySelectorAll('head link[rel~="stylesheet"][href]'))) {
-    const href = link.getAttribute('href')?.trim()
-    if (!href) continue
-    if (isExternalUrl(href)) throw new Error(`CSS должен быть встроенным плоским файлом архива: ${href}`)
-    const filename = decodeArchiveName(href)
-    if (!isFlatFilename(filename) || !filename.toLowerCase().endsWith('.css')) {
-      throw new Error(`Ссылка на стиль должна указывать на плоский .css-файл: ${href}`)
+  let activeStylesheet: string | null = null
+
+  if (mode === 'ophx20') {
+    // Every root .css file is a stylesheet, even when it is not linked (an alternative).
+    for (const entry of Object.values(zip.files)) {
+      if (entry.dir || !entry.name.toLowerCase().endsWith('.css')) continue
+      styles[entry.name] = await entry.async('string')
     }
-    const styleFile = zip.file(filename)
-    if (!styleFile) throw new Error(`Файл стиля «${filename}» отсутствует в архиве`)
-    styles[filename] = await styleFile.async('string')
+
+    const links = Array.from(document.querySelectorAll('head link[rel~="stylesheet"]'))
+    if (links.length > 1) {
+      throw new Error('OPHX 0.2.0: в document.html допускается не более одного <link rel="stylesheet">')
+    }
+    if (links.length === 1) {
+      const href = links[0].getAttribute('href')?.trim() ?? ''
+      if (isExternalUrl(href)) throw new Error(`CSS должен быть встроенным плоским файлом архива: ${href}`)
+      const filename = decodeArchiveName(href)
+      if (!isFlatFilename(filename) || !filename.toLowerCase().endsWith('.css')) {
+        throw new Error(`Ссылка на стиль должна указывать на плоский .css-файл: ${href}`)
+      }
+      if (!(filename in styles)) throw new Error(`Файл стиля «${filename}» отсутствует в архиве`)
+      activeStylesheet = filename
+    }
+  } else {
+    for (const link of Array.from(document.querySelectorAll('head link[rel~="stylesheet"][href]'))) {
+      const href = link.getAttribute('href')?.trim()
+      if (!href) continue
+      if (isExternalUrl(href)) throw new Error(`CSS должен быть встроенным плоским файлом архива: ${href}`)
+      const filename = decodeArchiveName(href)
+      if (!isFlatFilename(filename) || !filename.toLowerCase().endsWith('.css')) {
+        throw new Error(`Ссылка на стиль должна указывать на плоский .css-файл: ${href}`)
+      }
+      const styleFile = zip.file(filename)
+      if (!styleFile) throw new Error(`Файл стиля «${filename}» отсутствует в архиве`)
+      styles[filename] = await styleFile.async('string')
+    }
+    activeStylesheet = Object.keys(styles)[0] ?? null
   }
 
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
@@ -249,6 +286,7 @@ async function parseDocument(source: string, zip: JSZip): Promise<ParsedDocument
     title: document.querySelector('title')?.textContent?.trim() ?? '',
     styles,
     css: styleEntries[0]?.[1] ?? '',
+    activeStylesheet,
     bodyContentEditable: bodyContentEditable === 'true' || bodyContentEditable === 'false'
       ? bodyContentEditable
       : undefined,
@@ -284,6 +322,13 @@ export function downloadBlob(blob: Blob, filename: string): void {
   anchor.download = filename
   anchor.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+function resolveActiveStylesheet(option: string | null | undefined, styleNames: string[]): string | null {
+  if (option === null) return null
+  if (option === undefined) return styleNames[0] ?? null
+  if (!styleNames.includes(option)) throw new Error(`Активный стиль «${option}» не найден среди переданных CSS-файлов`)
+  return option
 }
 
 function normalizeStyles(styles: Record<string, string>): Record<string, string> {
