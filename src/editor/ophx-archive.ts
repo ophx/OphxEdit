@@ -1,20 +1,28 @@
 import JSZip from 'jszip'
 
+/** The OPHX container specification version this build reads and writes. */
+export const OPHX_SPEC_VERSION = '0.2.0'
+
+/** Required value of the `mimetype` entry in an OPHX 0.2.0 container. */
+const OPHX_MIMETYPE = 'application/vnd.ophx'
+
 export interface OphxDocument {
   /** Sanitized body HTML ready for the Tiptap schema. */
   html: string
   title: string
-  /** Basename of the required root-level HTML entry, without extension. */
+  /** Preferred document name, without extension (from the source File name or a fallback). */
   filename: string
   /** Local stylesheet files keyed by their exact archive filename. */
   styles: Record<string, string>
   /** Convenience alias for the first stylesheet, if present. */
   css: string
   bodyContentEditable?: 'true' | 'false'
+  /** `OPHX_SPEC_VERSION` when read as OPHX 0.2.0, or `null` for a legacy archive. */
+  specVersion: string | null
 }
 
 export interface OphxExportOptions {
-  /** Basename used for both the outer .ophx file and the root-level HTML file. */
+  /** Basename used for the outer .ophx file name (not the internal HTML). */
   filename?: string
   title?: string
   /** Flat stylesheet filenames mapped to CSS source. */
@@ -38,16 +46,16 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   webp: 'image/webp',
 }
 
-/** Creates a v2 .ophx ZIP using only flat, UTF-8-named STORE/DEFLATE entries. */
+/** Creates an OPHX 0.2.0 container with `mimetype`, `ophx.xml`, `document.html` first. */
 export async function exportOphx(html: string, options: OphxExportOptions = {}): Promise<Blob> {
-  const zip = new JSZip()
   const document = new DOMParser().parseFromString(html, 'text/html')
   validateTemplateFields(document)
-  const documentName = safeDocumentName(options.filename ?? options.title ?? 'Документ')
-  const title = options.title ?? document.title ?? documentName
+  const fallbackName = safeDocumentName(options.filename ?? options.title ?? 'Документ')
+  const title = options.title ?? document.title ?? fallbackName
   const assets = options.assets ?? {}
   const mediaNames = new Set(Object.keys(assets).map(decodeArchiveName))
   let mediaIndex = 0
+  const resources: Array<{ name: string; content: string | Blob | Uint8Array | ArrayBuffer }> = []
 
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
     const source = image.getAttribute('src')?.trim()
@@ -61,7 +69,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
         if (!blob.type.startsWith('image/')) throw new Error('Вложение с data/blob URL не является изображением')
         let filename = `image-${++mediaIndex}.${extensionFor(blob.type, source)}`
         while (mediaNames.has(filename)) filename = `image-${++mediaIndex}.${extensionFor(blob.type, source)}`
-        zip.file(filename, blob)
+        resources.push({ name: filename, content: blob })
         mediaNames.add(filename)
         image.setAttribute('src', encodeURIComponent(filename))
       } catch (error) {
@@ -78,12 +86,12 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     if (!asset && !mediaNames.has(filename)) {
       throw new Error(`Для локального изображения «${filename}» не передан файл media`)
     }
-    if (asset) zip.file(filename, asset)
+    if (asset) resources.push({ name: filename, content: asset })
     image.setAttribute('src', encodeURIComponent(filename))
   }
 
   const styles = normalizeStyles(options.styles ?? {})
-  for (const [filename, source] of Object.entries(styles)) zip.file(filename, source)
+  for (const [filename, source] of Object.entries(styles)) resources.push({ name: filename, content: source })
 
   const styleLinks = Object.keys(styles)
     .map((filename) => `<link rel="stylesheet" href="${escapeHtml(encodeURIComponent(filename))}">`)
@@ -94,7 +102,15 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     : ''
   const serializedHtml = `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${styleLinks}</head><body${bodyEditable}>${document.body.innerHTML}</body></html>`
 
-  zip.file(`${documentName}.html`, serializedHtml)
+  // Entry order matters: mimetype, ophx.xml, document.html, then resources.
+  const zip = new JSZip()
+  zip.file('mimetype', OPHX_MIMETYPE, { compression: 'STORE' })
+  zip.file('ophx.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="${OPHX_SPEC_VERSION}"/>`, { compression: 'DEFLATE' })
+  zip.file('document.html', serializedHtml, { compression: 'DEFLATE' })
+  for (const resource of resources) {
+    zip.file(resource.name, resource.content, { compression: 'DEFLATE' })
+  }
+
   return zip.generateAsync({
     type: 'blob',
     mimeType: 'application/zip',
@@ -103,7 +119,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   })
 }
 
-/** Reads only current v2 archives; legacy non-ZIP/XML formats are rejected. */
+/** Reads an OPHX 0.2.0 container or a legacy flat archive. */
 export async function importOphx(file: Blob): Promise<OphxDocument> {
   await assertZipSignature(file)
   let zip: JSZip
@@ -116,6 +132,42 @@ export async function importOphx(file: Blob): Promise<OphxDocument> {
   if (Object.values(zip.files).some((entry) => entry.dir || /[\\/]/.test(entry.name))) {
     throw new Error('В текущей версии .ophx все файлы должны находиться плоским списком в корне архива')
   }
+
+  // An OPHX 0.2.0 container is detected by its mimetype and/or manifest; everything
+  // else is treated as a legacy flat archive.
+  const hasMimetype = zip.file('mimetype') !== null
+  const hasManifest = zip.file('ophx.xml') !== null
+  if (hasMimetype || hasManifest) return importOphx20(zip, file)
+  return importLegacy(zip)
+}
+
+async function importOphx20(zip: JSZip, file: Blob): Promise<OphxDocument> {
+  const mimetypeEntry = zip.file('mimetype')
+  if (!mimetypeEntry) throw new Error('OPHX 0.2.0: отсутствует запись mimetype')
+  const mimetype = (await mimetypeEntry.async('string')).trim()
+  if (mimetype !== OPHX_MIMETYPE) throw new Error(`OPHX 0.2.0: некорректный mimetype «${mimetype}»`)
+
+  const manifestEntry = zip.file('ophx.xml')
+  if (!manifestEntry) throw new Error('OPHX 0.2.0: отсутствует запись ophx.xml')
+  parseManifestVersion(await manifestEntry.async('string'))
+
+  const htmlEntry = zip.file('document.html')
+  if (!htmlEntry) throw new Error('OPHX 0.2.0: отсутствует запись document.html')
+
+  const parsed = await parseDocument(await htmlEntry.async('string'), zip)
+  const filename = preferredFilename(file, parsed.title)
+  return {
+    html: parsed.html,
+    title: parsed.title || filename,
+    filename,
+    styles: parsed.styles,
+    css: parsed.css,
+    bodyContentEditable: parsed.bodyContentEditable,
+    specVersion: OPHX_SPEC_VERSION,
+  }
+}
+
+async function importLegacy(zip: JSZip): Promise<OphxDocument> {
   const rootFiles = Object.values(zip.files).filter((entry) => !entry.dir)
   const htmlFiles = rootFiles.filter((entry) => entry.name.toLowerCase().endsWith('.html'))
   if (htmlFiles.length !== 1) {
@@ -127,19 +179,35 @@ export async function importOphx(file: Blob): Promise<OphxDocument> {
 
   const htmlFile = htmlFiles[0]
   const documentName = htmlFile.name.slice(0, -'.html'.length)
-  const outerFilename = 'name' in file && typeof file.name === 'string' ? file.name : ''
-  if (/\.ophx$/i.test(outerFilename) && outerFilename.replace(/\.ophx$/i, '') !== documentName) {
-    throw new Error(`Имя HTML-файла «${htmlFile.name}» должно совпадать с именем архива «${outerFilename}»`)
+  const parsed = await parseDocument(await htmlFile.async('string'), zip)
+  return {
+    html: parsed.html,
+    title: parsed.title || documentName,
+    filename: documentName,
+    styles: parsed.styles,
+    css: parsed.css,
+    bodyContentEditable: parsed.bodyContentEditable,
+    specVersion: null,
   }
-  const source = await htmlFile.async('string')
+}
+
+interface ParsedDocument {
+  html: string
+  title: string
+  styles: Record<string, string>
+  css: string
+  bodyContentEditable?: 'true' | 'false'
+}
+
+async function parseDocument(source: string, zip: JSZip): Promise<ParsedDocument> {
   if (!/^\s*<!doctype\s+html\b/i.test(source)) {
     throw new Error('Основной файл .ophx должен начинаться с <!doctype html>')
   }
   const document = new DOMParser().parseFromString(source, 'text/html')
   const charset = document.querySelector('head meta[charset]')?.getAttribute('charset')?.toLowerCase()
   if (charset !== 'utf-8') throw new Error('В <head> документа требуется <meta charset="utf-8">')
-  const styles: Record<string, string> = {}
 
+  const styles: Record<string, string> = {}
   for (const link of Array.from(document.querySelectorAll('head link[rel~="stylesheet"][href]'))) {
     const href = link.getAttribute('href')?.trim()
     if (!href) continue
@@ -177,14 +245,35 @@ export async function importOphx(file: Blob): Promise<OphxDocument> {
   const styleEntries = Object.entries(styles)
   return {
     html: document.body.innerHTML,
-    title: document.title || documentName,
-    filename: documentName,
+    title: document.querySelector('title')?.textContent?.trim() ?? '',
     styles,
     css: styleEntries[0]?.[1] ?? '',
     bodyContentEditable: bodyContentEditable === 'true' || bodyContentEditable === 'false'
       ? bodyContentEditable
       : undefined,
   }
+}
+
+function parseManifestVersion(xml: string): void {
+  let document: Document
+  try {
+    document = new DOMParser().parseFromString(xml, 'application/xml')
+  } catch {
+    throw new Error('OPHX 0.2.0: повреждён ophx.xml')
+  }
+  const root = document.documentElement
+  if (!root || root.tagName === 'parsererror') throw new Error('OPHX 0.2.0: повреждён ophx.xml')
+  if (root.tagName !== 'ophx') throw new Error('OPHX 0.2.0: неверный корневой элемент ophx.xml')
+  const version = root.getAttribute('version')
+  if (version !== OPHX_SPEC_VERSION) throw new Error(`OPHX 0.2.0: неподдерживаемая версия «${version ?? ''}»`)
+}
+
+function preferredFilename(file: Blob, fallback: string): string {
+  const name = 'name' in file && typeof (file as File).name === 'string' ? (file as File).name : ''
+  const basename = name.split(/[\\/]/).pop() ?? ''
+  const candidate = basename.replace(/\.ophx$/i, '')
+  if (candidate) return candidate
+  return safeDocumentName(fallback || 'Документ')
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {

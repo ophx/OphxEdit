@@ -8,6 +8,7 @@ export {
 	exportOphx,
 	importOphx,
 	downloadBlob,
+	OPHX_SPEC_VERSION,
 	type OphxDocument,
 	type OphxExportOptions,
 } from './editor/ophx-archive.js'
