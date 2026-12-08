@@ -68,12 +68,16 @@
     "build:lib": "rm -rf dist && npm run typecheck && tsc -p tsconfig.types.json && node scripts/copy-css-types.mjs && vite build --config vite.lib.config.ts && vite build --config vite.standalone.config.ts && rm -f dist/favicon.svg dist/icons.svg",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "prepare": "npm run build:lib",
     "prepublishOnly": "npm run build:lib"
   },
   "devDependencies": {
     "typescript": "~7.0.2",
-    "vite": "^8.3.6"
+    "vite": "^8.3.6",
+    "vitest": "^5.1.2",
+    "jsdom": "^31.0.1"
   },
   "dependencies": {
     "@tiptap/core": "^3.33.0",
