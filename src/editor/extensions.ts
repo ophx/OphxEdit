@@ -455,6 +455,98 @@ export const OphxFigcaption = Node.create({
   },
 })
 
+/** <section> block container. */
+export const OphxSection = Node.create({
+  name: 'ophxSection',
+  group: 'block',
+  content: 'block*',
+  defining: true,
+  isolating: true,
+  parseHTML() {
+    return [{ tag: 'section' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['section', HTMLAttributes, 0]
+  },
+})
+
+/** <hgroup> block container (heading group). */
+export const OphxHgroup = Node.create({
+  name: 'ophxHgroup',
+  group: 'block',
+  content: 'block*',
+  defining: true,
+  isolating: true,
+  parseHTML() {
+    return [{ tag: 'hgroup' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['hgroup', HTMLAttributes, 0]
+  },
+})
+
+/** <ins> semantic "inserted" inline mark. */
+export const OphxIns = Mark.create({
+  name: 'ins',
+  parseHTML() {
+    return [{ tag: 'ins' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['ins', HTMLAttributes, 0]
+  },
+})
+
+/** <input type="checkbox"> inline leaf used by checklist items. */
+export const OphxCheckbox = Node.create({
+  name: 'ophxCheckbox',
+  inline: true,
+  group: 'inline',
+  atom: true,
+  addAttributes() {
+    return {
+      checked: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute('checked'),
+        renderHTML: (attributes: { checked?: boolean }) => (attributes.checked ? { checked: '' } : {}),
+      },
+    }
+  },
+  parseHTML() {
+    return [{ tag: 'input[type="checkbox"]' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['input', { ...HTMLAttributes, type: 'checkbox' }]
+  },
+})
+
+/** <ul data-type="checklist"> checklist list. */
+export const OphxChecklist = Node.create({
+  name: 'ophxChecklist',
+  group: 'block',
+  content: 'ophxChecklistItem+',
+  defining: true,
+  parseHTML() {
+    return [{ tag: 'ul[data-type="checklist"]', priority: 1000 }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['ul', { ...HTMLAttributes, 'data-type': 'checklist' }, 0]
+  },
+})
+
+/** <li> checklist item, only valid inside a checklist ul. */
+export const OphxChecklistItem = Node.create({
+  name: 'ophxChecklistItem',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+  parseHTML() {
+    return [{ tag: 'li', context: 'ul[data-type="checklist"]' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['li', HTMLAttributes, 0]
+  },
+})
+
 const collapseKey = new PluginKey('ophxHeadingCollapse')
 
 export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: OphxExtensionLabels }>({
