@@ -1,12 +1,15 @@
 import { Extension, Mark, Node, type Editor } from '@tiptap/core'
-import Heading from '@tiptap/extension-heading'
-import Image from '@tiptap/extension-image'
+import Heading, { type HeadingOptions } from '@tiptap/extension-heading'
+import Image, { type ImageOptions } from '@tiptap/extension-image'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorState } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import type { Step } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { format, ophxEnLocale, type OphxLocale } from './i18n.js'
+
+type OphxExtensionLabels = OphxLocale['extensions']
 
 export const Label = Mark.create({
   name: 'label',
@@ -64,7 +67,13 @@ function parseImageWidth(value: string | null): number | null {
 }
 
 /** Image node with portable width and text-wrapping attributes. */
-export const OphxImage = Image.extend({
+export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabels }>({
+  addOptions() {
+    return {
+      ...this.parent?.(),
+      labels: { ...ophxEnLocale.extensions },
+    } as ImageOptions & { labels: OphxExtensionLabels }
+  },
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -105,6 +114,7 @@ export const OphxImage = Image.extend({
     }
   },
   addNodeView() {
+    const labels = this.options.labels
     return ({ node, getPos, editor }) => {
       let currentNode = node
       let dragStartX = 0
@@ -120,10 +130,10 @@ export const OphxImage = Image.extend({
       resizeHandle.type = 'button'
       resizeHandle.className = 'ophx-image-node__resize-handle'
       resizeHandle.setAttribute('role', 'slider')
-      resizeHandle.setAttribute('aria-label', 'Изменить размер изображения перетаскиванием')
+      resizeHandle.setAttribute('aria-label', labels.imageResize)
       resizeHandle.setAttribute('aria-valuemin', String(IMAGE_WIDTH_MIN))
       resizeHandle.setAttribute('aria-valuemax', String(IMAGE_WIDTH_MAX))
-      resizeHandle.title = 'Потяните влево или вправо, чтобы изменить размер'
+      resizeHandle.title = labels.imageResizeHint
       resizeHandle.innerHTML = '<svg viewBox="0 0 12 28" aria-hidden="true"><path d="M4 3v22M8 3v22"/></svg>'
       wrapper.append(image, resizeHandle)
 
@@ -137,7 +147,7 @@ export const OphxImage = Image.extend({
         else image.removeAttribute('width')
         const displayedWidth = Number(currentNode.attrs.width) || Math.round(image.getBoundingClientRect().width)
         resizeHandle.setAttribute('aria-valuenow', String(displayedWidth))
-        resizeHandle.setAttribute('aria-valuetext', `${displayedWidth} пикселей`)
+        resizeHandle.setAttribute('aria-valuetext', format(labels.pixels, { width: displayedWidth }))
         wrapper.dataset.ophxWrap = currentNode.attrs.textWrap ?? 'none'
         wrapper.dataset.ophxAlign = currentNode.attrs.alignment ?? 'left'
       }
@@ -189,7 +199,7 @@ export const OphxImage = Image.extend({
         if (currentNode.attrs.width) return
         const width = Math.round(image.getBoundingClientRect().width)
         resizeHandle.setAttribute('aria-valuenow', String(width))
-        resizeHandle.setAttribute('aria-valuetext', `${width} пикселей`)
+        resizeHandle.setAttribute('aria-valuetext', format(labels.pixels, { width }))
       })
       renderNode()
 
@@ -318,7 +328,13 @@ export const OphxReadonlyBlock = Node.create({
 
 const collapseKey = new PluginKey('ophxHeadingCollapse')
 
-export const CollapsibleHeading = Heading.extend({
+export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: OphxExtensionLabels }>({
+  addOptions() {
+    return {
+      ...this.parent?.(),
+      labels: { ...ophxEnLocale.extensions },
+    } as HeadingOptions & { labels: OphxExtensionLabels }
+  },
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -331,6 +347,7 @@ export const CollapsibleHeading = Heading.extend({
     }
   },
   addNodeView() {
+    const labels = this.options.labels
     return ({ node, getPos, editor }) => {
       let currentNode = node
       const heading = document.createElement(`h${node.attrs.level}`)
@@ -348,8 +365,8 @@ export const CollapsibleHeading = Heading.extend({
       const updateToggle = () => {
         const collapsed = Boolean(currentNode.attrs.collapsed)
         toggle.setAttribute('aria-expanded', String(!collapsed))
-        toggle.setAttribute('aria-label', collapsed ? 'Развернуть раздел' : 'Свернуть раздел')
-        toggle.title = collapsed ? 'Развернуть раздел' : 'Свернуть раздел'
+        toggle.setAttribute('aria-label', collapsed ? labels.expandSection : labels.collapseSection)
+        toggle.title = collapsed ? labels.expandSection : labels.collapseSection
         heading.dataset.collapsed = String(collapsed)
       }
 

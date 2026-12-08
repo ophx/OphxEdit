@@ -78,6 +78,37 @@ editor.mode             // 'edit' | 'fill' | 'view'
 | `editableStorageKey: 'my-key'` | Свой ключ `localStorage`, например отдельный для каждого документа. |
 | `editableStorageKey: null` | Не запоминать режим: всегда используется `mode`. |
 
+### Локализация интерфейса
+
+Панель инструментов, поповеры и подписи редактора поддерживают две встроенные локали — `ru` и `en`. По умолчанию используется английский (`en`).
+
+```ts
+const editor = new OphxEditor({
+  element: '#editor',
+  locale: 'ru',   // 'en' (по умолчанию) или 'ru'
+})
+```
+
+Любой другой язык или переопределение отдельных строк — через `translations` (частичный словарь `OphxLocale` поверх выбранной локали):
+
+```ts
+import { OphxEditor, type DeepPartial, type OphxLocale } from '@phenix1024/editor'
+
+const myStrings: DeepPartial<OphxLocale> = {
+  toolbar: { search: 'Найти…', undo: 'Назад' },
+  editor: { placeholder: 'Пишите здесь…' },
+}
+
+const editor = new OphxEditor({
+  element: '#editor',
+  locale: 'en',
+  translations: myStrings,
+})
+```
+
+Полный тип `OphxLocale` и готовые словари `ophxEnLocale` / `ophxRuLocale` экспортируются из пакета — их можно взять за основу и перевести целиком. Определение языка браузера и переключение локали на лету остаётся на стороне приложения.
+
+
 ### Сохранить и открыть `.ophx`
 
 ```ts

@@ -1,0 +1,271 @@
+/** Built-in locale codes. Custom languages are added via `translations` overrides. */
+export type OphxLocaleCode = 'ru' | 'en'
+
+/** User-facing strings for the editor UI. Grouped by the module that renders them. */
+export interface OphxLocale {
+  editor: {
+    placeholder: string
+    ariaLabel: string
+    defaultName: string
+  }
+  toolbar: {
+    boldLabel: string
+    italicLabel: string
+    underlineLabel: string
+    strikeLabel: string
+    bold: string
+    italic: string
+    underline: string
+    strike: string
+    bulletList: string
+    orderedList: string
+    outdent: string
+    indent: string
+    link: string
+    image: string
+    table: string
+    undo: string
+    redo: string
+    style: string
+    styleParagraph: string
+    styleHeading1: string
+    styleHeading2: string
+    styleHeading3: string
+    styleHeading: string
+    history: string
+    search: string
+    searchLabel: string
+    tablePopover: string
+    rows: string
+    cols: string
+    headerRow: string
+    insertTable: string
+    tableActions: string
+    addRow: string
+    deleteRow: string
+    addColumn: string
+    deleteColumn: string
+    imageSize: string
+    textWrap: string
+    textWrapNone: string
+    textWrapLeft: string
+    textWrapRight: string
+    alignment: string
+    alignImage: string
+    alignLeft: string
+    alignCenter: string
+    alignRight: string
+    imageSizeHint: string
+    linkDialog: string
+    linkAddress: string
+    linkPlaceholder: string
+    linkGo: string
+    linkRemove: string
+    linkHelp: string
+    ok: string
+    label: string
+    labelRemove: string
+    labelEdit: string
+    labelName: string
+    labelPlaceholder: string
+    labelPresets: string
+    labelAria: string
+    labelSet: string
+    labelTitle: string
+    toc: string
+    untitled: string
+  }
+  extensions: {
+    imageResize: string
+    imageResizeHint: string
+    pixels: string
+    expandSection: string
+    collapseSection: string
+  }
+}
+
+/** Substitutes `{placeholder}` tokens in a localized string. */
+export function format(text: string, vars: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/g, (_, key: string) => (key in vars ? String(vars[key]) : `{${key}}`))
+}
+
+export const ophxEnLocale: OphxLocale = {
+  editor: {
+    placeholder: 'Start writing…',
+    ariaLabel: 'Document editor',
+    defaultName: 'Document',
+  },
+  toolbar: {
+    boldLabel: 'B',
+    italicLabel: 'I',
+    underlineLabel: 'U',
+    strikeLabel: 'S',
+    bold: 'Bold (⌘/Ctrl+B)',
+    italic: 'Italic (⌘/Ctrl+I)',
+    underline: 'Underline (⌘/Ctrl+U)',
+    strike: 'Strikethrough',
+    bulletList: 'Bullet list',
+    orderedList: 'Numbered list',
+    outdent: 'Decrease indent',
+    indent: 'Increase indent',
+    link: 'Add link',
+    image: 'Insert image',
+    table: 'Insert table',
+    undo: 'Undo (⌘/Ctrl+Z)',
+    redo: 'Redo (⌘/Ctrl+Shift+Z)',
+    style: 'Text style',
+    styleParagraph: 'Paragraph',
+    styleHeading1: 'Heading 1',
+    styleHeading2: 'Heading 2',
+    styleHeading3: 'Heading 3',
+    styleHeading: 'Heading {level}',
+    history: 'Edit history',
+    search: 'Search…',
+    searchLabel: 'Search text',
+    tablePopover: 'Create table',
+    rows: 'Rows',
+    cols: 'Columns',
+    headerRow: 'Header row',
+    insertTable: 'Insert table',
+    tableActions: 'Table actions',
+    addRow: 'Add row below',
+    deleteRow: 'Delete row',
+    addColumn: 'Add column to the right',
+    deleteColumn: 'Delete column',
+    imageSize: 'Image size and wrapping',
+    textWrap: 'Text wrapping',
+    textWrapNone: 'No wrap',
+    textWrapLeft: 'Image left, text right',
+    textWrapRight: 'Image right, text left',
+    alignment: 'Alignment',
+    alignImage: 'Image alignment',
+    alignLeft: 'Align left',
+    alignCenter: 'Align center',
+    alignRight: 'Align right',
+    imageSizeHint: '{width} px · drag the side handle to resize',
+    linkDialog: 'Add link',
+    linkAddress: 'Link address',
+    linkPlaceholder: 'https://example.com',
+    linkGo: 'Open',
+    linkRemove: 'Remove link',
+    linkHelp: '⌘/Ctrl+click — open link; click — select to edit via the Link button',
+    ok: 'OK',
+    label: 'Label',
+    labelRemove: 'Remove label',
+    labelEdit: 'Edit',
+    labelName: 'Label name',
+    labelPlaceholder: 'For example, important',
+    labelPresets: 'Quick label pick',
+    labelAria: 'Label “{name}”',
+    labelSet: 'Set label',
+    labelTitle: 'Label: {label}',
+    toc: 'Table of contents',
+    untitled: 'Untitled',
+  },
+  extensions: {
+    imageResize: 'Resize image by dragging',
+    imageResizeHint: 'Drag left or right to resize',
+    pixels: '{width} px',
+    expandSection: 'Expand section',
+    collapseSection: 'Collapse section',
+  },
+}
+
+export const ophxRuLocale: OphxLocale = {
+  editor: {
+    placeholder: 'Начните писать…',
+    ariaLabel: 'Редактор документа',
+    defaultName: 'Документ',
+  },
+  toolbar: {
+    boldLabel: 'Ж',
+    italicLabel: 'К',
+    underlineLabel: 'Ч',
+    strikeLabel: 'З',
+    bold: 'Жирный (⌘/Ctrl+B)',
+    italic: 'Курсив (⌘/Ctrl+I)',
+    underline: 'Подчёркнутый (⌘/Ctrl+U)',
+    strike: 'Зачёркнутый',
+    bulletList: 'Маркированный список',
+    orderedList: 'Нумерованный список',
+    outdent: 'Уменьшить отступ',
+    indent: 'Увеличить отступ',
+    link: 'Добавить ссылку',
+    image: 'Вставить изображение',
+    table: 'Вставить таблицу',
+    undo: 'Отменить (⌘/Ctrl+Z)',
+    redo: 'Повторить (⌘/Ctrl+Shift+Z)',
+    style: 'Стиль текста',
+    styleParagraph: 'Обычный текст',
+    styleHeading1: 'Заголовок 1',
+    styleHeading2: 'Заголовок 2',
+    styleHeading3: 'Заголовок 3',
+    styleHeading: 'Заголовок {level}',
+    history: 'История изменений',
+    search: 'Поиск…',
+    searchLabel: 'Поиск по тексту',
+    tablePopover: 'Создать таблицу',
+    rows: 'Строки',
+    cols: 'Столбцы',
+    headerRow: 'Заголовок таблицы',
+    insertTable: 'Вставить таблицу',
+    tableActions: 'Действия с таблицей',
+    addRow: 'Добавить строку ниже',
+    deleteRow: 'Удалить строку',
+    addColumn: 'Добавить столбец справа',
+    deleteColumn: 'Удалить столбец',
+    imageSize: 'Размер и обтекание изображения',
+    textWrap: 'Обтекание текстом',
+    textWrapNone: 'Без обтекания',
+    textWrapLeft: 'Изображение слева, текст справа',
+    textWrapRight: 'Изображение справа, текст слева',
+    alignment: 'Выравнивание',
+    alignImage: 'Выравнивание изображения',
+    alignLeft: 'Прижать влево',
+    alignCenter: 'По центру',
+    alignRight: 'Прижать вправо',
+    imageSizeHint: '{width} px · потяните за боковой маркер, чтобы изменить размер',
+    linkDialog: 'Добавить ссылку',
+    linkAddress: 'Адрес ссылки',
+    linkPlaceholder: 'https://example.com',
+    linkGo: 'Перейти',
+    linkRemove: 'Удалить ссылку',
+    linkHelp: '⌘/Ctrl+клик — открыть ссылку; клик — выделить для редактирования через кнопку «Ссылка»',
+    ok: 'ОК',
+    label: 'Метка',
+    labelRemove: 'Удалить метку',
+    labelEdit: 'Изменить',
+    labelName: 'Название метки',
+    labelPlaceholder: 'Например, важно',
+    labelPresets: 'Быстрый выбор метки',
+    labelAria: 'Метка «{name}»',
+    labelSet: 'Установить метку',
+    labelTitle: 'Метка: {label}',
+    toc: 'Содержание документа',
+    untitled: 'Без названия',
+  },
+  extensions: {
+    imageResize: 'Изменить размер изображения перетаскиванием',
+    imageResizeHint: 'Потяните влево или вправо, чтобы изменить размер',
+    pixels: '{width} пикселей',
+    expandSection: 'Развернуть раздел',
+    collapseSection: 'Свернуть раздел',
+  },
+}
+
+/** Deep partial: makes nested object properties optional recursively. */
+export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] }
+
+/** Picks a locale (code or full object) and merges custom `translations` over it (per group). */
+export function resolveLocale(
+  locale: OphxLocaleCode | OphxLocale = 'en',
+  translations: DeepPartial<OphxLocale> = {},
+): OphxLocale {
+  const base = typeof locale === 'string' ? (locale === 'ru' ? ophxRuLocale : ophxEnLocale) : locale
+  return {
+    editor: { ...base.editor, ...translations.editor },
+    toolbar: { ...base.toolbar, ...translations.toolbar },
+    extensions: { ...base.extensions, ...translations.extensions },
+  }
+}
+

@@ -25,6 +25,7 @@ import {
   templateFillKey,
   isValidOphxFieldId,
 } from './extensions.js'
+import { resolveLocale, type DeepPartial, type OphxLocale, type OphxLocaleCode } from './i18n.js'
 
 export interface OphxFieldValue {
   id: string
@@ -64,6 +65,10 @@ export interface OphxEditorOptions {
    * `element` when the editor lives inside one, otherwise to `document.body`.
    */
   popoverContainer?: ShadowRoot | HTMLElement
+  /** Built-in locale: 'ru' or 'en'. Defaults to 'en'. */
+  locale?: OphxLocaleCode
+  /** Override individual strings or supply a full custom locale. */
+  translations?: DeepPartial<OphxLocale>
 }
 
 /** edit: full editing; fill: only template fields (.ophx-field) can change; view: read-only. */
@@ -95,11 +100,13 @@ export class OphxEditor {
   private archiveDefaults: Pick<OphxExportOptions, 'filename' | 'title' | 'styles' | 'bodyContentEditable'> | null = null
   private readonly editableStorageKey: string | null
   private unmountToolbar: (() => void) | null = null
+  private readonly locale: OphxLocale
 
   constructor(options: OphxEditorOptions) {
     this.editableStorageKey = options.editableStorageKey === undefined
       ? DEFAULT_EDITABLE_STORAGE_KEY
       : options.editableStorageKey
+    this.locale = resolveLocale(options.locale, options.translations)
     const initialMode: OphxEditorMode = this.readStoredMode()
       ?? options.mode
       ?? (options.editable === false ? 'view' : 'edit')
@@ -110,10 +117,10 @@ export class OphxEditor {
       editable: initialMode !== 'view',
       extensions: [
         StarterKit.configure({ heading: false, underline: false, link: false }),
-        CollapsibleHeading.configure({ levels: [1, 2, 3, 4, 5, 6] }),
+        CollapsibleHeading.configure({ levels: [1, 2, 3, 4, 5, 6], labels: this.locale.extensions }),
         Underline,
         Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
-        OphxImage.configure({ allowBase64: true, inline: false }),
+        OphxImage.configure({ allowBase64: true, inline: false, labels: this.locale.extensions }),
         Table.configure({ resizable: true }),
         TableRow,
         TableHeader,
@@ -128,15 +135,15 @@ export class OphxEditor {
         TextSearch,
         TemplateFill,
         WysiwymRules,
-        Placeholder.configure({ placeholder: options.placeholder ?? 'Начните писать…' }),
+        Placeholder.configure({ placeholder: options.placeholder ?? this.locale.editor.placeholder }),
         ...(options.extensions ?? []),
       ],
       editorProps: {
         attributes: {
           class: 'ophx-editor-surface',
           spellcheck: 'true',
-          lang: 'ru',
-          'aria-label': 'Редактор документа',
+          lang: options.locale ?? 'en',
+          'aria-label': this.locale.editor.ariaLabel,
         },
         handleDOMEvents: {
           mousedown: (view, event) => {
@@ -168,7 +175,7 @@ export class OphxEditor {
       this.unmountToolbar = mountToolbar(
         resolveElement(options.toolbar, 'toolbar'),
         this.editor,
-        { ...options.toolbarOptions, popoverContainer },
+        { ...options.toolbarOptions, popoverContainer, locale: this.locale },
       )
     }
   }
@@ -323,7 +330,7 @@ export class OphxEditor {
 
   /** Trigger a browser download of the current document as an .ophx archive. */
   async downloadOphx(options: OphxExportOptions = {}): Promise<void> {
-    const filename = options.filename ?? this.archiveDefaults?.filename ?? options.title ?? this.archiveDefaults?.title ?? 'Документ'
+    const filename = options.filename ?? this.archiveDefaults?.filename ?? options.title ?? this.archiveDefaults?.title ?? this.locale.editor.defaultName
     const blob = await this.saveOphx(options)
     downloadBlob(blob, `${filename.replace(/\.ophx$/i, '')}.ophx`)
   }

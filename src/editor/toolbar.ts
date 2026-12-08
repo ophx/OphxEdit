@@ -1,6 +1,7 @@
 import { getMarkRange, type Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { canEditStructure } from './extensions.js'
+import { format, resolveLocale, type DeepPartial, type OphxLocale, type OphxLocaleCode } from './i18n.js'
 
 export interface ToolbarOptions {
   onInsertImage?: (file: File) => void
@@ -9,47 +10,55 @@ export interface ToolbarOptions {
    * the toolbar lives inside one; defaults to `document.body`.
    */
   popoverContainer?: ShadowRoot | HTMLElement
+  /** Built-in locale ('ru' | 'en') or a resolved `OphxLocale` object. Defaults to 'en'. */
+  locale?: OphxLocaleCode | OphxLocale
+  /** Override individual strings or supply a full custom locale. */
+  translations?: DeepPartial<OphxLocale>
 }
 
-const BUTTONS: Array<{ action: string; label: string; title: string }> = [
-  { action: 'bold', label: 'Ж', title: 'Жирный (⌘/Ctrl+B)' },
-  { action: 'italic', label: 'К', title: 'Курсив (⌘/Ctrl+I)' },
-  { action: 'underline', label: 'Ч', title: 'Подчёркнутый (⌘/Ctrl+U)' },
-  { action: 'strike', label: 'З', title: 'Зачёркнутый' },
-  {
-    action: 'bullet',
-    label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7" cy="6" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="7" cy="18" r="1.3"/><path d="M11 6h8M11 12h8M11 18h8"/></svg>',
-    title: 'Маркированный список',
-  },
-  {
-    action: 'ordered',
-    label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.8 5.2 4v4.2M3.8 8.2h2.8M3.8 10.8c.2-.5.6-.8 1.2-.8.8 0 1.2.4 1.2 1 0 .4-.3.8-.7 1.2l-1.6 1.5h2.5M3.8 16.2c.2-.5.6-.8 1.2-.8.8 0 1.2.4 1.2.9 0 .5-.4.8-1 .8.7 0 1.1.3 1.1.9 0 .6-.5 1-1.3 1-.6 0-1-.2-1.3-.7"/></svg>',
-    title: 'Нумерованный список',
-  },
-  {
-    action: 'outdent',
-    label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h10M5 18h14"/><path d="M9 9l-4 3 4 3"/></svg>',
-    title: 'Уменьшить отступ',
-  },
-  {
-    action: 'indent',
-    label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M9 12h10M5 18h14"/><path d="M15 9l4 3-4 3"/></svg>',
-    title: 'Увеличить отступ',
-  },
-  { action: 'link', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.9l1.7-1.7"/></svg>', title: 'Добавить ссылку' },
-  { action: 'image', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>', title: 'Вставить изображение' },
-  { action: 'table', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>', title: 'Вставить таблицу' },
-  // Временно скрыты: метка и содержание. Код кнопок оставлен, чтобы вернуть их одной строкой.
-  // { action: 'label', label: 'Метка', title: 'Выделить текст меткой' },
-  // { action: 'toc', label: 'Содержание', title: 'Содержание документа' },
-  { action: 'undo', label: '↶', title: 'Отменить (⌘/Ctrl+Z)' },
-  { action: 'redo', label: '↷', title: 'Повторить (⌘/Ctrl+Shift+Z)' },
-]
+function getButtons(locale: OphxLocale): Array<{ action: string; label: string; title: string }> {
+  const t = locale.toolbar
+  return [
+    { action: 'bold', label: t.boldLabel, title: t.bold },
+    { action: 'italic', label: t.italicLabel, title: t.italic },
+    { action: 'underline', label: t.underlineLabel, title: t.underline },
+    { action: 'strike', label: t.strikeLabel, title: t.strike },
+    {
+      action: 'bullet',
+      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7" cy="6" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="7" cy="18" r="1.3"/><path d="M11 6h8M11 12h8M11 18h8"/></svg>',
+      title: t.bulletList,
+    },
+    {
+      action: 'ordered',
+      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.8 5.2 4v4.2M3.8 8.2h2.8M3.8 10.8c.2-.5.6-.8 1.2-.8.8 0 1.2.4 1.2 1 0 .4-.3.8-.7 1.2l-1.6 1.5h2.5M3.8 16.2c.2-.5.6-.8 1.2-.8.8 0 1.2.4 1.2.9 0 .5-.4.8-1 .8.7 0 1.1.3 1.1.9 0 .6-.5 1-1.3 1-.6 0-1-.2-1.3-.7"/></svg>',
+      title: t.orderedList,
+    },
+    {
+      action: 'outdent',
+      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h10M5 18h14"/><path d="M9 9l-4 3 4 3"/></svg>',
+      title: t.outdent,
+    },
+    {
+      action: 'indent',
+      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M9 12h10M5 18h14"/><path d="M15 9l4 3-4 3"/></svg>',
+      title: t.indent,
+    },
+    { action: 'link', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.9l1.7-1.7"/></svg>', title: t.link },
+    { action: 'image', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>', title: t.image },
+    { action: 'table', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>', title: t.table },
+    // Temporarily hidden: label and table of contents. Button code kept to restore them with one line.
+    // { action: 'label', label: 'Метка', title: 'Выделить текст меткой' },
+    // { action: 'toc', label: 'Содержание', title: 'Содержание документа' },
+    { action: 'undo', label: '↶', title: t.undo },
+    { action: 'redo', label: '↷', title: t.redo },
+  ]
+}
 
 /** Mounts an optional accessible toolbar; consumers can provide their own UI instead. */
 export function mountToolbar(host: HTMLElement, editor: Editor, options: ToolbarOptions = {}): () => void {
   host.classList.add('ophx-toolbar')
   host.replaceChildren()
+  const locale = resolveLocale(options.locale, options.translations)
   // Popovers must live in the same tree as the toolbar, otherwise they stay unstyled inside a shadow root.
   const ownerDocument = host.ownerDocument
   const popoverContainer: ShadowRoot | HTMLElement = options.popoverContainer ?? ownerDocument.body
@@ -77,7 +86,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const formatButton = ownerDocument.createElement('button')
   formatButton.type = 'button'
   formatButton.className = 'ophx-toolbar__style'
-  formatButton.setAttribute('aria-label', 'Стиль текста')
+  formatButton.setAttribute('aria-label', locale.toolbar.style)
   formatButton.setAttribute('aria-haspopup', 'listbox')
   formatButton.setAttribute('aria-expanded', 'false')
 
@@ -90,10 +99,10 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   setPopupVisible(formatMenu, false)
 
   const formatOptions = [
-    { value: 'p', label: 'Обычный текст', className: 'ophx-toolbar__style-preview--p' },
-    { value: '1', label: 'Заголовок 1', className: 'ophx-toolbar__style-preview--h1' },
-    { value: '2', label: 'Заголовок 2', className: 'ophx-toolbar__style-preview--h2' },
-    { value: '3', label: 'Заголовок 3', className: 'ophx-toolbar__style-preview--h3' },
+    { value: 'p', label: locale.toolbar.styleParagraph, className: 'ophx-toolbar__style-preview--p' },
+    { value: '1', label: locale.toolbar.styleHeading1, className: 'ophx-toolbar__style-preview--h1' },
+    { value: '2', label: locale.toolbar.styleHeading2, className: 'ophx-toolbar__style-preview--h2' },
+    { value: '3', label: locale.toolbar.styleHeading3, className: 'ophx-toolbar__style-preview--h3' },
   ]
 
   const applySelectedStyle = (value: string) => {
@@ -162,8 +171,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const historyGroup = ownerDocument.createElement('div')
   historyGroup.className = 'ophx-toolbar__group'
   historyGroup.setAttribute('role', 'group')
-  historyGroup.setAttribute('aria-label', 'История изменений')
-  for (const item of BUTTONS) {
+  historyGroup.setAttribute('aria-label', locale.toolbar.history)
+  for (const item of getButtons(locale)) {
     const button = ownerDocument.createElement('button')
     button.type = 'button'
     button.className = 'ophx-toolbar__button'
@@ -206,8 +215,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const search = ownerDocument.createElement('input')
   search.type = 'search'
   search.className = 'ophx-toolbar__search'
-  search.placeholder = 'Поиск…'
-  search.setAttribute('aria-label', 'Поиск по тексту')
+  search.placeholder = locale.toolbar.search
+  search.setAttribute('aria-label', locale.toolbar.searchLabel)
   search.addEventListener('input', () => editor.commands.setSearchQuery(search.value))
   search.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -263,13 +272,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const tablePopover = ownerDocument.createElement('form')
   tablePopover.className = 'ophx-table-popover'
-  tablePopover.setAttribute('aria-label', 'Создать таблицу')
+  tablePopover.setAttribute('aria-label', locale.toolbar.tablePopover)
   tablePopover.hidden = true
   tablePopover.innerHTML = `
-    <label class="ophx-table-popover__label">Строки<input name="rows" type="number" min="1" max="30" value="3" required></label>
-    <label class="ophx-table-popover__label">Столбцы<input name="cols" type="number" min="1" max="20" value="3" required></label>
-    <label class="ophx-table-popover__header"><input name="header" type="checkbox" checked> Заголовок таблицы</label>
-    <button class="ophx-table-popover__insert" type="submit">Вставить таблицу</button>
+    <label class="ophx-table-popover__label">${locale.toolbar.rows}<input name="rows" type="number" min="1" max="30" value="3" required></label>
+    <label class="ophx-table-popover__label">${locale.toolbar.cols}<input name="cols" type="number" min="1" max="20" value="3" required></label>
+    <label class="ophx-table-popover__header"><input name="header" type="checkbox" checked> ${locale.toolbar.headerRow}</label>
+    <button class="ophx-table-popover__insert" type="submit">${locale.toolbar.insertTable}</button>
   `
   popoverContainer.append(tablePopover)
   const tableButton = buttons.get('table')!
@@ -336,14 +345,14 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const tableContextPopover = ownerDocument.createElement('div')
   tableContextPopover.className = 'ophx-table-context'
   tableContextPopover.setAttribute('role', 'toolbar')
-  tableContextPopover.setAttribute('aria-label', 'Действия с таблицей')
+  tableContextPopover.setAttribute('aria-label', locale.toolbar.tableActions)
   tableContextPopover.hidden = true
   tableContextPopover.innerHTML = `
-    <button type="button" data-command="addRow" aria-label="Добавить строку ниже" title="Добавить строку ниже"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H4zM4 10h16M10 4v12M12 20v-4M10 18h4"/></svg></button>
-    <button type="button" data-command="deleteRow" aria-label="Удалить строку" title="Удалить строку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H4zM4 10h16M10 4v12M10 20h4"/></svg></button>
+    <button type="button" data-command="addRow" aria-label="${locale.toolbar.addRow}" title="${locale.toolbar.addRow}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H4zM4 10h16M10 4v12M12 20v-4M10 18h4"/></svg></button>
+    <button type="button" data-command="deleteRow" aria-label="${locale.toolbar.deleteRow}" title="${locale.toolbar.deleteRow}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H4zM4 10h16M10 4v12M10 20h4"/></svg></button>
     <span class="ophx-table-context__divider" aria-hidden="true"></span>
-    <button type="button" data-command="addColumn" aria-label="Добавить столбец справа" title="Добавить столбец справа"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M20 12h-4M18 10v4"/></svg></button>
-    <button type="button" data-command="deleteColumn" aria-label="Удалить столбец" title="Удалить столбец"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M18 10v4"/></svg></button>
+    <button type="button" data-command="addColumn" aria-label="${locale.toolbar.addColumn}" title="${locale.toolbar.addColumn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M20 12h-4M18 10v4"/></svg></button>
+    <button type="button" data-command="deleteColumn" aria-label="${locale.toolbar.deleteColumn}" title="${locale.toolbar.deleteColumn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M18 10v4"/></svg></button>
   `
   popoverContainer.append(tableContextPopover)
 
@@ -409,21 +418,21 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const imagePopover = ownerDocument.createElement('div')
   imagePopover.className = 'ophx-image-popover'
   imagePopover.setAttribute('role', 'dialog')
-  imagePopover.setAttribute('aria-label', 'Размер и обтекание изображения')
+  imagePopover.setAttribute('aria-label', locale.toolbar.imageSize)
   imagePopover.hidden = true
   imagePopover.innerHTML = `
     <span class="ophx-image-popover__arrow" aria-hidden="true"></span>
-    <div class="ophx-image-popover__heading">Обтекание текстом</div>
-    <div class="ophx-image-popover__choices" role="group" aria-label="Обтекание текстом">
-      <button class="ophx-image-popover__choice" type="button" data-wrap="none" aria-label="Без обтекания" title="Без обтекания"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1"/><path d="M14 5h7M14 8h7M3 14h18M3 18h18"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-wrap="left" aria-label="Изображение слева, текст справа" title="Изображение слева, текст справа"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="10" rx="1"/><path d="M14 5h7M14 8h7M14 11h7M3 18h18"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-wrap="right" aria-label="Изображение справа, текст слева" title="Изображение справа, текст слева"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="13" y="4" width="8" height="10" rx="1"/><path d="M3 5h7M3 8h7M3 11h7M3 18h18"/></svg></button>
+    <div class="ophx-image-popover__heading">${locale.toolbar.textWrap}</div>
+    <div class="ophx-image-popover__choices" role="group" aria-label="${locale.toolbar.textWrap}">
+      <button class="ophx-image-popover__choice" type="button" data-wrap="none" aria-label="${locale.toolbar.textWrapNone}" title="${locale.toolbar.textWrapNone}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1"/><path d="M14 5h7M14 8h7M3 14h18M3 18h18"/></svg></button>
+      <button class="ophx-image-popover__choice" type="button" data-wrap="left" aria-label="${locale.toolbar.textWrapLeft}" title="${locale.toolbar.textWrapLeft}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="10" rx="1"/><path d="M14 5h7M14 8h7M14 11h7M3 18h18"/></svg></button>
+      <button class="ophx-image-popover__choice" type="button" data-wrap="right" aria-label="${locale.toolbar.textWrapRight}" title="${locale.toolbar.textWrapRight}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="13" y="4" width="8" height="10" rx="1"/><path d="M3 5h7M3 8h7M3 11h7M3 18h18"/></svg></button>
     </div>
-    <div class="ophx-image-popover__heading">Выравнивание</div>
-    <div class="ophx-image-popover__choices" role="group" aria-label="Выравнивание изображения">
-      <button class="ophx-image-popover__choice" type="button" data-align="left" aria-label="Прижать влево" title="Прижать влево"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18M8 6h12v5H8zM8 15h12"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-align="center" aria-label="По центру" title="По центру"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 6h16v5H4zM4 15h16"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-align="right" aria-label="Прижать вправо" title="Прижать вправо"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3v18M4 6h12v5H4zM4 15h12"/></svg></button>
+    <div class="ophx-image-popover__heading">${locale.toolbar.alignment}</div>
+    <div class="ophx-image-popover__choices" role="group" aria-label="${locale.toolbar.alignImage}">
+      <button class="ophx-image-popover__choice" type="button" data-align="left" aria-label="${locale.toolbar.alignLeft}" title="${locale.toolbar.alignLeft}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18M8 6h12v5H8zM8 15h12"/></svg></button>
+      <button class="ophx-image-popover__choice" type="button" data-align="center" aria-label="${locale.toolbar.alignCenter}" title="${locale.toolbar.alignCenter}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 6h16v5H4zM4 15h16"/></svg></button>
+      <button class="ophx-image-popover__choice" type="button" data-align="right" aria-label="${locale.toolbar.alignRight}" title="${locale.toolbar.alignRight}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3v18M4 6h12v5H4zM4 15h12"/></svg></button>
     </div>
     <div class="ophx-image-popover__size" aria-live="polite"></div>
   `
@@ -489,7 +498,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (imagePopover.hidden || !editor.isActive('image')) return
     const attrs = editor.getAttributes('image')
     const image = selectedImageElement()
-    if (image) imageSizeLabel.textContent = `${Math.round(image.getBoundingClientRect().width)} px · потяните за боковой маркер, чтобы изменить размер`
+    if (image) imageSizeLabel.textContent = format(locale.toolbar.imageSizeHint, { width: Math.round(image.getBoundingClientRect().width) })
     for (const choice of imagePopover.querySelectorAll<HTMLButtonElement>('[data-wrap]')) {
       const selected = choice.dataset.wrap === (attrs.textWrap ?? 'none')
       choice.classList.toggle('is-selected', selected)
@@ -532,7 +541,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const toc = ownerDocument.createElement('nav')
   toc.className = 'ophx-toc'
-  toc.setAttribute('aria-label', 'Содержание документа')
+  toc.setAttribute('aria-label', locale.toolbar.toc)
   setPopupVisible(toc, false)
   host.append(toc)
 
@@ -554,18 +563,18 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const linkPopover = ownerDocument.createElement('form')
   linkPopover.className = 'ophx-link-popover'
   linkPopover.setAttribute('role', 'dialog')
-  linkPopover.setAttribute('aria-label', 'Добавить ссылку')
+  linkPopover.setAttribute('aria-label', locale.toolbar.linkDialog)
   linkPopover.hidden = true
   linkPopover.innerHTML = `
     <span class="ophx-link-popover__arrow" aria-hidden="true"></span>
-    <label class="ophx-link-popover__label" for="ophx-link-url">Адрес ссылки</label>
+    <label class="ophx-link-popover__label" for="ophx-link-url">${locale.toolbar.linkAddress}</label>
     <div class="ophx-link-popover__row">
-      <input class="ophx-link-popover__input" id="ophx-link-url" type="url" placeholder="https://example.com" autocomplete="url">
+      <input class="ophx-link-popover__input" id="ophx-link-url" type="url" placeholder="${locale.toolbar.linkPlaceholder}" autocomplete="url">
     </div>
     <div class="ophx-link-popover__actions">
-      <button class="ophx-link-popover__go" type="button">Перейти</button>
-      <button class="ophx-link-popover__remove" type="button">Удалить ссылку</button>
-      <button class="ophx-link-popover__submit" type="submit">ОК</button>
+      <button class="ophx-link-popover__go" type="button">${locale.toolbar.linkGo}</button>
+      <button class="ophx-link-popover__remove" type="button">${locale.toolbar.linkRemove}</button>
+      <button class="ophx-link-popover__submit" type="submit">${locale.toolbar.ok}</button>
     </div>
   `
   popoverContainer.append(linkPopover)
@@ -635,7 +644,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   linkButton.setAttribute('aria-haspopup', 'dialog')
   linkButton.setAttribute('aria-expanded', 'false')
-  const linkHelp = '⌘/Ctrl+клик — открыть ссылку; клик — выделить для редактирования через кнопку «Ссылка»'
+  const linkHelp = locale.toolbar.linkHelp
   const handleLinkPointerOver = (event: PointerEvent) => {
     const target = event.target as HTMLElement
     const anchor = target.closest<HTMLAnchorElement>('a[href]')
@@ -703,22 +712,22 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   labelPopover.innerHTML = `
     <span class="ophx-link-popover__arrow" aria-hidden="true"></span>
     <div class="ophx-label-popover__view">
-      <span class="ophx-link-popover__label">Метка</span>
+      <span class="ophx-link-popover__label">${locale.toolbar.label}</span>
       <div class="ophx-label-popover__name"><mark class="ophx-label-popover__chip"></mark></div>
       <div class="ophx-link-popover__actions ophx-label-popover__view-actions">
-        <button class="ophx-link-popover__remove" type="button" data-label-remove>Удалить метку</button>
-        <button class="ophx-link-popover__submit" type="button" data-label-edit>Изменить</button>
+        <button class="ophx-link-popover__remove" type="button" data-label-remove>${locale.toolbar.labelRemove}</button>
+        <button class="ophx-link-popover__submit" type="button" data-label-edit>${locale.toolbar.labelEdit}</button>
       </div>
     </div>
     <div class="ophx-label-popover__edit">
-      <label class="ophx-link-popover__label" for="ophx-label-name">Название метки</label>
+      <label class="ophx-link-popover__label" for="ophx-label-name">${locale.toolbar.labelName}</label>
       <div class="ophx-link-popover__row">
-        <input class="ophx-link-popover__input" id="ophx-label-name" type="text" placeholder="Например, важно" autocomplete="off" maxlength="60">
+        <input class="ophx-link-popover__input" id="ophx-label-name" type="text" placeholder="${locale.toolbar.labelPlaceholder}" autocomplete="off" maxlength="60">
       </div>
-      <div class="ophx-label-popover__presets" role="group" aria-label="Быстрый выбор метки"></div>
+      <div class="ophx-label-popover__presets" role="group" aria-label="${locale.toolbar.labelPresets}"></div>
       <div class="ophx-link-popover__actions">
-        <button class="ophx-link-popover__remove" type="button" data-label-remove>Удалить метку</button>
-        <button class="ophx-link-popover__submit" type="submit">ОК</button>
+        <button class="ophx-link-popover__remove" type="button" data-label-remove>${locale.toolbar.labelRemove}</button>
+        <button class="ophx-link-popover__submit" type="submit">${locale.toolbar.ok}</button>
       </div>
     </div>
   `
@@ -777,7 +786,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     labelRange = range
     labelMode = mode
     labelPopover.dataset.mode = mode
-    labelPopover.setAttribute('aria-label', mode === 'view' ? `Метка «${name}»` : 'Установить метку')
+    labelPopover.setAttribute('aria-label', mode === 'view' ? format(locale.toolbar.labelAria, { name }) : locale.toolbar.labelSet)
     labelChip.textContent = name
     labelChip.dataset.label = name
     labelViewActions.hidden = !canEditStructure(editor)
@@ -846,7 +855,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const handleLabelPointerOver = (event: PointerEvent) => {
     const markElement = (event.target as HTMLElement).closest<HTMLElement>('mark[data-label]')
-    if (markElement && editor.view.dom.contains(markElement)) markElement.title = `Метка: ${markElement.dataset.label}`
+    if (markElement && editor.view.dom.contains(markElement)) markElement.title = format(locale.toolbar.labelTitle, { label: markElement.dataset.label ?? '' })
   }
   const handleEditorLabelClick = (event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return
@@ -913,7 +922,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     else if (!labelPopover.hidden) positionLabelPopover()
     const heading = editor.getAttributes('heading').level as number | undefined
     const styleValue = heading ? String(heading) : editor.isActive('paragraph') ? 'p' : 'p'
-    const styleLabel = heading ? `Заголовок ${heading}` : 'Обычный текст'
+    const styleLabel = heading ? format(locale.toolbar.styleHeading, { level: heading }) : locale.toolbar.styleParagraph
     formatLabel.textContent = styleLabel
 
     for (const option of formatMenu.querySelectorAll<HTMLButtonElement>('.ophx-toolbar__style-option')) {
@@ -929,7 +938,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       item.type = 'button'
       item.className = 'ophx-toc__item'
       item.style.paddingInlineStart = `${Math.max(0, Number(node.attrs.level) - 1) * 12}px`
-      item.textContent = node.textContent || 'Без названия'
+      item.textContent = node.textContent || locale.toolbar.untitled
       item.addEventListener('mousedown', (event) => event.preventDefault())
       item.addEventListener('click', () => {
         editor.commands.setTextSelection(position + 1)
