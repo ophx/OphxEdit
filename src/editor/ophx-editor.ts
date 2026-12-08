@@ -391,11 +391,21 @@ function mergeArchiveDefaults(
     activeStylesheet = defaults?.activeStylesheet
   }
 
+  let bodyContentEditable: 'true' | 'false' | undefined
+  if (options.bodyContentEditable !== undefined) {
+    bodyContentEditable = options.bodyContentEditable
+  } else {
+    // Legacy documents could carry bodyContentEditable: 'true', which OPHX 0.2.0 forbids.
+    // Drop the inherited value silently (editable is the default); an explicit 'true' is
+    // still rejected by exportOphx.
+    bodyContentEditable = defaults?.bodyContentEditable === 'true' ? undefined : defaults?.bodyContentEditable
+  }
+
   return {
     filename: options.filename ?? defaults?.filename,
     title: options.title ?? defaults?.title,
     styles,
     activeStylesheet,
-    bodyContentEditable: options.bodyContentEditable ?? defaults?.bodyContentEditable,
+    bodyContentEditable,
   }
 }

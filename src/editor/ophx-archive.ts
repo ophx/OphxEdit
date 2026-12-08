@@ -37,6 +37,11 @@ export interface OphxExportOptions {
   activeStylesheet?: string | null
   /** Files for already-referenced local image names, keyed by exact archive filename. */
   assets?: Record<string, Blob | Uint8Array | ArrayBuffer>
+  /**
+   * Whether the exported <body> is non-editable. OPHX 0.2.0 forbids `contenteditable="true"`
+   * on the whole document, so only 'false' is supported ('true' throws); omitted means no
+   * attribute (the document is editable by default).
+   */
   bodyContentEditable?: 'true' | 'false'
 }
 
@@ -57,7 +62,11 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 /** Creates an OPHX 0.2.0 container with `mimetype`, `ophx.xml`, `document.html` first. */
 export async function exportOphx(html: string, options: OphxExportOptions = {}): Promise<Blob> {
   const document = new DOMParser().parseFromString(html, 'text/html')
-  validateTemplateFields(document)
+  validateOphx20Fields(document)
+  if (options.bodyContentEditable === 'true') {
+    throw new Error('OPHX 0.2.0: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
+  }
+  validateOphx20BodyEditable(document)
   const fallbackName = safeDocumentName(options.filename ?? options.title ?? 'Документ')
   const title = options.title ?? document.title ?? fallbackName
   const assets = options.assets ?? {}
@@ -219,6 +228,11 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
   const charset = document.querySelector('head meta[charset]')?.getAttribute('charset')?.toLowerCase()
   if (charset !== 'utf-8') throw new Error('В <head> документа требуется <meta charset="utf-8">')
 
+  if (mode === 'ophx20') {
+    validateOphx20Fields(document)
+    validateOphx20BodyEditable(document)
+  }
+
   const styles: Record<string, string> = {}
   let activeStylesheet: string | null = null
 
@@ -344,23 +358,39 @@ function normalizeStyles(styles: Record<string, string>): Record<string, string>
   return normalized
 }
 
-function validateTemplateFields(document: Document): void {
+function validateOphx20Fields(document: Document): void {
   const candidates = Array.from(document.querySelectorAll('[data-ophx-field], .ophx-field'))
   const ids = new Set<string>()
   for (const element of candidates) {
     const id = element.getAttribute('data-ophx-field') ?? ''
     const tagName = element.tagName.toLowerCase()
-    if (!element.classList.contains('ophx-field') || element.getAttribute('contenteditable') !== 'true') {
-      throw new Error('Каждое поле должно иметь класс ophx-field и contenteditable="true"')
+
+    if (tagName === 'div' && element.classList.contains('ophx-field')) {
+      throw new Error(`Поле «${id || '(без идентификатора)'}» использует устаревшую обёртку <div> — в OPHX 0.2.0 допустимы только <span> и <p>`)
     }
-    if (!['span', 'div', 'p'].includes(tagName) || !/^[A-Za-z0-9._-]+$/.test(id)) {
-      throw new Error(`Некорректная обёртка или идентификатор поля: ${id || '(пусто)'}`)
+    if (!element.classList.contains('ophx-field') || element.getAttribute('contenteditable') !== 'true') {
+      throw new Error(`Каждое поле должно иметь класс ophx-field и contenteditable="true"${id ? `: ${id}` : ''}`)
+    }
+    if (tagName !== 'span' && tagName !== 'p') {
+      throw new Error(`Некорректная обёртка поля «${id || '(без идентификатора)'}»: допустимы только <span> и <p>`)
+    }
+    if (!/^[A-Za-z0-9._-]+$/.test(id)) {
+      throw new Error(`Некорректный идентификатор поля: «${id || '(пусто)'}»`)
     }
     if (ids.has(id)) throw new Error(`Идентификатор поля должен быть уникальным: ${id}`)
     if (element.parentElement?.closest('[data-ophx-field]')) {
       throw new Error(`Поля не могут быть вложенными: ${id}`)
     }
     ids.add(id)
+  }
+}
+
+function validateOphx20BodyEditable(document: Document): void {
+  if (document.documentElement.getAttribute('contenteditable') === 'true') {
+    throw new Error('OPHX 0.2.0: contenteditable="true" на <html> запрещён')
+  }
+  if (document.body.getAttribute('contenteditable') === 'true') {
+    throw new Error('OPHX 0.2.0: contenteditable="true" на <body> запрещён')
   }
 }
 
