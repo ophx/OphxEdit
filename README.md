@@ -10,7 +10,7 @@ A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](
 - Three modes: edit, template fill (only fields change) and view. The selected mode is remembered across reloads.
 - Template fields: fillable places in a document, value collection, required-field checking.
 
-![Editor with a toolbar and a contract template in fill mode](https://raw.githubusercontent.com/ophx/OphxEdit/main/docs/screenshot.png)
+![Editor with a toolbar and a contract template in fill mode](https://raw.githubusercontent.com/ophx/OphxEdit/main/docs/screenshot-en.png)
 
 **Live demo:** [investhold.ru/editor](https://investhold.ru/editor)
 

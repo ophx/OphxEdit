@@ -1,7 +1,7 @@
 {
   "name": "@phenix1024/editor",
   "private": false,
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Framework-agnostic WYSIWYM document editor with fillable templates, three editing modes and portable .ophx documents — built on Tiptap",
   "license": "MIT",
   "type": "module",
