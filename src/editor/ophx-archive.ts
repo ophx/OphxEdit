@@ -143,6 +143,19 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     image.setAttribute('src', encodeURIComponent(filename))
   }
 
+  for (const video of Array.from(document.querySelectorAll('video'))) {
+    const src = video.getAttribute('src')?.trim()
+    if (src) exportMediaReference(video, 'src', src, 'видео', assets, packedNames, resources)
+
+    const poster = video.getAttribute('poster')?.trim()
+    if (poster) exportMediaReference(video, 'poster', poster, 'poster', assets, packedNames, resources)
+
+    for (const source of Array.from(video.querySelectorAll('source[src]'))) {
+      const sourceSrc = source.getAttribute('src')?.trim()
+      if (sourceSrc) exportMediaReference(source, 'src', sourceSrc, 'source', assets, packedNames, resources)
+    }
+  }
+
   const styles = normalizeStyles(options.styles ?? {})
   const activeStylesheet = resolveActiveStylesheet(options.activeStylesheet, Object.keys(styles))
   for (const [filename, source] of Object.entries(styles)) resources.push({ name: filename, content: source })
@@ -326,6 +339,19 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
     image.setAttribute('data-ophx-source', filename)
   }
 
+  for (const video of Array.from(document.querySelectorAll('video'))) {
+    const src = video.getAttribute('src')?.trim()
+    if (src && !isExternalUrl(src) && !src.startsWith('blob:')) await collectMediaAsset(zip, assets, src, 'видео')
+
+    const poster = video.getAttribute('poster')?.trim()
+    if (poster && !isExternalUrl(poster) && !poster.startsWith('blob:')) await collectMediaAsset(zip, assets, poster, 'poster')
+
+    for (const source of Array.from(video.querySelectorAll('source[src]'))) {
+      const sourceSrc = source.getAttribute('src')?.trim()
+      if (sourceSrc && !isExternalUrl(sourceSrc) && !sourceSrc.startsWith('blob:')) await collectMediaAsset(zip, assets, sourceSrc, 'source')
+    }
+  }
+
   const bodyContentEditable = document.body.getAttribute('contenteditable')
   if (bodyContentEditable === 'false') {
     for (const child of Array.from(document.body.children)) {
@@ -480,6 +506,43 @@ function normalizeAssets(assets: Record<string, Blob | Uint8Array | ArrayBuffer>
     normalized[filename] = content
   }
   return normalized
+}
+
+/** Reads a local video/source/poster reference from the archive and stores its original bytes. */
+async function collectMediaAsset(
+  zip: JSZip,
+  assets: Record<string, Blob | Uint8Array | ArrayBuffer>,
+  sourceRef: string,
+  role: string,
+): Promise<void> {
+  const filename = decodeArchiveName(sourceRef)
+  if (!isFlatFilename(filename)) throw new Error(`Ссылка ${role} должна быть простым именем файла: ${sourceRef}`)
+  const file = zip.file(filename)
+  if (!file) throw new Error(`Файл ${role} «${filename}» отсутствует в архиве`)
+  assets[filename] = await file.async('uint8array')
+}
+
+/** Packs a local video/source/poster reference on export, keeping its original name and bytes. */
+function exportMediaReference(
+  element: Element,
+  attribute: string,
+  sourceRef: string,
+  role: string,
+  assets: Record<string, Blob | Uint8Array | ArrayBuffer>,
+  packedNames: Set<string>,
+  resources: Array<{ name: string; content: string | Blob | Uint8Array | ArrayBuffer }>,
+): void {
+  if (/^https?:\/\//i.test(sourceRef)) return
+  if (/^(?:data:|blob:)/i.test(sourceRef)) throw new Error(`data:/blob: ресурсы для ${role} пока не поддерживаются`)
+  const filename = decodeArchiveName(sourceRef)
+  if (!isFlatFilename(filename)) throw new Error(`Путь ${role} должен быть простым именем файла: ${sourceRef}`)
+  const asset = assets[filename]
+  if (!asset && !packedNames.has(filename)) throw new Error(`Для локального ${role} «${filename}» не передан файл media`)
+  if (asset && !packedNames.has(filename)) {
+    packedNames.add(filename)
+    resources.push({ name: filename, content: asset })
+  }
+  element.setAttribute(attribute, encodeURIComponent(filename))
 }
 
 function isExternalUrl(value: string): boolean {
