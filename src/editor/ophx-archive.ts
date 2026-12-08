@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { parseZip, type ZipEntryRecord } from './zip-validator.js'
 
 /** The OPHX container specification version this build reads and writes. */
 export const OPHX_SPEC_VERSION = '0.2.0'
@@ -122,6 +123,9 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
 /** Reads an OPHX 0.2.0 container or a legacy flat archive. */
 export async function importOphx(file: Blob): Promise<OphxDocument> {
   await assertZipSignature(file)
+  const data = new Uint8Array(await file.arrayBuffer())
+  const entries = parseZip(data)
+
   let zip: JSZip
   try {
     zip = await JSZip.loadAsync(file)
@@ -129,32 +133,29 @@ export async function importOphx(file: Blob): Promise<OphxDocument> {
     throw new Error('Не удалось прочитать ZIP-архив .ophx (шифрование и неподдерживаемые ZIP-режимы не поддерживаются)', { cause: error })
   }
 
-  if (Object.values(zip.files).some((entry) => entry.dir || /[\\/]/.test(entry.name))) {
-    throw new Error('В текущей версии .ophx все файлы должны находиться плоским списком в корне архива')
-  }
-
   // An OPHX 0.2.0 container is detected by its mimetype and/or manifest; everything
   // else is treated as a legacy flat archive.
-  const hasMimetype = zip.file('mimetype') !== null
-  const hasManifest = zip.file('ophx.xml') !== null
-  if (hasMimetype || hasManifest) return importOphx20(zip, file)
+  const hasMimetype = entries.some((entry) => entry.name === 'mimetype')
+  const hasManifest = entries.some((entry) => entry.name === 'ophx.xml')
+  if (hasMimetype || hasManifest) return importOphx20(zip, file, entries)
   return importLegacy(zip)
 }
 
-async function importOphx20(zip: JSZip, file: Blob): Promise<OphxDocument> {
-  const mimetypeEntry = zip.file('mimetype')
-  if (!mimetypeEntry) throw new Error('OPHX 0.2.0: отсутствует запись mimetype')
-  const mimetype = (await mimetypeEntry.async('string')).trim()
+async function importOphx20(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): Promise<OphxDocument> {
+  const mimetypeRecord = entries.find((entry) => entry.name === 'mimetype')
+  if (!mimetypeRecord) throw new Error('OPHX 0.2.0: отсутствует запись mimetype')
+  if (mimetypeRecord.localHeaderOffset !== 0) throw new Error('OPHX 0.2.0: mimetype должен быть первой локальной записью')
+  if (mimetypeRecord.method !== 0) throw new Error('OPHX 0.2.0: mimetype должен быть сохранён без сжатия (STORE)')
+
+  if (!entries.some((entry) => entry.name === 'ophx.xml')) throw new Error('OPHX 0.2.0: отсутствует запись ophx.xml')
+  if (!entries.some((entry) => entry.name === 'document.html')) throw new Error('OPHX 0.2.0: отсутствует запись document.html')
+
+  const mimetype = (await zip.file('mimetype')!.async('string')).trim()
   if (mimetype !== OPHX_MIMETYPE) throw new Error(`OPHX 0.2.0: некорректный mimetype «${mimetype}»`)
 
-  const manifestEntry = zip.file('ophx.xml')
-  if (!manifestEntry) throw new Error('OPHX 0.2.0: отсутствует запись ophx.xml')
-  parseManifestVersion(await manifestEntry.async('string'))
+  parseManifestVersion(await zip.file('ophx.xml')!.async('string'))
 
-  const htmlEntry = zip.file('document.html')
-  if (!htmlEntry) throw new Error('OPHX 0.2.0: отсутствует запись document.html')
-
-  const parsed = await parseDocument(await htmlEntry.async('string'), zip)
+  const parsed = await parseDocument(await zip.file('document.html')!.async('string'), zip)
   const filename = preferredFilename(file, parsed.title)
   return {
     html: parsed.html,
