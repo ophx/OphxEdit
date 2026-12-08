@@ -332,6 +332,129 @@ export const OphxReadonlyBlock = Node.create({
   },
 })
 
+/** Leaf node for <source> children inside <video>, keeping src and type in order. */
+export const OphxVideoSource = Node.create({
+  name: 'ophxVideoSource',
+  atom: true,
+  inline: false,
+  addAttributes() {
+    return {
+      src: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('src'),
+        renderHTML: (attributes: { src?: string | null }) => (attributes.src ? { src: attributes.src } : {}),
+      },
+      type: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('type'),
+        renderHTML: (attributes: { type?: string | null }) => (attributes.type ? { type: attributes.type } : {}),
+      },
+    }
+  },
+  parseHTML() {
+    return [{ tag: 'source' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['source', HTMLAttributes]
+  },
+})
+
+/** Block media node for <video>, accepting either a src attribute or <source> children. */
+export const OphxVideo = Node.create({
+  name: 'ophxVideo',
+  group: 'block',
+  content: 'ophxVideoSource*',
+  defining: true,
+  addAttributes() {
+    return {
+      src: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('src'),
+        renderHTML: (attributes: { src?: string | null }) => (attributes.src ? { src: attributes.src } : {}),
+      },
+      poster: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('poster'),
+        renderHTML: (attributes: { poster?: string | null }) => (attributes.poster ? { poster: attributes.poster } : {}),
+      },
+      controls: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute('controls'),
+        renderHTML: (attributes: { controls?: boolean }) => (attributes.controls ? { controls: '' } : {}),
+      },
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('width'),
+        renderHTML: (attributes: { width?: string | null }) => (attributes.width ? { width: attributes.width } : {}),
+      },
+      height: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('height'),
+        renderHTML: (attributes: { height?: string | null }) => (attributes.height ? { height: attributes.height } : {}),
+      },
+      preload: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('preload'),
+        renderHTML: (attributes: { preload?: string | null }) => (attributes.preload ? { preload: attributes.preload } : {}),
+      },
+      loop: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute('loop'),
+        renderHTML: (attributes: { loop?: boolean }) => (attributes.loop ? { loop: '' } : {}),
+      },
+      muted: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute('muted'),
+        renderHTML: (attributes: { muted?: boolean }) => (attributes.muted ? { muted: '' } : {}),
+      },
+      autoplay: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute('autoplay'),
+        renderHTML: (attributes: { autoplay?: boolean }) => (attributes.autoplay ? { autoplay: '' } : {}),
+      },
+      playsinline: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute('playsinline'),
+        renderHTML: (attributes: { playsinline?: boolean }) => (attributes.playsinline ? { playsinline: '' } : {}),
+      },
+    }
+  },
+  parseHTML() {
+    return [{ tag: 'video' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['video', HTMLAttributes, 0]
+  },
+})
+
+/** <figure> wrapper for media with an optional <figcaption>. */
+export const OphxFigure = Node.create({
+  name: 'ophxFigure',
+  group: 'block',
+  content: 'block*',
+  defining: true,
+  isolating: true,
+  parseHTML() {
+    return [{ tag: 'figure' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['figure', HTMLAttributes, 0]
+  },
+})
+
+/** <figcaption> caption with inline content. */
+export const OphxFigcaption = Node.create({
+  name: 'ophxFigcaption',
+  group: 'block',
+  content: 'inline*',
+  parseHTML() {
+    return [{ tag: 'figcaption' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['figcaption', HTMLAttributes, 0]
+  },
+})
+
 const collapseKey = new PluginKey('ophxHeadingCollapse')
 
 export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: OphxExtensionLabels }>({
