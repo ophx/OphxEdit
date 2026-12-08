@@ -1,24 +1,26 @@
-# @phenix1024/editor
+# OPHX Editor
 
-Редактор документов для браузера на базе [Tiptap](https://tiptap.dev). Работает без фреймворков (подойдут React, Vue, Svelte, Angular или чистый JS), ему нужен только DOM-элемент. Документы сохраняются в переносимый архив `.ophx` (HTML + CSS + изображения в одном ZIP).
+**English** | [Русский](./README.ru.md)
 
-- Заголовки, списки, отступы, таблицы, изображения с обтеканием, ссылки и цветные метки.
-- Markdown-подобный ввод: `# ` даёт заголовок, `- ` маркированный список, `1. ` нумерованный.
-- Готовая панель инструментов: стиль текста, поиск с подсветкой, отмена и повтор.
-- Три режима: редактирование, заполнение шаблона (меняются только поля) и просмотр. Выбранный режим запоминается между перезагрузками.
-- Поля шаблонов: заполняемые места в документе, сбор значений, проверка обязательных полей.
+A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](https://tiptap.dev). It works without frameworks (React, Vue, Svelte, Angular or plain JS all work) — it only needs a DOM element. Documents are saved as a portable `.ophx` archive (HTML + CSS + images in a single ZIP).
 
-![Редактор с панелью инструментов и шаблоном договора в режиме заполнения](https://raw.githubusercontent.com/ophx/OphxEdit/main/docs/screenshot.png)
+- Headings, lists, indentation, tables, images with text wrapping, links and colored labels.
+- Markdown-like input: `# ` makes a heading, `- ` a bullet list, `1. ` a numbered list.
+- A ready-made toolbar: text style, search with highlighting, undo and redo.
+- Three modes: edit, template fill (only fields change) and view. The selected mode is remembered across reloads.
+- Template fields: fillable places in a document, value collection, required-field checking.
 
-**Живое демо:** [investhold.ru/editor](https://investhold.ru/editor)
+![Editor with a toolbar and a contract template in fill mode](https://raw.githubusercontent.com/ophx/OphxEdit/main/docs/screenshot.png)
 
-## Установка
+**Live demo:** [investhold.ru/editor](https://investhold.ru/editor)
+
+## Install
 
 ```bash
 npm i @phenix1024/editor
 ```
 
-## Быстрый старт
+## Quick Start
 
 ```html
 <div id="toolbar"></div>
@@ -30,73 +32,73 @@ import { OphxEditor } from '@phenix1024/editor'
 import '@phenix1024/editor/style.css'
 
 const editor = new OphxEditor({
-  element: '#editor',   // элемент или CSS-селектор
-  toolbar: '#toolbar',  // необязательно: встроенная панель инструментов
-  content: '<h1>Документ</h1><p>Начните писать…</p>',
+  element: '#editor',   // element or CSS selector
+  toolbar: '#toolbar',  // optional: built-in toolbar
+  content: '<h1>Document</h1><p>Start writing…</p>',
   onUpdate: () => localStorage.setItem('draft', editor.getHTML()),
 })
 ```
 
-Готово: редактор с панелью работает. Когда редактор больше не нужен, вызовите `editor.destroy()`. Он уберёт и панель.
+Done: the editor with the toolbar works. When you no longer need the editor, call `editor.destroy()`. It removes the toolbar too.
 
-## Частые задачи
+## Common tasks
 
-### Получить и задать содержимое
+### Get and set content
 
 ```ts
-const html = editor.getHTML()          // для автосохранения и отправки на сервер
-const json = editor.getJSON()          // структура документа Tiptap
-const text = editor.getText()          // простой текст
+const html = editor.getHTML()          // for autosave or sending to a server
+const json = editor.getJSON()          // the Tiptap document structure
+const text = editor.getText()          // plain text
 
-editor.setContent('<p>Новый текст</p>')                    // onUpdate не вызывается
-editor.setContent('<p>Новый текст</p>', { emitUpdate: true })
+editor.setContent('<p>New text</p>')                    // onUpdate is not called
+editor.setContent('<p>New text</p>', { emitUpdate: true })
 editor.clearContent()
 ```
 
-### Режимы: редактирование, заполнение, просмотр
+### Modes: edit, fill, view
 
 ```ts
-editor.setMode('edit')  // всё редактируется
-editor.setMode('fill')  // меняются только поля шаблона, остальной текст заблокирован
-editor.setMode('view')  // только чтение
+editor.setMode('edit')  // everything is editable
+editor.setMode('fill')  // only template fields change, the rest is locked
+editor.setMode('view')  // read-only
 editor.mode             // 'edit' | 'fill' | 'view'
 ```
 
-| Режим | Текст документа | Поля шаблона | Панель инструментов |
+| Mode | Document text | Template fields | Toolbar |
 | --- | --- | --- | --- |
-| `edit` | редактируется | редактируются | всё доступно |
-| `fill` | заблокирован | редактируются, Tab и Shift+Tab переходят между полями | доступны поиск, содержание, отмена и повтор |
-| `view` | заблокирован | заблокированы | доступны поиск и содержание |
+| `edit` | editable | editable | everything available |
+| `fill` | locked | editable, Tab and Shift+Tab move between fields | search, table of contents, undo and redo |
+| `view` | locked | locked | search and table of contents |
 
-`setEditable(true)` и `setEditable(false)` по-прежнему работают как `setMode('edit')` и `setMode('view')`.
+`setEditable(true)` and `setEditable(false)` still work as `setMode('edit')` and `setMode('view')`.
 
-Режим сохраняется в `localStorage` и восстанавливается после перезагрузки.
+The mode is stored in `localStorage` and restored after reload.
 
-| Опция | Поведение |
+| Option | Behavior |
 | --- | --- |
-| `mode: 'fill'` | Начальный режим, если сохранённого значения ещё нет. |
-| `editableStorageKey: 'my-key'` | Свой ключ `localStorage`, например отдельный для каждого документа. |
-| `editableStorageKey: null` | Не запоминать режим: всегда используется `mode`. |
+| `mode: 'fill'` | Initial mode when no stored value exists. |
+| `editableStorageKey: 'my-key'` | Custom `localStorage` key, e.g. one per document. |
+| `editableStorageKey: null` | Don't persist the mode: always use `mode`. |
 
-### Локализация интерфейса
+### Localization
 
-Панель инструментов, поповеры и подписи редактора поддерживают две встроенные локали — `ru` и `en`. По умолчанию используется английский (`en`).
+The toolbar, popovers and labels support two built-in locales — `ru` and `en`. English is the default (`en`).
 
 ```ts
 const editor = new OphxEditor({
   element: '#editor',
-  locale: 'ru',   // 'en' (по умолчанию) или 'ru'
+  locale: 'ru',   // 'en' (default) or 'ru'
 })
 ```
 
-Любой другой язык или переопределение отдельных строк — через `translations` (частичный словарь `OphxLocale` поверх выбранной локали):
+Any other language, or overriding individual strings, goes through `translations` (a partial `OphxLocale` over the selected locale):
 
 ```ts
 import { OphxEditor, type DeepPartial, type OphxLocale } from '@phenix1024/editor'
 
 const myStrings: DeepPartial<OphxLocale> = {
-  toolbar: { search: 'Найти…', undo: 'Назад' },
-  editor: { placeholder: 'Пишите здесь…' },
+  toolbar: { search: 'Find…', undo: 'Back' },
+  editor: { placeholder: 'Type here…' },
 }
 
 const editor = new OphxEditor({
@@ -106,19 +108,18 @@ const editor = new OphxEditor({
 })
 ```
 
-Полный тип `OphxLocale` и готовые словари `ophxEnLocale` / `ophxRuLocale` экспортируются из пакета — их можно взять за основу и перевести целиком. Определение языка браузера и переключение локали на лету остаётся на стороне приложения.
+The full `OphxLocale` type and the ready-made `ophxEnLocale` / `ophxRuLocale` dictionaries are exported from the package — you can use them as a base and translate them completely. Detecting the browser language and switching the locale on the fly is up to the application.
 
-
-### Сохранить и открыть `.ophx`
+### Save and open `.ophx`
 
 ```ts
-// Скачать файл в браузере
-await editor.downloadOphx({ filename: 'Договор', title: 'Договор поставки' })
+// Download a file in the browser
+await editor.downloadOphx({ filename: 'agreement', title: 'Supply agreement' })
 
-// Или получить Blob, например чтобы отправить на сервер
-const blob = await editor.saveOphx({ filename: 'Договор' })
+// Or get a Blob, e.g. to send to a server
+const blob = await editor.saveOphx({ filename: 'agreement' })
 
-// Открыть файл, выбранный пользователем
+// Open a file the user picked
 input.addEventListener('change', async () => {
   const file = input.files?.[0]
   if (!file) return
@@ -127,22 +128,22 @@ input.addEventListener('change', async () => {
 })
 ```
 
-После `loadOphx()` имя, заголовок и стили архива запоминаются. Следующий `saveOphx()` или `downloadOphx()` без параметров сохранит документ с теми же метаданными. Параметры, переданные явно, имеют приоритет.
+After `loadOphx()` the archive's name, title and styles are remembered. The next `saveOphx()` or `downloadOphx()` without parameters saves with the same metadata. Explicitly passed parameters take priority.
 
-### Свои действия поверх Tiptap
+### Custom actions on top of Tiptap
 
-`editor.editor` — это исходный экземпляр Tiptap `Editor`. Через него доступны все команды и события:
+`editor.editor` is the original Tiptap `Editor` instance. All commands and events are available through it:
 
 ```ts
 editor.editor.chain().focus().toggleBold().run()
 editor.editor.on('selectionUpdate', () => { /* ... */ })
 ```
 
-Дополнительные расширения Tiptap передаются через `extensions: [...]`.
+Extra Tiptap extensions are passed via `extensions: [...]`.
 
-### Загрузка изображений на сервер
+### Uploading images to a server
 
-По умолчанию панель вставляет изображения как `data:` URL, а при сохранении они упаковываются в `.ophx`. Чтобы загружать их на свой сервер:
+By default the toolbar inserts images as `data:` URLs, and on save they are packed into `.ophx`. To upload them to your own server:
 
 ```ts
 const editor = new OphxEditor({
@@ -157,80 +158,80 @@ const editor = new OphxEditor({
 })
 ```
 
-### Метки
+### Labels
 
-Кнопки «Метка» на панели сейчас нет. Метку можно поставить кодом: `editor.editor.chain().focus().setMark('label', { label: 'важно' }).run()`. Метки, которые уже есть в документе, работают как раньше: клик по метке показывает её название, а в режиме редактирования там же её можно изменить или удалить. Метки сохраняются как `<mark data-label="...">`. Метки «важно» и «идея» имеют свои цвета, цвета остальных задаются в CSS:
+There is no "Label" button in the toolbar right now. You can apply a label in code: `editor.editor.chain().focus().setMark('label', { label: 'important' }).run()`. Labels already present in a document still work: clicking a label shows its name, and in edit mode you can change or remove it there. Labels are saved as `<mark data-label="...">`. The "важно" and "идея" labels have their own colors; the colors of others are defined in CSS:
 
 ```css
-.ophx-editor-surface mark[data-label="срочно"] { background: #ffe0b3; }
+.ophx-editor-surface mark[data-label="urgent"] { background: #ffe0b3; }
 ```
 
-### Поля шаблонов
+### Template fields
 
-Поле — это элемент с классом `ophx-field`, атрибутом `contenteditable="true"` и уникальным `data-ophx-field`:
+A field is an element with the class `ophx-field`, the attribute `contenteditable="true"` and a unique `data-ophx-field`:
 
 ```html
-<p>Покупатель: <span class="ophx-field" contenteditable="true"
-   data-ophx-field="buyer" data-ophx-label="Покупатель" data-ophx-required="true"></span></p>
+<p>Buyer: <span class="ophx-field" contenteditable="true"
+   data-ophx-field="buyer" data-ophx-label="Buyer" data-ophx-required="true"></span></p>
 ```
 
 ```ts
 editor.getFields()                 // [{ id, label, required, value }]
-editor.getMissingRequiredFields()  // незаполненные обязательные поля
+editor.getMissingRequiredFields()  // unfilled required fields
 
 import { convertUnderscoresToFields } from '@phenix1024/editor'
-const { html } = convertUnderscoresToFields('<p>ФИО: ______</p>')  // «___» превращается в поля f1, f2, …
+const { html } = convertUnderscoresToFields('<p>Name: ______</p>')  // "___" becomes fields f1, f2, …
 ```
 
-Фрагменты с `contenteditable="false"` сохраняются и остаются нередактируемыми.
+Fragments with `contenteditable="false"` are kept and stay non-editable.
 
-#### Заполнение шаблона
+#### Filling a template
 
-Типичный сценарий: автор готовит шаблон в режиме `edit`, а пользователь заполняет его в режиме `fill`.
+A typical flow: an author prepares a template in `edit` mode, an end user fills it in `fill` mode.
 
 ```ts
 const editor = new OphxEditor({
   element: '#editor',
   toolbar: '#toolbar',
   mode: 'fill',
-  editableStorageKey: null,   // для форм режим обычно задаёт приложение, а не прошлый визит
+  editableStorageKey: null,   // forms usually set the mode explicitly
   content: templateHtml,
 })
 
 submitButton.addEventListener('click', () => {
   const missing = editor.getMissingRequiredFields()
-  if (missing.length) return alert(`Заполните: ${missing.map((f) => f.label ?? f.id).join(', ')}`)
-  send(editor.getFields())    // [{ id: 'buyer', value: 'Иванов', ... }]
+  if (missing.length) return alert(`Fill in: ${missing.map((f) => f.label ?? f.id).join(', ')}`)
+  send(editor.getFields())    // [{ id: 'buyer', value: 'Ivanov', ... }]
 })
 ```
 
-Что происходит в режиме заполнения:
+What happens in fill mode:
 
-| Действие | Результат |
+| Action | Result |
 | --- | --- |
-| Клик по обычному тексту | Курсор не появляется: текст вне полей нельзя менять. Выделять и копировать его можно. |
-| Клик по полю | Курсор встаёт в поле, поле обводится рамкой, подпись-подсказка (`data-ophx-label`) исчезает. |
-| Клик вплотную к краю поля | Курсор переносится внутрь поля, ввод продолжает его значение. |
-| Ввод, вставка | Только внутри поля. Вне полей ввод игнорируется. |
-| Backspace, Delete, Alt+Backspace | Стирают только внутри поля, текст рядом с полем не трогают. |
-| Enter | Ничего не делает: поле не разбивается на строки. |
-| Tab / Shift+Tab | Следующее / предыдущее поле, его содержимое выделяется (можно сразу печатать поверх). |
-| Стрелки | Перемещают курсор как обычно. За пределами поля он скрыт. |
-| «Выделить всё» + удаление | Отклоняется. |
-| Отмена / повтор (⌘Z / ⌘⇧Z) | Работают, в том числе кнопками панели. |
+| Click on ordinary text | No caret appears: text outside fields cannot be edited, but it can be selected and copied. |
+| Click on a field | The caret enters the field, the field gets an outline and its label placeholder (`data-ophx-label`) disappears. |
+| Click right next to a field edge | The caret moves inside the field and typing continues its value. |
+| Typing, pasting | Only inside a field. Input outside fields is ignored. |
+| Backspace, Delete, Alt+Backspace | Erase only inside the field; text next to the field is not touched. |
+| Enter | Does nothing: a field is not split into lines. |
+| Tab / Shift+Tab | Move to the next / previous field and select its content (type to overwrite). |
+| Arrow keys | Move the caret as usual; outside a field it stays hidden. |
+| Select all + delete | Rejected. |
+| Undo / redo (⌘Z / ⌘⇧Z) | Work, including the toolbar buttons. |
 
-Оформление полей в этом режиме:
-- все поля подсвечены голубым, незаполненные обязательные (`data-ophx-required="true"`) — красным;
-- пустое поле показывает подпись из `data-ophx-label`, пока по нему не кликнули;
-- активное поле получает класс `ophx-field--active`. Через него можно задать своё оформление:
+Field styling in this mode:
+- all fields are highlighted blue; unfilled required fields (`data-ophx-required="true"`) are red;
+- an empty field shows its `data-ophx-label` placeholder until it is clicked;
+- the active field gets the class `ophx-field--active`. Style it as needed:
 
 ```css
 .ophx-editor-surface[data-ophx-mode="fill"] .ophx-field { background: #f0f7ff; }
 ```
 
-Программные изменения работают в любом режиме: `setContent()` и `loadOphx()` заменяют документ целиком. Если открыть архив `.ophx` с `<body contenteditable="false">` в режиме `edit`, `loadOphx()` сам переключит редактор в `fill`. Чтобы сохранённый документ открывался как шаблон, передайте `bodyContentEditable: 'false'` в `saveOphx()` или `downloadOphx()`.
+Programmatic changes work in any mode: `setContent()` and `loadOphx()` replace the whole document. Opening an archive with `<body contenteditable="false">` in `edit` mode switches the editor to `fill` automatically. To make a saved document reopen as a template, pass `bodyContentEditable: 'false'` to `saveOphx()` or `downloadOphx()`.
 
-#### Свой переключатель режимов
+#### Custom mode switcher
 
 ```ts
 const buttons = document.querySelectorAll<HTMLButtonElement>('[data-mode]')
@@ -242,17 +243,17 @@ buttons.forEach((b) => b.addEventListener('click', () => {
 }))
 sync()
 
-// После открытия файла режим мог смениться автоматически
+// After opening a file the mode may have changed automatically.
 await editor.loadOphx(file)
 sync()
 ```
 
-#### Ограничения
+#### Limitations
 
-- Ввод через IME (составление символов: китайский, японский, корейский, некоторые мобильные клавиатуры) обрабатывается браузером. Правки вне полей всё равно отклоняются, но поведение внутри поля может отличаться.
-- Пустое поле можно заполнить кликом или через Tab. Если выделение стоит далеко от поля, ввод игнорируется.
+- IME input (composing characters: Chinese, Japanese, Korean, some mobile keyboards) is handled by the browser. Edits outside fields are still rejected, but behavior inside a field may differ.
+- An empty field can be filled by clicking or via Tab. If the selection is far from the field, typing is ignored.
 
-## Фреймворки
+## Frameworks
 
 ### React
 
@@ -307,9 +308,9 @@ onBeforeUnmount(() => editor?.destroy())
 </template>
 ```
 
-Не храните экземпляр `OphxEditor` в `ref()` или `reactive()`: прокси Vue мешают работе Tiptap.
+Do not store the `OphxEditor` instance in `ref()` or `reactive()`: Vue proxies interfere with Tiptap.
 
-### Без сборщика (CDN)
+### Without a bundler (CDN)
 
 ```html
 <link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.4.0/dist/ophx-editor.css">
@@ -322,11 +323,11 @@ onBeforeUnmount(() => editor?.destroy())
 </script>
 ```
 
-Через jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.4.0/dist/...`. Версию в ссылке лучше фиксировать.
+Via jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.4.0/dist/...`. It is best to pin the version in the URL.
 
-### Web Components и Shadow DOM
+### Web Components and Shadow DOM
 
-Внутрь shadow root не проникают ни глобальные стили страницы, ни `<link>` из документа — поэтому редактору нужен CSS в том же корне, где он живёт:
+Neither the page's global styles nor `<link>` elements reach into a shadow root — so the editor needs its CSS in the same root where it lives:
 
 ```ts
 import { OphxEditor, installOphxStyles } from '@phenix1024/editor'
@@ -342,7 +343,7 @@ class OphxWidget extends HTMLElement {
     this.editor = new OphxEditor({
       element: root.querySelector<HTMLElement>('#editor')!,
       toolbar: root.querySelector<HTMLElement>('#toolbar')!,
-      content: '<p>Привет</p>',
+      content: '<p>Hello</p>',
     })
   }
 
@@ -353,9 +354,9 @@ class OphxWidget extends HTMLElement {
 }
 ```
 
-`installOphxStyles(root)` кладёт CSS в `root.adoptedStyleSheets` (в браузерах без constructable stylesheets — в `<style>` внутри `root`) и возвращает функцию удаления. Повторный вызов для того же корня ничего не дублирует, свой CSS добавляется рядом: `installOphxStyles(root, { css: '.ophx-label { … }' })`.
+`installOphxStyles(root)` puts the CSS into `root.adoptedStyleSheets` (in browsers without constructable stylesheets — into a `<style>` inside `root`) and returns a disposer. A repeated call for the same root does not duplicate anything; extra CSS is added next to it: `installOphxStyles(root, { css: '.ophx-label { … }' })`.
 
-Поповеры панели (таблица, изображение, ссылка, метка) монтируются в тот же корень, что и элемент редактора: внутри shadow root — в этот shadow root, в обычном документе — по-прежнему в `document.body`. Если панель рендерится отдельно, корень задаётся явно:
+The toolbar popovers (table, image, link, label) mount into the same root as the editor element: inside a shadow root — into that shadow root, in a regular document — into `document.body`. When the toolbar is rendered separately, set the root explicitly:
 
 ```ts
 new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadowRoot })
@@ -365,88 +366,90 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 
 ### `new OphxEditor(options)`
 
-| Опция | Тип | По умолчанию | Описание |
+| Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `element` | `HTMLElement \| string` | — | Контейнер документа (обязательно). |
-| `toolbar` | `HTMLElement \| string` | — | Контейнер встроенной панели инструментов. |
-| `toolbarOptions` | `{ onInsertImage?(file) }` | — | Настройки панели. |
-| `content` | `string \| JSON` | `'<p></p>'` | Начальное содержимое. |
-| `placeholder` | `string` | `'Начните писать…'` | Подсказка в пустом документе. |
-| `mode` | `'edit' \| 'fill' \| 'view'` | `'edit'` | Начальный режим, если нет сохранённого. |
-| `editable` | `boolean` | `true` | Устаревший вариант: `false` равно `mode: 'view'`. |
-| `editableStorageKey` | `string \| null` | `'ophx-editor-editable'` | Ключ `localStorage` для режима; `null` отключает хранение. |
-| `onUpdate` | `({ editor }) => void` | — | Вызывается при каждом изменении документа. |
-| `extensions` | `Extension[]` | `[]` | Дополнительные расширения Tiptap. |
-| `popoverContainer` | `ShadowRoot \| HTMLElement` | shadow root элемента редактора или `document.body` | Куда монтировать поповеры встроенной панели (таблица, изображение, ссылка, метка). |
+| `element` | `HTMLElement \| string` | — | Document container (required). |
+| `toolbar` | `HTMLElement \| string` | — | Container for the built-in toolbar. |
+| `toolbarOptions` | `ToolbarOptions` | — | Toolbar options (e.g. `onInsertImage`). |
+| `content` | `string \| JSON` | `'<p></p>'` | Initial content. |
+| `placeholder` | `string` | locale default | Placeholder for an empty document. |
+| `mode` | `'edit' \| 'fill' \| 'view'` | `'edit'` | Initial mode when none is stored. |
+| `editable` | `boolean` | `true` | Legacy shortcut: `false` equals `mode: 'view'`. |
+| `editableStorageKey` | `string \| null` | `'ophx-editor-editable'` | `localStorage` key for the mode; `null` disables persistence. |
+| `onUpdate` | `({ editor }) => void` | — | Called on every document change. |
+| `extensions` | `Extension[]` | `[]` | Extra Tiptap extensions. |
+| `popoverContainer` | `ShadowRoot \| HTMLElement` | editor's shadow root or `document.body` | Where toolbar popovers (table, image, link, label) mount. |
+| `locale` | `'en' \| 'ru'` | `'en'` | Built-in UI locale. |
+| `translations` | `DeepPartial<OphxLocale>` | — | Override individual strings or add a custom locale. |
 
-### Методы и свойства
+### Methods and properties
 
 | | |
 | --- | --- |
-| `getHTML()`, `getJSON()`, `getText()` | Содержимое документа. |
-| `setContent(content, { emitUpdate? })`, `clearContent()` | Замена содержимого. |
-| `setMode(mode)`, `mode` | Режим: `'edit'`, `'fill'` или `'view'`. |
-| `setEditable(bool)`, `isEditable` | Короткий вариант для `edit`/`view`. `isEditable` равно `true` в `edit` и `fill`. |
-| `isEmpty` | Пустой ли документ. |
-| `focus(pos?)`, `blur()` | Фокус: `'start'`, `'end'`, `'all'` или позиция. |
-| `undo()`, `redo()`, `canUndo()`, `canRedo()` | История изменений. |
-| `setSearchQuery(query)` | Подсветка найденного текста. |
-| `loadOphx(file)` | Открыть `.ophx`, возвращает `OphxDocument`. |
-| `saveOphx(options?)` | Создать `.ophx` и вернуть `Blob`. |
-| `downloadOphx(options?)` | Скачать `.ophx`. |
-| `getFields()`, `getMissingRequiredFields()` | Поля шаблона. |
-| `destroy()` | Удалить редактор и панель. |
-| `editor` | Исходный Tiptap `Editor`. |
+| `getHTML()`, `getJSON()`, `getText()` | Document content. |
+| `setContent(content, { emitUpdate? })`, `clearContent()` | Replace content. |
+| `setMode(mode)`, `mode` | Mode: `'edit'`, `'fill'` or `'view'`. |
+| `setEditable(bool)`, `isEditable` | Shortcut for `edit`/`view`. `isEditable` is `true` in `edit` and `fill`. |
+| `isEmpty` | Whether the document is empty. |
+| `focus(pos?)`, `blur()` | Focus: `'start'`, `'end'`, `'all'` or a position. |
+| `undo()`, `redo()`, `canUndo()`, `canRedo()` | History. |
+| `setSearchQuery(query)` | Highlight matching text. |
+| `loadOphx(file)` | Open an `.ophx`, returns `OphxDocument`. |
+| `saveOphx(options?)` | Create an `.ophx` and return a `Blob`. |
+| `downloadOphx(options?)` | Download an `.ophx`. |
+| `getFields()`, `getMissingRequiredFields()` | Template fields. |
+| `destroy()` | Remove the editor and the toolbar. |
+| `editor` | The underlying Tiptap `Editor`. |
 
-Параметры сохранения (`OphxExportOptions`): `filename` (имя без `.ophx`), `title`, `styles` (`{ 'имя.css': 'css…' }`), `assets` (файлы изображений по имени), `bodyContentEditable`.
+Save options (`OphxExportOptions`): `filename` (name without `.ophx`), `title`, `styles` (`{ 'name.css': 'css…' }`), `assets` (image files by name), `bodyContentEditable`.
 
-### Другие экспорты
+### Other exports
 
-- `mountToolbar(host, tiptapEditor, options?)` — смонтировать панель вручную. Возвращает функцию очистки. Опция `popoverContainer` задаёт корень для поповеров.
-- `installOphxStyles(root, { css?, nonce? })` — положить CSS библиотеки в `Document` или `ShadowRoot`; возвращает функцию удаления. `ophxStyles` — тот же CSS строкой (для своих `<style>`/`CSSStyleSheet`).
-- `exportOphx(html, options)`, `importOphx(file)`, `downloadBlob(blob, filename)` — работа с архивами без редактора.
-- `convertUnderscoresToFields(html, prefix?)` — превращает `___` в поля шаблона.
-- `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — для своей панели инструментов: включён ли режим заполнения и можно ли менять форматирование.
-- Расширения Tiptap: `Label`, `CollapsibleHeading`, `Indentation`, `OphxInlineField`, `OphxBlockField`, `OphxReadonlyBlock`, `OphxReadonlyInline`, `OphxEditability`, `TemplateFill`, `TextSearch`, `WysiwymRules`.
+- `mountToolbar(host, tiptapEditor, options?)` — mount the toolbar manually. Returns a cleanup function. `popoverContainer` sets the popover root.
+- `installOphxStyles(root, { css?, nonce? })` — put the library CSS into a `Document` or `ShadowRoot`; returns a disposer. `ophxStyles` is the same CSS as a string (for your own `<style>`/`CSSStyleSheet`).
+- `exportOphx(html, options)`, `importOphx(file)`, `downloadBlob(blob, filename)` — archive helpers without an editor.
+- `convertUnderscoresToFields(html, prefix?)` — turn `___` into template fields.
+- `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — for custom toolbars: whether fill mode is on and whether formatting can be changed.
+- Tiptap extensions: `Label`, `CollapsibleHeading`, `Indentation`, `OphxInlineField`, `OphxBlockField`, `OphxReadonlyBlock`, `OphxReadonlyInline`, `OphxEditability`, `TemplateFill`, `TextSearch`, `WysiwymRules`.
 
-## Формат `.ophx`
+## The `.ophx` format
 
-`.ophx` — это обычный ZIP-архив с другим расширением. Если переименовать `Договор.ophx` в `Договор.zip`, его можно открыть любым архиватором:
+`.ophx` is a plain ZIP archive with a different extension. Rename `agreement.ophx` to `agreement.zip` and open it with any archiver:
 
 ```text
-Договор.ophx
-├── Договор.html   ← текст документа (ровно один HTML, имя как у архива)
-├── default.css    ← оформление
-└── image-1.png    ← картинки
+agreement.ophx
+├── agreement.html   ← the document (exactly one HTML, named like the archive)
+├── default.css      ← styling
+└── image-1.png      ← images
 ```
 
-Все файлы лежат в корне, без папок.
+All files live in the root, without folders.
 
-### Что происходит при сохранении
+### What happens on save
 
-| Что в документе | Что попадёт в архив |
+| In the document | In the archive |
 | --- | --- |
-| Картинка, вставленная из буфера обмена или с компьютера | Отдельный файл `image-1.png`, `image-2.jpg`… Документ откроется где угодно, в том числе без интернета |
-| Картинка по ссылке из интернета (`https://…`) | Только ссылка, сама картинка не скачивается. Если ссылка перестанет работать или нет интернета, картинки не будет. Нужна картинка внутри файла — вставьте её как файл, а не ссылкой |
-| Стили, переданные в `saveOphx({ styles })` или прочитанные из открытого архива | Файлы `.css` рядом с HTML |
+| Image inserted from the clipboard or a file | A separate `image-1.png`, `image-2.jpg`… The document opens anywhere, even offline |
+| Image by URL (`https://…`) | Only the URL; the image itself is not downloaded. If the link dies or there is no internet, the image is gone. To keep an image inside the file, insert it as a file, not a link |
+| Styles passed to `saveOphx({ styles })` or read from an opened archive | `.css` files next to the HTML |
 
-### Что происходит при открытии
+### What happens on open
 
-- **Вредный код вырезается.** Из HTML удаляются `<script>` и атрибуты-обработчики (`onclick`, `onload` и т. п.). Открыть чужой `.ophx` безопасно: он не выполнит код в вашем приложении.
-- **Стили не применяются сами.** Редактор читает CSS из архива и отдаёт его приложению, но на страницу не подключает: чужой CSS может сломать вёрстку всего приложения (например, правило `body { ... }` или `h1 { ... }`). Пока стили не подключены, документ выглядит в оформлении редактора, а не так, как в исходном файле.
+- **Unsafe code is stripped.** `<script>` and event-handler attributes (`onclick`, `onload`, …) are removed from the HTML. Opening a third-party `.ophx` is safe: it cannot run code in your app.
+- **Styles are not applied automatically.** The editor reads the CSS from the archive and hands it to your app, but does not inject it into the page: a third-party stylesheet can break your whole layout (e.g. a `body { ... }` or `h1 { ... }` rule). Until the styles are applied, the document renders in the editor's own styling.
 
-CSS лежит в результате `loadOphx()`:
+The CSS is in the result of `loadOphx()`:
 
 ```ts
 const doc = await editor.loadOphx(file)
-doc.styles // { 'default.css': '...css...' } — все файлы стилей из архива
-doc.css    // текст первого файла стилей, если нужен только он
+doc.styles // { 'default.css': '...css...' } — all stylesheet files from the archive
+doc.css    // text of the first stylesheet, if you only need that one
 ```
 
-Как применить стили, если документ должен выглядеть как в файле:
+How to apply the styles if the document should look like the file:
 
 ```ts
-// Вариант 1. Подключить к странице. Просто, но CSS действует на всё приложение.
+// Option 1. Add to the page. Simple, but the CSS affects the whole app.
 let archiveStyle = document.querySelector<HTMLStyleElement>('#ophx-archive-css')
 if (!archiveStyle) {
   archiveStyle = document.createElement('style')
@@ -455,21 +458,26 @@ if (!archiveStyle) {
 }
 archiveStyle.textContent = Object.values(doc.styles).join('\n')
 
-// Вариант 2 (надёжнее). Держать редактор в <iframe> и подключать CSS
-// внутри него — тогда стили документа не заденут интерфейс приложения.
+// Option 2 (safer). Keep the editor inside an <iframe> and apply the CSS
+// there, so document styles cannot affect the app UI.
 ```
 
-Стили открытого архива редактор запоминает: при следующем `saveOphx()` / `downloadOphx()` они сохранятся обратно в файл, даже если вы их не подключали.
+The editor remembers the styles of an opened archive: the next `saveOphx()` / `downloadOphx()` writes them back into the file, even if you never applied them.
 
-## Разработка
+## Development
 
 ```sh
 npm install
-npm run dev        # демо на http://localhost:5173: шаблоны договоров и переключатель режимов
+npm run dev        # demo at http://localhost:5173: contract templates and a mode switcher
 npm run typecheck
-npm run build      # демо в dist-demo/, библиотека в dist/
+npm run build      # demo in dist-demo/, library in dist/
 ```
 
-## Лицензия
+## License
 
 MIT
+
+
+
+
+

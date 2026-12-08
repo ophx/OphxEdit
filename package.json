@@ -2,7 +2,7 @@
   "name": "@phenix1024/editor",
   "private": false,
   "version": "0.4.1",
-  "description": "Framework-agnostic WYSIWYM document editor and .ophx archive tools, powered by Tiptap",
+  "description": "Framework-agnostic WYSIWYM document editor with fillable templates, three editing modes and portable .ophx documents — built on Tiptap",
   "license": "MIT",
   "type": "module",
   "main": "./dist/ophx-editor.cjs",
@@ -53,7 +53,12 @@
     "wysiwyg",
     "wysiwym",
     "ophx",
-    "document-editor"
+    "document-editor",
+    "document-templates",
+    "rich-text",
+    "prosemirror",
+    "javascript",
+    "typescript"
   ],
   "author": "mars102",
   "scripts": {
