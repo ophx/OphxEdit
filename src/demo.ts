@@ -6,6 +6,7 @@ import { STRINGS, WELCOME, readLang, writeLang, type DemoStrings } from './demo-
 const app = document.querySelector<HTMLDivElement>('#app')!
 const DEFAULT_DOCUMENT_CSS = `body{font-family:Arial,sans-serif;line-height:1.7;color:#24262d;max-width:900px;margin:48px auto;padding:0 24px}h1,h2,h3{line-height:1.25;color:#191b23}img{max-width:100%;height:auto}img[data-ophx-wrap="left"]{float:left;margin:4px 16px 12px 0}img[data-ophx-wrap="right"]{float:right;margin:4px 0 12px 16px}img[data-ophx-wrap="none"][data-ophx-align="center"]{display:block;margin-left:auto;margin-right:auto}img[data-ophx-wrap="none"][data-ophx-align="right"]{display:block;margin-left:auto;margin-right:0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dfe1e8;padding:8px}mark{background:#fff1a8}`
 const STORAGE_KEY = 'ophx-editor-content'
+const TEMPLATE_KEY = 'ophx-demo-template'
 
 function renderShell(s: DemoStrings): string {
   return `
@@ -69,22 +70,44 @@ function safeFilename(value: string): string {
   return value.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-') || 'document'
 }
 
+function htmlToText(html: string): string {
+  const div = document.createElement('div')
+  div.innerHTML = html
+  return (div.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
+
+function readIsUntouched(): boolean {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored === null) return true
+    const text = htmlToText(stored)
+    return text === htmlToText(WELCOME.en) || text === htmlToText(WELCOME.ru)
+  } catch {
+    return true
+  }
+}
+
+let activeTemplateId: string | null = localStorage.getItem(TEMPLATE_KEY)
+let isUntouched = readIsUntouched()
+
 function initDemo(): void {
   const lang = readLang()
   const s = STRINGS[lang]
   const savedContent = localStorage.getItem(STORAGE_KEY)
+  const activeTemplate = activeTemplateId
+    ? getDemoTemplates(lang).find((template) => template.id === activeTemplateId) ?? null
+    : null
 
   app.innerHTML = renderShell(s)
 
   let documentStyles: Record<string, string> = { 'default.css': DEFAULT_DOCUMENT_CSS }
-  let bodyContentEditable: 'true' | 'false' | undefined
-  let archiveFilename = safeFilename(s.documentName)
-  let isUntouched = savedContent === null
+  let bodyContentEditable: 'true' | 'false' | undefined = activeTemplate ? 'false' : undefined
+  let archiveFilename = activeTemplate ? safeFilename(activeTemplate.title) : safeFilename(s.documentName)
 
   const editor = new OphxEditor({
     element: '#editor',
     locale: lang,
-    content: savedContent ?? WELCOME[lang],
+    content: activeTemplate?.html ?? (isUntouched ? WELCOME[lang] : savedContent ?? WELCOME[lang]),
     onUpdate: ({ editor: current }) => {
       isUntouched = false
       localStorage.setItem(STORAGE_KEY, current.getHTML())
@@ -97,7 +120,7 @@ function initDemo(): void {
   const unmountToolbar = mountToolbar(
     document.querySelector<HTMLElement>('#toolbar')!,
     editor.editor,
-    { onInsertImage: (file) => insertImage(file) },
+    { onInsertImage: (file) => insertImage(file), locale: lang },
   )
 
   const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-switch [data-mode]'))
@@ -130,6 +153,8 @@ function initDemo(): void {
     button.addEventListener('click', () => {
       if (editor.getText().trim() && !window.confirm(s.confirmReplace(template.title))) return
       isUntouched = false
+      activeTemplateId = template.id
+      localStorage.setItem(TEMPLATE_KEY, template.id)
       editor.setContent(template.html)
       title.textContent = template.title
       archiveFilename = safeFilename(template.title)
@@ -143,6 +168,7 @@ function initDemo(): void {
 
   const title = document.querySelector<HTMLElement>('#document-title')!
   const fileInput = document.querySelector<HTMLInputElement>('#file-input')!
+  if (activeTemplate) title.textContent = activeTemplate.title
 
   document.querySelector('#open-document')!.addEventListener('click', () => fileInput.click())
   fileInput.addEventListener('change', async () => {
@@ -151,6 +177,8 @@ function initDemo(): void {
     try {
       const ophxDocument = await editor.loadOphx(file)
       isUntouched = false
+      activeTemplateId = null
+      localStorage.removeItem(TEMPLATE_KEY)
       syncModeSwitch()
       localStorage.setItem(STORAGE_KEY, editor.getHTML())
       updateCounts()
@@ -217,8 +245,9 @@ function initDemo(): void {
     button.addEventListener('click', () => {
       const next = button.dataset.lang as DemoLang
       if (next === lang) return
-      const html = editor.getHTML()
-      localStorage.setItem(STORAGE_KEY, isUntouched ? WELCOME[next] : html)
+      if (!activeTemplateId) {
+        localStorage.setItem(STORAGE_KEY, isUntouched ? WELCOME[next] : editor.getHTML())
+      }
       writeLang(next)
       unmountToolbar()
       editor.destroy()
