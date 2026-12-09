@@ -609,6 +609,14 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
         renderHTML: (attributes: { collapsed?: boolean }) =>
           attributes.collapsed ? { 'data-collapsed': 'true' } : {},
       },
+      id: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('id'),
+        renderHTML: (attributes: { id?: string | null }) => {
+          if (attributes.id === null) return {}
+          return { id: attributes.id }
+        },
+      },
     }
   },
   addNodeView() {
@@ -635,6 +643,11 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
         heading.dataset.collapsed = String(collapsed)
       }
 
+      const applyId = () => {
+        if (currentNode.attrs.id != null) heading.id = currentNode.attrs.id
+        else heading.removeAttribute('id')
+      }
+
       const toggleCollapsed = (event: MouseEvent) => {
         event.preventDefault()
         event.stopPropagation()
@@ -652,6 +665,7 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
       toggle.addEventListener('mousedown', (event) => event.preventDefault())
       toggle.addEventListener('click', toggleCollapsed)
       updateToggle()
+      applyId()
 
       return {
         dom: heading,
@@ -660,6 +674,7 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
           if (updatedNode.type !== currentNode.type || updatedNode.attrs.level !== currentNode.attrs.level) return false
           currentNode = updatedNode
           updateToggle()
+          applyId()
           return true
         },
         stopEvent(event) {

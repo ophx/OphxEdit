@@ -25,12 +25,12 @@ const SUPPORTED_TAGS: ReadonlySet<string> = new Set([
 /** Attributes preserved per tag. Attributes not listed here (and not global) are rejected. */
 const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   p: new Set(['data-indent', 'class', 'data-ophx-field', 'data-ophx-label', 'data-ophx-required']),
-  h1: new Set(['data-collapsed', 'data-indent']),
-  h2: new Set(['data-collapsed', 'data-indent']),
-  h3: new Set(['data-collapsed', 'data-indent']),
-  h4: new Set(['data-collapsed', 'data-indent']),
-  h5: new Set(['data-collapsed', 'data-indent']),
-  h6: new Set(['data-collapsed', 'data-indent']),
+  h1: new Set(['data-collapsed', 'data-indent', 'id']),
+  h2: new Set(['data-collapsed', 'data-indent', 'id']),
+  h3: new Set(['data-collapsed', 'data-indent', 'id']),
+  h4: new Set(['data-collapsed', 'data-indent', 'id']),
+  h5: new Set(['data-collapsed', 'data-indent', 'id']),
+  h6: new Set(['data-collapsed', 'data-indent', 'id']),
   ol: new Set(['start', 'type']),
   th: new Set(['colspan', 'rowspan', 'style']),
   td: new Set(['colspan', 'rowspan', 'style']),
