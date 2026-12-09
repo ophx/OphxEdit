@@ -4,7 +4,66 @@ import { getDemoTemplates, type DemoLang } from './demo-templates'
 import { STRINGS, WELCOME, readLang, writeLang, type DemoStrings } from './demo-i18n'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
-const DEFAULT_DOCUMENT_CSS = `body{font-family:Arial,sans-serif;line-height:1.7;color:#24262d;max-width:900px;margin:48px auto;padding:0 24px}h1,h2,h3{line-height:1.25;color:#191b23}img{max-width:100%;height:auto}img[data-ophx-wrap="left"]{float:left;margin:4px 16px 12px 0}img[data-ophx-wrap="right"]{float:right;margin:4px 0 12px 16px}img[data-ophx-wrap="none"][data-ophx-align="center"]{display:block;margin-left:auto;margin-right:auto}img[data-ophx-wrap="none"][data-ophx-align="right"]{display:block;margin-left:auto;margin-right:0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dfe1e8;padding:8px}mark{background:#fff1a8}`
+interface DemoTheme {
+  id: string
+  filename: string
+  label: Record<DemoLang, string>
+  css: string
+}
+
+/**
+ * Two built-in document stylesheets the demo can switch between. They are written for a
+ * standalone `<body>` (what the exported .ophx archive links). `scopeDocumentCss` rewrites the
+ * same source for the live editor preview, so the preview and the exported document match.
+ */
+const DOCUMENT_THEMES: DemoTheme[] = [
+  {
+    id: 'modern',
+    filename: 'modern.css',
+    label: { en: 'Modern', ru: 'Современный' },
+    css: `body{font-family:Arial,sans-serif;line-height:1.7;color:#24262d}body h1,body h2,body h3,body h4,body h5,body h6{line-height:1.2;color:#191b23;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;font-weight:700;letter-spacing:-0.02em;margin:1.2em 0 0.45em}body h1{font-size:2.3em;margin-top:0.2em}body h2{font-size:1.8em}body h3{font-size:1.45em}body h4{font-size:1.2em}body h5{font-size:1.08em}body h6{font-size:1em}body p{margin:0 0 0.8em}body a{color:#4359d6;text-decoration:underline;text-underline-offset:3px}body img{max-width:100%;height:auto}body img[data-ophx-wrap="left"]{float:left;margin:4px 16px 12px 0}body img[data-ophx-wrap="right"]{float:right;margin:4px 0 12px 16px}body img[data-ophx-wrap="none"][data-ophx-align="center"]{display:block;margin-left:auto;margin-right:auto}body img[data-ophx-wrap="none"][data-ophx-align="right"]{display:block;margin-left:auto;margin-right:0}body table{width:100%;border-collapse:collapse}body th,body td{border:1px solid #dfe1e8;padding:8px}body th{background:#f5f6fa}body mark{background:#fff1a8}`,
+  },
+  {
+    id: 'classic',
+    filename: 'classic.css',
+    label: { en: 'Classic', ru: 'Классический' },
+    css: `body{font-family:Georgia,"Times New Roman",serif;line-height:1.85;color:#332f2b}body h1,body h2,body h3,body h4,body h5,body h6{line-height:1.15;color:#7a2e2e;font-family:Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:0;margin:1.4em 0 0.5em}body h1{font-size:2.1em;margin-top:0.2em;border-bottom:2px solid #e2c9a4;padding-bottom:0.25em}body h2{font-size:1.7em}body h3{font-size:1.4em}body h4{font-size:1.22em}body h5{font-size:1.1em}body h6{font-size:1em}body p{margin:0 0 1em}body a{color:#8a4b2d;text-decoration:underline;text-underline-offset:3px}body img{max-width:100%;height:auto}body img[data-ophx-wrap="left"]{float:left;margin:4px 16px 12px 0}body img[data-ophx-wrap="right"]{float:right;margin:4px 0 12px 16px}body img[data-ophx-wrap="none"][data-ophx-align="center"]{display:block;margin-left:auto;margin-right:auto}body img[data-ophx-wrap="none"][data-ophx-align="right"]{display:block;margin-left:auto;margin-right:0}body table{width:100%;border-collapse:collapse}body th,body td{border:1px solid #d8cdbb;padding:8px}body th{background:#f6efe2}body mark{background:#f4e3b2}`,
+  },
+]
+
+const THEME_STORAGE_KEY = 'ophx-demo-theme'
+
+function themesToStyles(): Record<string, string> {
+  const styles: Record<string, string> = {}
+  for (const theme of DOCUMENT_THEMES) styles[theme.filename] = theme.css
+  return styles
+}
+
+function themeById(id: string): DemoTheme {
+  return DOCUMENT_THEMES.find((theme) => theme.id === id) ?? DOCUMENT_THEMES[0]
+}
+
+function readStoredThemeId(): string {
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY)
+    return stored && DOCUMENT_THEMES.some((theme) => theme.id === stored) ? stored : DOCUMENT_THEMES[0].id
+  } catch {
+    return DOCUMENT_THEMES[0].id
+  }
+}
+
+function writeStoredThemeId(id: string): void {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, id)
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+
+/** Rewrites a `body`-scoped document stylesheet to target the editor surface in the live preview. */
+function scopeDocumentCss(css: string): string {
+  return css.replace(/\bbody\b/g, '.ophx-editor-surface')
+}
 const STORAGE_KEY = 'ophx-editor-content'
 const TEMPLATE_KEY = 'ophx-demo-template'
 
@@ -15,6 +74,10 @@ function renderShell(s: DemoStrings): string {
       <a class="brand" href="#" aria-label="Ophx Editor home"><span class="brand-mark">o</span><span>ophx<span class="brand-muted">/editor</span></span></a>
       <div class="document-name"><span class="status-dot"></span><span id="document-title">${s.newDocument}</span><span class="saved-label" id="saved-label">${s.savedLocally}</span></div>
       <div class="top-actions">
+        <div class="style-switch">
+          <label class="style-switch__label" for="theme-select">${s.styleLabel}</label>
+          <select class="style-switch__select" id="theme-select"></select>
+        </div>
         <div class="lang-switch" role="radiogroup" aria-label="${s.languageLabel}">
           <button type="button" role="radio" data-lang="en">EN</button>
           <button type="button" role="radio" data-lang="ru">RU</button>
@@ -89,6 +152,7 @@ function readIsUntouched(): boolean {
 
 let activeTemplateId: string | null = localStorage.getItem(TEMPLATE_KEY)
 let isUntouched = readIsUntouched()
+let activeThemeId = readStoredThemeId()
 
 function initDemo(): void {
   const lang = readLang()
@@ -100,9 +164,17 @@ function initDemo(): void {
 
   app.innerHTML = renderShell(s)
 
-  let documentStyles: Record<string, string> = { 'default.css': DEFAULT_DOCUMENT_CSS }
+  let documentStyles: Record<string, string> = themesToStyles()
+  let activeStylesheet: string | null = themeById(activeThemeId).filename
   let bodyContentEditable: 'true' | 'false' | undefined = activeTemplate ? 'false' : undefined
   let archiveFilename = activeTemplate ? safeFilename(activeTemplate.title) : safeFilename(s.documentName)
+
+  // The selected document stylesheet, scoped to the editor surface and written after the library
+  // CSS, so it overrides the built-in typography in the live preview.
+  const previewStyle = document.createElement('style')
+  previewStyle.setAttribute('data-ophx-demo-theme', '')
+  document.head.append(previewStyle)
+  const applyPreviewCss = (css: string) => { previewStyle.textContent = scopeDocumentCss(css) }
 
   const editor = new OphxEditor({
     element: '#editor',
@@ -144,6 +216,23 @@ function initDemo(): void {
   }
   syncModeSwitch()
 
+  // Theme selector: pick the active document stylesheet and reflect it in the live preview.
+  const themeSelect = document.querySelector<HTMLSelectElement>('#theme-select')!
+  for (const theme of DOCUMENT_THEMES) {
+    const option = document.createElement('option')
+    option.value = theme.id
+    option.textContent = theme.label[lang]
+    themeSelect.append(option)
+  }
+  themeSelect.value = activeThemeId
+  themeSelect.addEventListener('change', () => {
+    activeThemeId = themeSelect.value
+    writeStoredThemeId(activeThemeId)
+    activeStylesheet = themeById(activeThemeId).filename
+    applyPreviewCss(themeById(activeThemeId).css)
+  })
+  applyPreviewCss(themeById(activeThemeId).css)
+
   const templateList = document.querySelector<HTMLElement>('#template-list')!
   for (const template of getDemoTemplates(lang)) {
     const button = document.createElement('button')
@@ -161,6 +250,11 @@ function initDemo(): void {
       title.textContent = template.title
       archiveFilename = safeFilename(template.title)
       bodyContentEditable = 'false'
+      // Templates have no stylesheet of their own, so go back to the built-in demo themes.
+      documentStyles = themesToStyles()
+      activeStylesheet = themeById(activeThemeId).filename
+      themeSelect.disabled = false
+      applyPreviewCss(themeById(activeThemeId).css)
       localStorage.setItem(STORAGE_KEY, editor.getHTML())
       setMode('fill')
       updateCounts()
@@ -185,6 +279,10 @@ function initDemo(): void {
       localStorage.setItem(STORAGE_KEY, editor.getHTML())
       updateCounts()
       documentStyles = ophxDocument.styles
+      activeStylesheet = ophxDocument.activeStylesheet
+      // The imported archive carries its own CSS: preview it and lock the theme selector.
+      themeSelect.disabled = true
+      applyPreviewCss(activeStylesheet ? ophxDocument.styles[activeStylesheet] ?? '' : '')
       bodyContentEditable = ophxDocument.bodyContentEditable
       archiveFilename = safeFilename(ophxDocument.filename)
       title.textContent = ophxDocument.title
@@ -201,6 +299,7 @@ function initDemo(): void {
       filename: archiveFilename,
       title: title.textContent ?? s.documentName,
       styles: documentStyles,
+      activeStylesheet,
       bodyContentEditable,
     })
     document.querySelector('#status-message')!.textContent = s.exported

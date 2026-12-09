@@ -40,6 +40,7 @@ export interface DemoStrings {
   openFailed: string
   documentName: string
   languageLabel: string
+  styleLabel: string
   confirmReplace: (title: string) => string
   words: (n: number) => string
   fieldProgress: (filled: number, total: number, missing: number) => string
@@ -94,6 +95,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     openFailed: 'Could not open .ophx file',
     documentName: 'Document',
     languageLabel: 'Language',
+    styleLabel: 'Theme',
     confirmReplace: (title) => `Open "${title}"? The current document will be replaced.`,
     words: (n) => `${n} word${n === 1 ? '' : 's'}`,
     fieldProgress: (filled, total, missing) => missing
@@ -140,6 +142,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     openFailed: 'Не удалось открыть файл .ophx',
     documentName: 'Документ',
     languageLabel: 'Язык',
+    styleLabel: 'Тема',
     confirmReplace: (title) => `Открыть «${title}»? Текущий документ будет заменён.`,
     words: ruWords,
     fieldProgress: (filled, total, missing) => missing
