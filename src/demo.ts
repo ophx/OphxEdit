@@ -111,7 +111,9 @@ function initDemo(): void {
     onUpdate: ({ editor: current }) => {
       isUntouched = false
       localStorage.setItem(STORAGE_KEY, current.getHTML())
-      updateCounts()
+      // Defer: onUpdate fires synchronously during OphxEditor construction, before `editor`
+      // is assigned, so `updateCounts()` would hit a temporal dead zone here.
+      queueMicrotask(updateCounts)
       document.querySelector('#saved-label')!.textContent = s.savedLocally
       document.querySelector('#status-message')!.textContent = s.allChangesSaved
     },

@@ -38,7 +38,6 @@
   order: 2;
   width: 24px;
   height: 24px;
-  margin-left: auto;
   padding: 0;
   place-items: center;
   border: 0;
@@ -71,7 +70,7 @@
 }
 .ophx-heading[data-collapsed="true"] .ophx-heading__toggle svg { transform: rotate(0deg); }
 .ophx-heading:not([data-collapsed="true"]) .ophx-heading__toggle svg { transform: rotate(90deg); }
-.ophx-heading__content { min-width: 0; order: 1; }
+.ophx-heading__content { min-width: 0; order: 1; flex: 1; }
 .ophx-editor-surface [data-indent="1"] { margin-left: 2em; }
 .ophx-editor-surface [data-indent="2"] { margin-left: 4em; }
 .ophx-editor-surface [data-indent="3"] { margin-left: 6em; }
@@ -192,6 +191,22 @@
 .ophx-editor-surface .ophx-collapsed-content { display: none; }
 .ophx-editor-surface .ophx-search-match { background: #ffe580; border-radius: 2px; }
 .ophx-editor-surface .is-empty::before { content: attr(data-placeholder); color: #a4a8b3; float: left; height: 0; pointer-events: none; }
+
+/* Headings are flex containers, where `float` is ignored: the placeholder becomes a flex item
+   and pushes the caret to the right. Position it absolutely, and paint it behind the caret
+   (negative z-index inside the heading's stacking context) so it never affects layout or
+   hides the caret. */
+.ophx-editor-surface .ophx-heading { position: relative; z-index: 0; }
+.ophx-editor-surface .ophx-heading.is-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  color: #a4a8b3;
+  pointer-events: none;
+  white-space: nowrap;
+}
 
 .ophx-toolbar {
   position: sticky;
