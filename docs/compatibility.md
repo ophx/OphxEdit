@@ -27,6 +27,10 @@ The OPHX 0.2.0 specification: https://ophx.org/spec/0.2.0/
 
 The editor preserves the elements of the OPHX 0.2.0 specification example: `p`, `h1`–`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table` (`thead`/`tbody`/`tr`/`th`/`td`), `figure`, `figcaption`, `section`, `hgroup`, `a`, `strong`/`b`, `em`/`i`, `s`, `del`, `ins`, `u`, `img`, `video`, `source`, `input[type="checkbox"]`, `br`, `hr`, `mark`, and template fields (`span.ophx-field`, `p.ophx-field`, `div[contenteditable="false"]`).
 
+## Forward-compatible extensions
+
+- `section[autonumbers]` is preserved as-is (a string, `null` when absent) as a forward-compatible extension. The editor does not perform automatic section numbering yet, and the attribute will be described in a future revision of the specification. It is not part of OPHX 0.2.0.
+
 ## Not supported
 
 The following valid HTML5 elements are outside the declared subset and are rejected on import of an OPHX 0.2.0 document (a clear error, never a silent drop):

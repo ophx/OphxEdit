@@ -27,6 +27,10 @@
 
 Редактор сохраняет элементы из примера спецификации OPHX 0.2.0: `p`, `h1`–`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table` (`thead`/`tbody`/`tr`/`th`/`td`), `figure`, `figcaption`, `section`, `hgroup`, `a`, `strong`/`b`, `em`/`i`, `s`, `del`, `ins`, `u`, `img`, `video`, `source`, `input[type="checkbox"]`, `br`, `hr`, `mark` и поля шаблонов (`span.ophx-field`, `p.ophx-field`, `div[contenteditable="false"]`).
 
+## Forward-compatible расширения
+
+- `section[autonumbers]` сохраняется как есть (строка, `null` при отсутствии) как forward-compatible расширение. Редактор пока не выполняет автоматическую нумерацию разделов, а сам атрибут будет описан в следующей редакции спецификации. Он не входит в OPHX 0.2.0.
+
 ## Не поддерживается
 
 Следующие валидные HTML5-элементы находятся вне заявленного подмножества и отклоняются при импорте документа OPHX 0.2.0 (понятная ошибка, никогда не молчаливое удаление):

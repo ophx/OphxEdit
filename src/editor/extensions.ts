@@ -462,6 +462,20 @@ export const OphxSection = Node.create({
   content: 'block*',
   defining: true,
   isolating: true,
+  addAttributes() {
+    return {
+      // Forward-compatible extension (next OPHX spec revision). Preserve the raw string
+      // without interpreting it: null means absent, otherwise the exact source value.
+      autonumbers: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('autonumbers'),
+        renderHTML: (attributes: { autonumbers?: string | null }) => {
+          if (attributes.autonumbers === null) return {}
+          return { autonumbers: attributes.autonumbers }
+        },
+      },
+    }
+  },
   parseHTML() {
     return [{ tag: 'section' }]
   },

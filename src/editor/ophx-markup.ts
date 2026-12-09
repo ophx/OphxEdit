@@ -37,6 +37,7 @@ const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   table: new Set(['style']),
   col: new Set(['style']),
   div: new Set(['id', 'class', 'title']),
+  section: new Set(['autonumbers']),
   video: new Set(['src', 'poster', 'controls', 'width', 'height', 'preload', 'loop', 'muted', 'autoplay', 'playsinline']),
   source: new Set(['src', 'type']),
   span: new Set(['class', 'data-ophx-field', 'data-ophx-label', 'data-ophx-required']),
