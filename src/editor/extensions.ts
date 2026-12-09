@@ -496,6 +496,36 @@ export const OphxIns = Mark.create({
   },
 })
 
+/** Strikethrough mark serialized as <s>; does not consume <del>. */
+export const OphxStrike = Mark.create({
+  name: 'strike',
+  parseHTML() {
+    return [
+      { tag: 's' },
+      { tag: 'strike' },
+      { style: 'text-decoration: line-through' },
+      { style: 'text-decoration-line: line-through' },
+    ]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['s', HTMLAttributes, 0]
+  },
+  addKeyboardShortcuts() {
+    return { 'Mod-Shift-s': () => this.editor.commands.toggleStrike() }
+  },
+})
+
+/** Semantic <del> "deleted" mark, serialized as <del> (separate from <s>). */
+export const OphxDelete = Mark.create({
+  name: 'del',
+  parseHTML() {
+    return [{ tag: 'del' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['del', HTMLAttributes, 0]
+  },
+})
+
 /** <input type="checkbox"> inline leaf used by checklist items. */
 export const OphxCheckbox = Node.create({
   name: 'ophxCheckbox',

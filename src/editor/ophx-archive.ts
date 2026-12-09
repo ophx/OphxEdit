@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { parseZip, type ZipEntryRecord } from './zip-validator.js'
+import { validateSupportedMarkup } from './ophx-markup.js'
 
 /** The OPHX container specification version this build reads and writes. */
 export const OPHX_SPEC_VERSION = '0.2.0'
@@ -221,7 +222,9 @@ async function importOphx20(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): 
 
   parseManifestVersion(await zip.file('ophx.xml')!.async('string'))
 
-  const parsed = await parseDocument(await zip.file('document.html')!.async('string'), zip, 'ophx20')
+  const html = await zip.file('document.html')!.async('string')
+  validateSupportedMarkup(html)
+  const parsed = await parseDocument(html, zip, 'ophx20')
   const filename = preferredFilename(file, parsed.title)
   return {
     html: parsed.html,
