@@ -451,6 +451,9 @@ function validateOphx20Fields(document: Document): void {
     if (element.parentElement?.closest('[data-ophx-field]')) {
       throw new Error(`Поля не могут быть вложенными: ${id}`)
     }
+    if ((element.textContent ?? '').includes('_')) {
+      throw new Error(`Поле «${id}» содержит символы подчёркивания внутри тега-поля`)
+    }
     ids.add(id)
   }
 }
