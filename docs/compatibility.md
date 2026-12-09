@@ -1,0 +1,58 @@
+# OPHX 0.2.0 compatibility
+
+This page describes the editor's actual OPHX 0.2.0 support. It is not a certification statement: OPHX Editor is not certified or officially approved by the OPHX specification author.
+
+The OPHX 0.2.0 specification: https://ophx.org/spec/0.2.0/
+
+## Feature matrix
+
+| Feature | Status |
+| --- | --- |
+| Export an OPHX 0.2.0 container | Supported |
+| Import the supported OPHX 0.2.0 schema | Supported |
+| `mimetype` / `ophx.xml` / `document.html` | Supported |
+| STORE/DEFLATE, ZIP64 and encryption rejected | Supported |
+| Active and alternative CSS | Supported |
+| Images with names and bytes preserved | Supported |
+| Video / source / poster in the archive | Supported |
+| Local video preview | Not supported |
+| `span`/`p` template fields | Supported |
+| Full HTML example from the specification | Supported |
+| Arbitrary HTML5 | Only the declared subset |
+| Unsupported markup | Explicit error, not silent removal |
+| Additional unknown files | Accepted, not preserved on re-export |
+| Legacy archives | Open as `specVersion: null` |
+
+## Supported HTML subset
+
+The editor preserves the elements of the OPHX 0.2.0 specification example: `p`, `h1`–`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table` (`thead`/`tbody`/`tr`/`th`/`td`), `figure`, `figcaption`, `section`, `hgroup`, `a`, `strong`/`b`, `em`/`i`, `s`, `del`, `ins`, `u`, `img`, `video`, `source`, `input[type="checkbox"]`, `br`, `hr`, `mark`, and template fields (`span.ophx-field`, `p.ophx-field`, `div[contenteditable="false"]`).
+
+## Not supported
+
+The following valid HTML5 elements are outside the declared subset and are rejected on import of an OPHX 0.2.0 document (a clear error, never a silent drop):
+
+- `article`, `main`, `header`, `footer`, `nav`, `aside`, `details`, `summary`, `address`;
+- `tfoot` (table footer rows are not preserved);
+- any other element not in the capability manifest.
+
+This is a limitation of the editor's consumer subset, not an incompatibility of the produced container: every successfully exported archive is a valid OPHX 0.2.0 container.
+
+## Template fields
+
+- Fields are `span.ophx-field` or `p.ophx-field` with `contenteditable="true"` and a non-empty unique `data-ophx-field`.
+- `div.ophx-field` is rejected in OPHX 0.2.0 (it is a legacy form).
+- The field ID matches `[A-Za-z0-9._-]+` and must be unique; fields cannot be nested.
+- The underscore character `_` is forbidden in a field's text content (it is allowed in the field ID). The error includes the field ID.
+- `data-ophx-required="true"` marks a required field. `getMissingRequiredFields()` uses `trim()`: a field containing only spaces counts as unfilled — this is an application-level UX rule, not an archive rule.
+
+The exact scope of the underscore rule (any `_` vs. only the `__` marker) is listed in the open questions below and should be clarified with the specification author; the current implementation follows the literal wording.
+
+## Legacy archives
+
+Old `.ophx` archives without `mimetype`/`ophx.xml` open with `specVersion: null`. Importing never modifies the source file; any new export produces OPHX 0.2.0. Legacy has no strict guarantee of round-tripping arbitrary HTML.
+
+## Open questions for the specification author
+
+- Is any `_` forbidden in a field's value, or only the `__` conversion marker?
+- Should a required field containing only whitespace be considered empty (`trim()`)?
+- The "Full example ophx archive" on the 0.2.0 spec page uses `ophx.xml` with `version="0.4.1"` — presumably a typo (should be `0.2.0`).

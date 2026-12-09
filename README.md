@@ -2,7 +2,7 @@
 
 **English** | [Русский](./README.ru.md)
 
-A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](https://tiptap.dev). It works without frameworks (React, Vue, Svelte, Angular or plain JS all work) — it only needs a DOM element. Documents are saved as a portable `.ophx` archive (HTML + CSS + images in a single ZIP).
+A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](https://tiptap.dev). It works without frameworks (React, Vue, Svelte, Angular or plain JS all work) — it only needs a DOM element. Documents are saved as a portable `.ophx` archive (HTML + CSS + images and video in a single ZIP).
 
 - Headings, lists, indentation, tables, images with text wrapping, links and colored labels.
 - Markdown-like input: `# ` makes a heading, `- ` a bullet list, `1. ` a numbered list.
@@ -123,8 +123,9 @@ const blob = await editor.saveOphx({ filename: 'agreement' })
 input.addEventListener('change', async () => {
   const file = input.files?.[0]
   if (!file) return
-  const doc = await editor.loadOphx(file)   // { title, filename, styles, css, html, ... }
+  const doc = await editor.loadOphx(file)   // { title, filename, styles, css, activeStylesheet, assets, specVersion, html, ... }
   console.log(doc.title)
+  console.log(doc.specVersion)              // '0.2.0' or null for a legacy archive
 })
 ```
 
@@ -414,16 +415,70 @@ Save options (`OphxExportOptions`): `filename` (name without `.ophx`), `title`, 
 
 ## The `.ophx` format
 
-`.ophx` is a plain ZIP archive with a different extension. Rename `agreement.ophx` to `agreement.zip` and open it with any archiver:
+Reads and writes OPHX 0.2.0 archives for the supported document schema described in [Compatibility](https://github.com/ophx/OphxEdit/blob/main/docs/compatibility.md). The OPHX specification is currently available in Russian: https://ophx.org/spec/0.2.0/
+
+`.ophx` is a plain ZIP archive with a different extension. Rename `document.ophx` to `document.zip` and open it with any archiver:
 
 ```text
-agreement.ophx
-├── agreement.html   ← the document (exactly one HTML, named like the archive)
-├── default.css      ← styling
-└── image-1.png      ← images
+document.ophx
+├── mimetype        ← application/vnd.ophx (first entry, stored uncompressed)
+├── ophx.xml        ← <ophx version="0.2.0"/>
+├── document.html   ← the document (fixed name, independent of the archive name)
+├── default.css     ← the active stylesheet
+├── print.css       ← an alternative stylesheet (optional, not linked)
+├── image-1.png     ← images
+└── movie.mp4       ← video (optional)
 ```
 
-All files live in the root, without folders.
+All files live in the root, without folders. The archive can be renamed freely; the document inside is always `document.html`.
+
+### The result of `loadOphx()` — `OphxDocument`
+
+```ts
+const doc = await editor.loadOphx(file)
+doc.specVersion        // '0.2.0' for OPHX 0.2.0, null for a legacy archive
+doc.filename           // preferred name without extension
+doc.title              // document <title>
+doc.html               // body HTML ready for the editor
+doc.styles             // { 'default.css': '…', 'print.css': '…' } — all CSS files
+doc.css                // text of the first stylesheet (convenience alias)
+doc.activeStylesheet   // 'default.css' or null — which CSS is linked in document.html
+doc.assets             // { 'image-1.png': Uint8Array, … } — media bytes by name
+doc.bodyContentEditable // 'false' for a template, undefined otherwise
+```
+
+### `saveOphx()` / `downloadOphx()` options
+
+```ts
+{
+  filename,            // archive basename, without `.ophx`
+  title,               // document <title>
+  styles,              // { 'name.css': 'css…' } — all CSS files
+  activeStylesheet,    // which CSS to link: undefined = first, null = none
+  assets,              // media files by name
+  bodyContentEditable, // 'false' saves the document as a template
+}
+```
+
+### One active stylesheet, alternatives preserved
+
+An OPHX 0.2.0 document may contain several `.css` files, but `document.html` links at most one:
+
+- `activeStylesheet: 'print.css'` — links only that file; the rest stay as alternatives.
+- `activeStylesheet: null` — links nothing, but all CSS files stay in the archive.
+- omitted — the first stylesheet is linked (backward-compatible fallback).
+- an `activeStylesheet` that is not among `styles` throws.
+
+Media keeps its original names and bytes across `loadOphx()` → `saveOphx()`: importing then re-exporting does not rename `image-1.png` into `image-2.png` and does not duplicate entries. Missing local resources throw. `data:`/`blob:` video is not supported and throws; local video is stored in the archive but has no in-editor preview yet.
+
+### Legacy archives
+
+- Old archives (without `mimetype`/`ophx.xml`) open with `specVersion: null`; importing never modifies the source file.
+- Any new export produces an OPHX 0.2.0 archive.
+- Multiple legacy CSS links migrate to the first-linked-as-active rule; the rest become alternatives.
+- Legacy `body contenteditable="true"` is dropped on re-export (editable is the default).
+- Legacy `<div class="ophx-field">` opens, but re-export requires converting it to `<span>`/`<p>` and raises a clear error.
+- Legacy archives have no strict guarantee of round-tripping arbitrary HTML.
 
 ### What happens on save
 
@@ -432,6 +487,7 @@ All files live in the root, without folders.
 | Image inserted from the clipboard or a file | A separate `image-1.png`, `image-2.jpg`… The document opens anywhere, even offline |
 | Image by URL (`https://…`) | Only the URL; the image itself is not downloaded. If the link dies or there is no internet, the image is gone. To keep an image inside the file, insert it as a file, not a link |
 | Styles passed to `saveOphx({ styles })` or read from an opened archive | `.css` files next to the HTML |
+| Local video (`video[src]`, `source`, `poster`) | The original files, with their original names and bytes |
 
 ### What happens on open
 

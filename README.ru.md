@@ -2,7 +2,7 @@
 
 [English](./README.md) | **Русский**
 
-WYSIWYM-редактор документов для браузера на базе [Tiptap](https://tiptap.dev). Работает без фреймворков (подойдут React, Vue, Svelte, Angular или чистый JS), ему нужен только DOM-элемент. Документы сохраняются в переносимый архив `.ophx` (HTML + CSS + изображения в одном ZIP).
+WYSIWYM-редактор документов для браузера на базе [Tiptap](https://tiptap.dev). Работает без фреймворков (подойдут React, Vue, Svelte, Angular или чистый JS), ему нужен только DOM-элемент. Документы сохраняются в переносимый архив `.ophx` (HTML + CSS + изображения и видео в одном ZIP).
 
 - Заголовки, списки, отступы, таблицы, изображения с обтеканием, ссылки и цветные метки.
 - Markdown-подобный ввод: `# ` даёт заголовок, `- ` маркированный список, `1. ` нумерованный.
@@ -123,8 +123,9 @@ const blob = await editor.saveOphx({ filename: 'Договор' })
 input.addEventListener('change', async () => {
   const file = input.files?.[0]
   if (!file) return
-  const doc = await editor.loadOphx(file)   // { title, filename, styles, css, html, ... }
+  const doc = await editor.loadOphx(file)   // { title, filename, styles, css, activeStylesheet, assets, specVersion, html, ... }
   console.log(doc.title)
+  console.log(doc.specVersion)              // '0.2.0' или null для legacy-архива
 })
 ```
 
@@ -414,16 +415,70 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 
 ## Формат `.ophx`
 
-`.ophx` — это обычный ZIP-архив с другим расширением. Если переименовать `Договор.ophx` в `Договор.zip`, его можно открыть любым архиватором:
+Открывает и сохраняет архивы OPHX 0.2.0 для поддерживаемой схемы документа, описанной в разделе [совместимости](https://github.com/ophx/OphxEdit/blob/main/docs/ru/compatibility.md). Спецификация OPHX доступна на русском: https://ophx.org/spec/0.2.0/
+
+`.ophx` — это обычный ZIP-архив с другим расширением. Если переименовать `document.ophx` в `document.zip`, его можно открыть любым архиватором:
 
 ```text
-Договор.ophx
-├── Договор.html   ← текст документа (ровно один HTML, имя как у архива)
-├── default.css    ← оформление
-└── image-1.png    ← картинки
+document.ophx
+├── mimetype        ← application/vnd.ophx (первая запись, без сжатия)
+├── ophx.xml        ← <ophx version="0.2.0"/>
+├── document.html   ← документ (фиксированное имя, не зависит от имени архива)
+├── default.css     ← активный стиль
+├── print.css       ← альтернативный стиль (не подключён, опционально)
+├── image-1.png     ← картинки
+└── movie.mp4       ← видео (опционально)
 ```
 
-Все файлы лежат в корне, без папок.
+Все файлы лежат в корне, без папок. Архив можно свободно переименовывать; документ внутри всегда называется `document.html`.
+
+### Результат `loadOphx()` — `OphxDocument`
+
+```ts
+const doc = await editor.loadOphx(file)
+doc.specVersion        // '0.2.0' для OPHX 0.2.0, null для legacy-архива
+doc.filename           // предпочтительное имя без расширения
+doc.title              // <title> документа
+doc.html               // HTML тела, готовый для редактора
+doc.styles             // { 'default.css': '…', 'print.css': '…' } — все CSS-файлы
+doc.css                // текст первого стиля (удобный алиас)
+doc.activeStylesheet   // 'default.css' или null — какой CSS подключён в document.html
+doc.assets             // { 'image-1.png': Uint8Array, … } — байты медиафайлов по имени
+doc.bodyContentEditable // 'false' для шаблона, undefined иначе
+```
+
+### Параметры `saveOphx()` / `downloadOphx()`
+
+```ts
+{
+  filename,            // имя архива без `.ophx`
+  title,               // <title> документа
+  styles,              // { 'имя.css': 'css…' } — все CSS-файлы
+  activeStylesheet,    // какой CSS подключить: undefined = первый, null = ни один
+  assets,              // медиафайлы по имени
+  bodyContentEditable, // 'false' сохраняет документ как шаблон
+}
+```
+
+### Один активный стиль, альтернативы сохраняются
+
+Документ OPHX 0.2.0 может содержать несколько `.css`, но в `document.html` подключается не более одного:
+
+- `activeStylesheet: 'print.css'` — подключается только этот файл; остальные остаются альтернативами.
+- `activeStylesheet: null` — ничего не подключается, но все CSS остаются в архиве.
+- не указан — подключается первый стиль (обратно совместимый fallback).
+- `activeStylesheet`, которого нет среди `styles`, вызывает ошибку.
+
+Медиафайлы сохраняют исходные имена и байты при `loadOphx()` → `saveOphx()`: повторный импорт и экспорт не переименовывает `image-1.png` в `image-2.png` и не дублирует записи. Отсутствующий локальный ресурс вызывает ошибку. Видео через `data:`/`blob:` не поддерживается и вызывает ошибку; локальное видео сохраняется в архиве, но в редакторе пока нет его предпросмотра.
+
+### Legacy-архивы
+
+- Старые архивы (без `mimetype`/`ophx.xml`) открываются с `specVersion: null`; импорт никогда не изменяет исходный файл.
+- Любой новый экспорт создаёт архив OPHX 0.2.0.
+- Несколько legacy-CSS мигрируют по правилу «первый подключённый становится активным»; остальные становятся альтернативами.
+- Legacy `body contenteditable="true"` при повторном экспорте опускается (редактируемость — поведение по умолчанию).
+- Legacy `<div class="ophx-field">` открывается, но при повторном экспорте требует преобразования в `<span>`/`<p>` и вызывает понятную ошибку.
+- У legacy-архивов нет строгой гарантии round-trip произвольного HTML.
 
 ### Что происходит при сохранении
 
@@ -432,6 +487,7 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 | Картинка, вставленная из буфера обмена или с компьютера | Отдельный файл `image-1.png`, `image-2.jpg`… Документ откроется где угодно, в том числе без интернета |
 | Картинка по ссылке из интернета (`https://…`) | Только ссылка, сама картинка не скачивается. Если ссылка перестанет работать или нет интернета, картинки не будет. Нужна картинка внутри файла — вставьте её как файл, а не ссылкой |
 | Стили, переданные в `saveOphx({ styles })` или прочитанные из открытого архива | Файлы `.css` рядом с HTML |
+| Локальное видео (`video[src]`, `source`, `poster`) | Исходные файлы с исходными именами и байтами |
 
 ### Что происходит при открытии
 
