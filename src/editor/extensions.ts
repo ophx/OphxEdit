@@ -1,6 +1,8 @@
-import { Extension, Mark, Node, type Editor } from '@tiptap/core'
+import { Extension, Mark, Node, mergeAttributes, type Editor } from '@tiptap/core'
 import Heading, { type HeadingOptions } from '@tiptap/extension-heading'
 import Image, { type ImageOptions } from '@tiptap/extension-image'
+import BulletList from '@tiptap/extension-bullet-list'
+import { Table, TableHeader, TableCell, createColGroup } from '@tiptap/extension-table'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorState } from '@tiptap/pm/state'
@@ -474,6 +476,12 @@ export const OphxSection = Node.create({
           return { autonumbers: attributes.autonumbers }
         },
       },
+      dataType: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-type'),
+        renderHTML: (attributes: { dataType?: string | null }) =>
+          attributes.dataType ? { 'data-type': attributes.dataType } : {},
+      },
     }
   },
   parseHTML() {
@@ -588,6 +596,88 @@ export const OphxChecklistItem = Node.create({
   },
   renderHTML({ HTMLAttributes }) {
     return ['li', HTMLAttributes, 0]
+  },
+})
+
+/** <ul> with data-type preserved as a string (table-of-contents, list-of-tables, …). */
+export const OphxBulletList = BulletList.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      dataType: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-type'),
+        renderHTML: (attributes: { dataType?: string | null }) =>
+          attributes.dataType ? { 'data-type': attributes.dataType } : {},
+      },
+    }
+  },
+})
+
+/** <table> with id, width and caption preserved; keeps the table colgroup/rows rendering. */
+export const OphxTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      id: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('id'),
+        renderHTML: (attributes: { id?: string | null }) => (attributes.id ? { id: attributes.id } : {}),
+      },
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('width'),
+        renderHTML: (attributes: { width?: string | null }) => (attributes.width ? { width: attributes.width } : {}),
+      },
+      caption: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.querySelector('caption')?.textContent?.trim() ?? null,
+        // The caption is rendered as a <caption> child element, not as an attribute.
+        renderHTML: () => ({}),
+      },
+    }
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const { colgroup, tableWidth, tableMinWidth } = createColGroup(node, this.options.cellMinWidth)
+    const userStyles = HTMLAttributes.style
+    const style = userStyles ?? (tableWidth ? `width: ${tableWidth}` : `min-width: ${tableMinWidth}`)
+    const caption = node.attrs.caption as string | null
+    const table: any[] = [
+      'table',
+      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { style }),
+      ...(caption ? [['caption', caption]] : []),
+      colgroup,
+      ['tbody', 0],
+    ]
+    return (this.options.renderWrapper ? ['div', { class: 'tableWrapper' }, table] : table) as any
+  },
+})
+
+/** <th> with width preserved as a string (including percentages). */
+export const OphxTableHeader = TableHeader.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('width'),
+        renderHTML: (attributes: { width?: string | null }) => (attributes.width ? { width: attributes.width } : {}),
+      },
+    }
+  },
+})
+
+/** <td> with width preserved as a string (including percentages). */
+export const OphxTableCell = TableCell.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('width'),
+        renderHTML: (attributes: { width?: string | null }) => (attributes.width ? { width: attributes.width } : {}),
+      },
+    }
   },
 })
 

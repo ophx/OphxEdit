@@ -3,10 +3,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
-import { Table } from '@tiptap/extension-table'
 import { TableRow } from '@tiptap/extension-table-row'
-import { TableHeader } from '@tiptap/extension-table-header'
-import { TableCell } from '@tiptap/extension-table-cell'
 import { mountToolbar, type ToolbarOptions } from './toolbar.js'
 import { downloadBlob, exportOphx, importOphx, type OphxDocument, type OphxExportOptions } from './ophx-archive.js'
 import {
@@ -15,6 +12,7 @@ import {
   Label,
   OphxImage,
   OphxBlockField,
+  OphxBulletList,
   OphxEditability,
   OphxFigcaption,
   OphxFigure,
@@ -29,6 +27,9 @@ import {
   OphxReadonlyBlock,
   OphxReadonlyInline,
   OphxSection,
+  OphxTable,
+  OphxTableCell,
+  OphxTableHeader,
   OphxVideo,
   OphxVideoSource,
   TemplateFill,
@@ -128,8 +129,9 @@ export class OphxEditor {
       content: options.content ?? '<p></p>',
       editable: initialMode !== 'view',
       extensions: [
-        StarterKit.configure({ heading: false, underline: false, link: false, strike: false }),
+        StarterKit.configure({ heading: false, underline: false, link: false, strike: false, bulletList: false }),
         CollapsibleHeading.configure({ levels: [1, 2, 3, 4, 5, 6], labels: this.locale.extensions }),
+        OphxBulletList,
         Underline,
         OphxStrike,
         OphxDelete,
@@ -145,10 +147,10 @@ export class OphxEditor {
         OphxChecklist,
         OphxChecklistItem,
         OphxCheckbox,
-        Table.configure({ resizable: true }),
+        OphxTable.configure({ resizable: true }),
         TableRow,
-        TableHeader,
-        TableCell,
+        OphxTableHeader,
+        OphxTableCell,
         OphxInlineField,
         OphxBlockField,
         OphxReadonlyBlock,

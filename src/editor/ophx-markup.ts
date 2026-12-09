@@ -14,7 +14,7 @@ const SANITIZED_TAGS: ReadonlySet<string> = new Set(['script', 'iframe', 'object
 const SUPPORTED_TAGS: ReadonlySet<string> = new Set([
   // Block
   'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre',
-  'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'colgroup', 'col',
+  'hr', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'colgroup', 'col',
   'figure', 'figcaption', 'section', 'hgroup', 'div',
   // Media
   'video', 'source', 'img', 'input',
@@ -32,12 +32,12 @@ const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   h5: new Set(['data-collapsed', 'data-indent', 'id']),
   h6: new Set(['data-collapsed', 'data-indent', 'id']),
   ol: new Set(['start', 'type']),
-  th: new Set(['colspan', 'rowspan', 'style']),
-  td: new Set(['colspan', 'rowspan', 'style']),
-  table: new Set(['style']),
+  th: new Set(['colspan', 'rowspan', 'style', 'width']),
+  td: new Set(['colspan', 'rowspan', 'style', 'width']),
+  table: new Set(['style', 'id', 'width']),
   col: new Set(['style']),
   div: new Set(['id', 'class', 'title']),
-  section: new Set(['autonumbers']),
+  section: new Set(['autonumbers', 'data-type']),
   video: new Set(['src', 'poster', 'controls', 'width', 'height', 'preload', 'loop', 'muted', 'autoplay', 'playsinline']),
   source: new Set(['src', 'type']),
   span: new Set(['class', 'data-ophx-field', 'data-ophx-label', 'data-ophx-required']),
@@ -63,28 +63,30 @@ function isSanitizedAttribute(name: string, value: string): boolean {
 /** Rejects OPHX 0.2.0 body markup that the editor schema would silently drop. */
 export function validateSupportedMarkup(html: string): void {
   const document = new DOMParser().parseFromString(html, 'text/html')
-  for (const child of Array.from(document.body.children)) checkElement(child, 'body')
+  const problems: string[] = []
+  for (const child of Array.from(document.body.children)) checkElement(child, 'body', problems)
+  if (problems.length > 0) {
+    const list = problems.map((problem, index) => `${index + 1}. ${problem}`).join('\n')
+    throw new Error(`Неподдерживаемая разметка OPHX (${problems.length} проблем(ы)):\n${list}`)
+  }
 }
 
-function checkElement(element: Element, path: string): void {
+function checkElement(element: Element, path: string, problems: string[]): void {
   const tag = element.tagName.toLowerCase()
   const currentPath = `${path} > ${tag}`
 
   if (SANITIZED_TAGS.has(tag)) return
 
   if (!SUPPORTED_TAGS.has(tag)) {
-    throw new Error(`Неподдерживаемый элемент <${tag}> (${currentPath}): не поддерживается текущей схемой OPHX Editor`)
+    problems.push(`неподдерживаемый элемент <${tag}> (${currentPath}): не поддерживается текущей схемой OPHX Editor`)
+    return
   }
 
   if (tag === 'div' && element.getAttribute('contenteditable') !== 'false') {
-    throw new Error(`Неподдерживаемый <div> (${currentPath}): поддерживается только readonly-контейнер <div contenteditable="false">`)
+    problems.push(`неподдерживаемый <div> (${currentPath}): поддерживается только readonly-контейнер <div contenteditable="false">`)
   }
   if (tag === 'span' && !element.hasAttribute('contenteditable') && !element.hasAttribute('data-ophx-field')) {
-    throw new Error(`Неподдерживаемый <span> (${currentPath}): поддерживается только поле шаблона или readonly-фрагмент`)
-  }
-
-  if (tag === 'ul' && element.hasAttribute('data-type') && element.getAttribute('data-type') !== 'checklist') {
-    throw new Error(`Неподдерживаемое значение data-type на <ul> (${currentPath}): ожидается "checklist"`)
+    problems.push(`неподдерживаемый <span> (${currentPath}): поддерживается только поле шаблона или readonly-фрагмент`)
   }
 
   const allowed = TAG_ATTRIBUTES[tag] ?? EMPTY_SET
@@ -93,9 +95,9 @@ function checkElement(element: Element, path: string): void {
     if (GLOBAL_ATTRIBUTES.has(name)) continue
     if (isSanitizedAttribute(name, attribute.value)) continue
     if (!allowed.has(name)) {
-      throw new Error(`Неподдерживаемый атрибут "${name}" на <${tag}> (${currentPath}): не сохраняется текущей схемой OPHX Editor`)
+      problems.push(`неподдерживаемый атрибут "${name}" на <${tag}> (${currentPath}): не сохраняется текущей схемой OPHX Editor`)
     }
   }
 
-  for (const child of Array.from(element.children)) checkElement(child, currentPath)
+  for (const child of Array.from(element.children)) checkElement(child, currentPath, problems)
 }
