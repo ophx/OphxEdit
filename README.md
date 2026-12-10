@@ -404,6 +404,16 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 
 Save options (`OphxExportOptions`): `filename` (name without `.ophx`), `title`, `styles` (`{ 'name.css': 'css…' }`), `assets` (image files by name), `bodyContentEditable`.
 
+### Events
+
+The editor exposes a framework-agnostic event API (`apiVersion: 1`). Subscribe
+with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
+`ready`, `change`, `dirtyChange`, `modeChange`, `saveRequest`, `documentLoaded`,
+`fieldChange`, `validityChange`, `historyChange`, `error`, `destroyed`.
+
+- [Events (RU)](./docs/events.ru.md)
+- [Events (EN)](./docs/events.en.md)
+
 ### Other exports
 
 - `mountToolbar(host, tiptapEditor, options?)` — mount the toolbar manually. Returns a cleanup function. `popoverContainer` sets the popover root.

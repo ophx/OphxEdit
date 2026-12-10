@@ -1,0 +1,222 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { OPHX_API_VERSION, OphxEditor } from '../src/editor/ophx-editor.js'
+import { createZip, toOphxFile } from './helpers/zip.js'
+
+const MANIFEST = '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.2.0"/>'
+
+function docHtml(body: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Doc</title></head><body>${body}</body></html>`
+}
+
+function ophx20(body: string): Promise<Blob> {
+  return createZip([
+    { name: 'mimetype', content: 'application/vnd.ophx', method: 'STORE' },
+    { name: 'ophx.xml', content: MANIFEST },
+    { name: 'document.html', content: docHtml(body) },
+  ])
+}
+
+function flush(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+const editors: OphxEditor[] = []
+
+function createEditor(): OphxEditor {
+  const element = document.createElement('div')
+  document.body.appendChild(element)
+  const editor = new OphxEditor({ element })
+  editors.push(editor)
+  return editor
+}
+
+afterEach(() => {
+  for (const editor of editors) editor.destroy()
+  editors.length = 0
+  document.body.innerHTML = ''
+  localStorage.clear()
+})
+
+describe('OphxEditor event model', () => {
+  it('emits ready with apiVersion', async () => {
+    const editor = createEditor()
+    const events: Array<{ apiVersion: number }> = []
+    editor.on('ready', (payload) => events.push(payload))
+    await flush()
+    expect(events).toEqual([{ apiVersion: OPHX_API_VERSION }])
+  })
+
+  it('calls a late ready subscriber asynchronously', async () => {
+    const editor = createEditor()
+    await flush()
+    let calls = 0
+    editor.on('ready', () => { calls += 1 })
+    expect(calls).toBe(0)
+    await flush()
+    expect(calls).toBe(1)
+  })
+
+  it('on/off/once and unsubscribe', () => {
+    const editor = createEditor()
+    let calls = 0
+    const handler = () => { calls += 1 }
+    const unsubscribe = editor.on('change', handler)
+    editor.on('change', handler) // duplicate registration is ignored
+    editor.editor.commands.insertContent('a')
+    expect(calls).toBe(1)
+    unsubscribe()
+    editor.editor.commands.insertContent('b')
+    expect(calls).toBe(1)
+
+    let onceCalls = 0
+    editor.once('change', () => { onceCalls += 1 })
+    editor.editor.commands.insertContent('c')
+    editor.editor.commands.insertContent('d')
+    expect(onceCalls).toBe(1)
+  })
+
+  it('emits change with origin=user on user input', () => {
+    const editor = createEditor()
+    const events: Array<{ origin: string; revision: number; dirty: boolean }> = []
+    editor.on('change', (payload) => events.push(payload))
+    editor.editor.commands.insertContent('Hello')
+    expect(events).toEqual([{ origin: 'user', revision: 1, dirty: true }])
+    expect(editor.isDirty).toBe(true)
+  })
+
+  it('setContent() without emitUpdate does not emit change', () => {
+    const editor = createEditor()
+    const events: unknown[] = []
+    editor.on('change', (payload) => events.push(payload))
+    editor.setContent('<p>New</p>')
+    expect(events).toEqual([])
+  })
+
+  it('setContent({ emitUpdate: true }) emits change with origin=api', () => {
+    const editor = createEditor()
+    const events: Array<{ origin: string; revision: number; dirty: boolean }> = []
+    editor.on('change', (payload) => events.push(payload))
+    editor.setContent('<p>New</p>', { emitUpdate: true })
+    expect(events).toEqual([{ origin: 'api', revision: 1, dirty: true }])
+  })
+
+  it('loadOphx emits documentLoaded and resets dirty', async () => {
+    const editor = createEditor()
+    editor.editor.commands.insertContent('x')
+    expect(editor.isDirty).toBe(true)
+    const events: Array<{ mode: string; fieldsCount: number }> = []
+    editor.on('documentLoaded', (payload) => events.push(payload))
+    await editor.loadOphx(toOphxFile(await ophx20('<p>Loaded</p>'), 'a.ophx'))
+    expect(events.length).toBe(1)
+    expect(events[0]).toMatchObject({ mode: 'edit', fieldsCount: 0 })
+    expect(editor.isDirty).toBe(false)
+  })
+
+  it('emits error and not documentLoaded on load failure', async () => {
+    const editor = createEditor()
+    const errors: Array<{ operation: string; code: string }> = []
+    const loaded: unknown[] = []
+    editor.on('error', (payload) => errors.push(payload))
+    editor.on('documentLoaded', (payload) => loaded.push(payload))
+    const bad = await ophx20('<article><p>Bad</p></article>')
+    await expect(editor.loadOphx(toOphxFile(bad, 'a.ophx'))).rejects.toThrow(/article/)
+    expect(errors.length).toBe(1)
+    expect(errors[0]).toMatchObject({ operation: 'load', code: 'LOAD_FAILED' })
+    expect(loaded).toEqual([])
+  })
+
+  it('emits modeChange on setMode', () => {
+    const editor = createEditor()
+    const events: Array<{ mode: string; previousMode: string; origin: string }> = []
+    editor.on('modeChange', (payload) => events.push(payload))
+    editor.setMode('view', 'api')
+    expect(events).toEqual([{ mode: 'view', previousMode: 'edit', origin: 'api' }])
+  })
+
+  it('emits fieldChange when a field value changes', async () => {
+    const editor = createEditor()
+    const field = '<p><span class="ophx-field" contenteditable="true" data-ophx-field="name">Иван</span></p>'
+    await editor.loadOphx(toOphxFile(await ophx20(field), 'a.ophx'))
+    const events: Array<{ id: string; value: string; valid: boolean }> = []
+    editor.on('fieldChange', (payload) => events.push(payload))
+    editor.setContent('<p><span class="ophx-field" contenteditable="true" data-ophx-field="name">Пётр</span></p>', { emitUpdate: true })
+    expect(events.length).toBe(1)
+    expect(events[0]).toMatchObject({ id: 'name', value: 'Пётр', valid: true })
+  })
+
+  it('emits validityChange only when validity changes', async () => {
+    const editor = createEditor()
+    const field = '<p><span class="ophx-field" contenteditable="true" data-ophx-field="name" data-ophx-required="true"></span></p>'
+    await editor.loadOphx(toOphxFile(await ophx20(field), 'a.ophx'))
+    const events: Array<{ valid: boolean; missingRequired: unknown[] }> = []
+    editor.on('validityChange', (payload) => events.push(payload))
+
+    editor.setContent('<p><span class="ophx-field" contenteditable="true" data-ophx-field="name" data-ophx-required="true">Иван</span></p>', { emitUpdate: true })
+    expect(events.length).toBe(1)
+    expect(events[0]).toMatchObject({ valid: true, missingRequired: [] })
+
+    editor.setContent('<p><span class="ophx-field" contenteditable="true" data-ophx-field="name" data-ophx-required="true">Пётр</span></p>', { emitUpdate: true })
+    expect(events.length).toBe(1)
+  })
+
+  it('emits saveRequest on Ctrl+S and prevents default', () => {
+    const editor = createEditor()
+    const events: Array<{ origin: string }> = []
+    editor.on('saveRequest', (payload) => events.push(payload))
+    const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })
+    editor.editor.view.dom.dispatchEvent(event)
+    expect(events).toEqual([{ origin: 'shortcut' }])
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('requestSave() emits saveRequest with origin', () => {
+    const editor = createEditor()
+    const events: Array<{ origin: string }> = []
+    editor.on('saveRequest', (payload) => events.push(payload))
+    editor.requestSave('toolbar')
+    expect(events).toEqual([{ origin: 'toolbar' }])
+  })
+
+  it('markSaved() resets dirty and emits dirtyChange', () => {
+    const editor = createEditor()
+    editor.editor.commands.insertContent('x')
+    const events: Array<{ dirty: boolean }> = []
+    editor.on('dirtyChange', (payload) => events.push(payload))
+    editor.markSaved()
+    expect(editor.isDirty).toBe(false)
+    expect(events[events.length - 1]).toEqual({ dirty: false })
+  })
+
+  it('emits destroyed and ignores emits after destroy', () => {
+    const editor = createEditor()
+    let destroyed = 0
+    let saves = 0
+    editor.on('destroyed', () => { destroyed += 1 })
+    editor.on('saveRequest', () => { saves += 1 })
+    editor.destroy()
+    editor.destroy()
+    editor.requestSave('api')
+    expect(destroyed).toBe(1)
+    expect(saves).toBe(0)
+  })
+
+  it('isolates events between editor instances', () => {
+    const a = createEditor()
+    const b = createEditor()
+    let aChanges = 0
+    let bChanges = 0
+    a.on('change', () => { aChanges += 1 })
+    b.on('change', () => { bChanges += 1 })
+    a.editor.commands.insertContent('x')
+    expect(aChanges).toBe(1)
+    expect(bChanges).toBe(0)
+  })
+
+  it('emits historyChange when undo/redo availability changes', () => {
+    const editor = createEditor()
+    const events: Array<{ canUndo: boolean; canRedo: boolean }> = []
+    editor.on('historyChange', (payload) => events.push(payload))
+    editor.editor.commands.insertContent('x')
+    expect(events.some((event) => event.canUndo === true)).toBe(true)
+  })
+})

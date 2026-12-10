@@ -92,6 +92,32 @@ export interface OphxSetContentOptions {
   emitUpdate?: boolean
 }
 
+/** Version of the OphxEditor event API. Not to be confused with OPHX_SPEC_VERSION ('0.2.0'). */
+export const OPHX_API_VERSION = 1
+
+export type OphxChangeOrigin = 'user' | 'api' | 'undo' | 'redo'
+export type OphxSaveRequestOrigin = 'shortcut' | 'toolbar' | 'api'
+export type OphxModeOrigin = 'user' | 'api' | 'document'
+export type OphxErrorOperation = 'load' | 'export' | 'image' | 'runtime'
+
+export interface OphxEventMap {
+  ready: { apiVersion: number }
+  change: { revision: number; origin: OphxChangeOrigin; dirty: boolean }
+  dirtyChange: { dirty: boolean }
+  modeChange: { mode: OphxEditorMode; previousMode: OphxEditorMode; origin: OphxModeOrigin }
+  saveRequest: { origin: OphxSaveRequestOrigin }
+  documentLoaded: { title?: string; filename?: string; mode: OphxEditorMode; fieldsCount: number }
+  fieldChange: { id: string; label?: string; required: boolean; value: string; valid: boolean }
+  validityChange: { valid: boolean; missingRequired: Array<{ id: string; label?: string }> }
+  historyChange: { canUndo: boolean; canRedo: boolean }
+  error: { operation: OphxErrorOperation; code: string; message: string }
+  destroyed: undefined
+}
+
+export type OphxEventName = keyof OphxEventMap
+export type OphxEventHandler<K extends OphxEventName> = (payload: OphxEventMap[K]) => void
+export type Unsubscribe = () => void
+
 function resolveElement(target: HTMLElement | string, option: string): HTMLElement {
   if (typeof target !== 'string') return target
   const element = document.querySelector<HTMLElement>(target)
@@ -114,6 +140,38 @@ export class OphxEditor {
   private readonly editableStorageKey: string | null
   private unmountToolbar: (() => void) | null = null
   private readonly locale: OphxLocale
+  private readonly handlers = new Map<string, Set<(payload: any) => void>>()
+  private revision = 0
+  private savedRevision = 0
+  private dirty = false
+  private pendingOrigin: OphxChangeOrigin = 'user'
+  private readyEmitted = false
+  private destroyed = false
+  private lastFields = new Map<string, string>()
+  private lastMissingIds: string[] = []
+  private lastCanUndo: boolean | null = null
+  private lastCanRedo: boolean | null = null
+
+  private readonly handleUpdate = (): void => {
+    try {
+      this.refreshFieldsAndValidity()
+      const origin = this.pendingOrigin
+      this.pendingOrigin = 'user'
+      this.revision += 1
+      this.updateDirty()
+      this.emit('change', { revision: this.revision, origin, dirty: this.dirty })
+      this.refreshHistory()
+    } catch (error) {
+      this.emitError('runtime', 'RUNTIME_ERROR', error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  private readonly handleKeydown = (event: KeyboardEvent): void => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault()
+      this.emit('saveRequest', { origin: 'shortcut' })
+    }
+  }
 
   constructor(options: OphxEditorOptions) {
     this.editableStorageKey = options.editableStorageKey === undefined
@@ -204,6 +262,150 @@ export class OphxEditor {
         { ...options.toolbarOptions, popoverContainer, locale: this.locale },
       )
     }
+    this.editor.on('update', this.handleUpdate)
+    this.editor.view.dom.addEventListener('keydown', this.handleKeydown)
+    this.initFieldTracking()
+    this.refreshHistory()
+    // Emit `ready` once, after the constructor returns so callers can subscribe first.
+    queueMicrotask(() => {
+      this.readyEmitted = true
+      this.emit('ready', { apiVersion: OPHX_API_VERSION })
+    })
+  }
+
+  on<K extends OphxEventName>(event: K, handler: OphxEventHandler<K>): Unsubscribe {
+    if (event === 'ready' && this.readyEmitted) {
+      const readyHandler = handler as OphxEventHandler<'ready'>
+      queueMicrotask(() => {
+        try {
+          readyHandler({ apiVersion: OPHX_API_VERSION })
+        } catch {
+          // A late `ready` subscriber must not throw into the microtask queue.
+        }
+      })
+      return () => {}
+    }
+    let set = this.handlers.get(event)
+    if (!set) {
+      set = new Set()
+      this.handlers.set(event, set)
+    }
+    if (set.has(handler)) return () => this.off(event, handler)
+    set.add(handler)
+    let active = true
+    return () => {
+      if (!active) return
+      active = false
+      set.delete(handler)
+    }
+  }
+
+  off<K extends OphxEventName>(event: K, handler: OphxEventHandler<K>): void {
+    this.handlers.get(event)?.delete(handler)
+  }
+
+  once<K extends OphxEventName>(event: K, handler: OphxEventHandler<K>): Unsubscribe {
+    let unsubscribe: Unsubscribe = () => {}
+    unsubscribe = this.on(event, ((payload: OphxEventMap[K]) => {
+      unsubscribe()
+      handler(payload)
+    }) as OphxEventHandler<K>)
+    return unsubscribe
+  }
+
+  /** Current dirty state: true when the document has unsaved changes. */
+  get isDirty(): boolean {
+    return this.dirty
+  }
+
+  /** Mark the current revision as saved; resets dirty to false. */
+  markSaved(): void {
+    this.savedRevision = this.revision
+    this.updateDirty()
+  }
+
+  /** Ask the host application to save; the editor itself does not persist anything. */
+  requestSave(origin: OphxSaveRequestOrigin = 'api'): void {
+    this.emit('saveRequest', { origin })
+  }
+
+  private emit<K extends OphxEventName>(event: K, payload: OphxEventMap[K]): void {
+    if (this.destroyed) return
+    const set = this.handlers.get(event)
+    if (!set) return
+    for (const handler of Array.from(set)) {
+      try {
+        handler(payload)
+      } catch {
+        // One subscriber's error must not break the others.
+      }
+    }
+  }
+
+  private updateDirty(): void {
+    const next = this.revision !== this.savedRevision
+    if (next === this.dirty) return
+    this.dirty = next
+    this.emit('dirtyChange', { dirty: next })
+  }
+
+  private runWithOrigin<T>(origin: OphxChangeOrigin, fn: () => T): T {
+    this.pendingOrigin = origin
+    try {
+      return fn()
+    } finally {
+      this.pendingOrigin = 'user'
+    }
+  }
+
+  private emitError(operation: OphxErrorOperation, code: string, message: string): void {
+    this.emit('error', { operation, code, message })
+  }
+
+  private initFieldTracking(): void {
+    this.lastFields = new Map(this.getFields().map((field) => [field.id, field.value]))
+    this.lastMissingIds = this.getMissingRequiredFields().map((field) => field.id)
+  }
+
+  private refreshFieldsAndValidity(): void {
+    const fields = this.getFields()
+    for (const field of fields) {
+      const previous = this.lastFields.get(field.id)
+      if (previous !== undefined && previous !== field.value) {
+        this.emit('fieldChange', {
+          id: field.id,
+          label: field.label ?? undefined,
+          required: field.required,
+          value: field.value,
+          valid: !field.required || field.value.trim().length > 0,
+        })
+      }
+    }
+    this.lastFields = new Map(fields.map((field) => [field.id, field.value]))
+
+    const missing = this.getMissingRequiredFields()
+    const missingIds = missing.map((field) => field.id)
+    if (!this.sameIds(missingIds, this.lastMissingIds)) {
+      this.emit('validityChange', {
+        valid: missingIds.length === 0,
+        missingRequired: missing.map((field) => ({ id: field.id, label: field.label ?? undefined })),
+      })
+    }
+    this.lastMissingIds = missingIds
+  }
+
+  private refreshHistory(): void {
+    const canUndo = this.canUndo()
+    const canRedo = this.canRedo()
+    if (canUndo !== this.lastCanUndo || canRedo !== this.lastCanRedo) {
+      this.emit('historyChange', { canUndo, canRedo })
+    }
+    this.lastCanUndo = canUndo
+    this.lastCanRedo = canRedo
+  }
+
+  private sameIds(a: string[], b: string[]): boolean {
+    return a.length === b.length && a.every((id, index) => id === b[index])
   }
 
   getHTML(): string {
@@ -235,7 +437,9 @@ export class OphxEditor {
 
   setContent(content: Content, options: OphxSetContentOptions = {}): void {
     this.archiveDefaults = null
-    this.replaceDocument(content, options.emitUpdate ?? false)
+    const emitUpdate = options.emitUpdate ?? false
+    if (emitUpdate) this.runWithOrigin('api', () => this.replaceDocument(content, true))
+    else this.replaceDocument(content, false)
   }
 
   clearContent(options: OphxSetContentOptions = {}): void {
@@ -254,13 +458,17 @@ export class OphxEditor {
 
   /** Shortcut for setMode(editable ? 'edit' : 'view'). */
   setEditable(editable: boolean): this {
-    return this.setMode(editable ? 'edit' : 'view')
+    return this.setMode(editable ? 'edit' : 'view', 'api')
   }
 
   /** Switch between full editing, template filling and read-only view. The mode is remembered. */
-  setMode(mode: OphxEditorMode): this {
+  setMode(mode: OphxEditorMode, origin: OphxModeOrigin = 'api'): this {
+    const previousMode = this.mode
     this.applyMode(mode)
     this.writeStoredMode(mode)
+    if (mode !== previousMode) {
+      this.emit('modeChange', { mode, previousMode, origin })
+    }
     return this
   }
 
@@ -305,11 +513,11 @@ export class OphxEditor {
   }
 
   undo(): boolean {
-    return this.editor.commands.undo()
+    return this.runWithOrigin('undo', () => this.editor.commands.undo())
   }
 
   redo(): boolean {
-    return this.editor.commands.redo()
+    return this.runWithOrigin('redo', () => this.editor.commands.redo())
   }
 
   canUndo(): boolean {
@@ -337,23 +545,40 @@ export class OphxEditor {
    * A template archive (<body contenteditable="false">) switches the editor to 'fill' mode.
    */
   async loadOphx(file: Blob): Promise<OphxDocument> {
-    const document = await importOphx(file)
-    this.replaceDocument(document.html, false)
-    if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill')
-    this.archiveDefaults = {
-      filename: document.filename,
-      title: document.title,
-      styles: document.styles,
-      activeStylesheet: document.activeStylesheet,
-      bodyContentEditable: document.bodyContentEditable,
-      assets: document.assets,
+    try {
+      const document = await importOphx(file)
+      this.replaceDocument(document.html, false)
+      if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
+      this.archiveDefaults = {
+        filename: document.filename,
+        title: document.title,
+        styles: document.styles,
+        activeStylesheet: document.activeStylesheet,
+        bodyContentEditable: document.bodyContentEditable,
+        assets: document.assets,
+      }
+      this.savedRevision = this.revision
+      this.updateDirty()
+      this.initFieldTracking()
+      this.emit('documentLoaded', {
+        title: document.title || undefined,
+        filename: document.filename || undefined,
+        mode: this.mode,
+        fieldsCount: this.getFields().length,
+      })
+      return document
+    } catch (error) {
+      this.emitError('load', 'LOAD_FAILED', error instanceof Error ? error.message : String(error))
+      throw error
     }
-    return document
   }
 
   /** Create an .ophx archive Blob; callers can persist it or pass it to downloadBlob(). */
   saveOphx(options: OphxExportOptions = {}): Promise<Blob> {
-    return exportOphx(this.getHTML(), mergeArchiveDefaults(this.archiveDefaults, options))
+    return exportOphx(this.getHTML(), mergeArchiveDefaults(this.archiveDefaults, options)).catch((error: unknown) => {
+      this.emitError('export', 'EXPORT_FAILED', error instanceof Error ? error.message : String(error))
+      throw error
+    })
   }
 
   /** Trigger a browser download of the current document as an .ophx archive. */
@@ -395,9 +620,14 @@ export class OphxEditor {
   }
 
   destroy(): void {
+    if (this.destroyed) return
     this.unmountToolbar?.()
     this.unmountToolbar = null
+    this.editor.view.dom.removeEventListener('keydown', this.handleKeydown)
     this.editor.destroy()
+    this.emit('destroyed', undefined)
+    this.destroyed = true
+    this.handlers.clear()
   }
 }
 

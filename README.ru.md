@@ -404,6 +404,16 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 
 Параметры сохранения (`OphxExportOptions`): `filename` (имя без `.ophx`), `title`, `styles` (`{ 'имя.css': 'css…' }`), `assets` (файлы изображений по имени), `bodyContentEditable`.
 
+### События
+
+Редактор предоставляет событийный API (`apiVersion: 1`). Подписка — через
+`on` / `once`, отписка — через `off` или возвращаемую функцию. Основные события:
+`ready`, `change`, `dirtyChange`, `modeChange`, `saveRequest`, `documentLoaded`,
+`fieldChange`, `validityChange`, `historyChange`, `error`, `destroyed`.
+
+- [События (RU)](./docs/events.ru.md)
+- [Events (EN)](./docs/events.en.md)
+
 ### Другие экспорты
 
 - `mountToolbar(host, tiptapEditor, options?)` — смонтировать панель вручную. Возвращает функцию очистки. Опция `popoverContainer` задаёт корень для поповеров.
