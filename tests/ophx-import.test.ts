@@ -64,9 +64,29 @@ describe('importOphx (OPHX 0.2.0)', () => {
     await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/document\.html/)
   })
 
-  it('rejects an unsupported ophx.xml version', async () => {
+  it('rejects a document version newer than the editor', async () => {
     const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.4.1"/>' })
-    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/верси/)
+    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/не соответствует/)
+  })
+
+  it('rejects a future minor version', async () => {
+    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.3.0"/>' })
+    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/не соответствует/)
+  })
+
+  it('rejects a future major version', async () => {
+    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="1.0.0"/>' })
+    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/не соответствует/)
+  })
+
+  it('accepts the same minor with a later patch', async () => {
+    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.2.5"/>' })
+    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION })
+  })
+
+  it('accepts an earlier minor of the same major', async () => {
+    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.1.0"/>' })
+    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION })
   })
 
   it('rejects a corrupted ophx.xml', async () => {

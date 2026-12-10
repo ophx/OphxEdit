@@ -387,8 +387,18 @@ function parseManifestVersion(xml: string): void {
   const root = document.documentElement
   if (!root || root.tagName === 'parsererror') throw new Error('OPHX 0.2.0: повреждён ophx.xml')
   if (root.tagName !== 'ophx') throw new Error('OPHX 0.2.0: неверный корневой элемент ophx.xml')
-  const version = root.getAttribute('version')
-  if (version !== OPHX_SPEC_VERSION) throw new Error(`OPHX 0.2.0: неподдерживаемая версия «${version ?? ''}»`)
+
+  const version = root.getAttribute('version') ?? ''
+  const match = /^(\d+)\.(\d+)/.exec(version)
+  if (!match) throw new Error(`OPHX 0.2.0: некорректная версия «${version}» в ophx.xml`)
+
+  const major = Number(match[1])
+  const minor = Number(match[2])
+  const [editorMajor, editorMinor] = OPHX_SPEC_VERSION.split('.').map(Number)
+  // Compatible with the same major and any minor up to the editor's own; a newer document is rejected.
+  if (major > editorMajor || minor > editorMinor) {
+    throw new Error(`Версия документа «${version}» не соответствует версии редактора OPHX Editor ${OPHX_SPEC_VERSION}`)
+  }
 }
 
 function preferredFilename(file: Blob, fallback: string): string {

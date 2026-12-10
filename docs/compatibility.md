@@ -55,14 +55,8 @@ This is a limitation of the editor's consumer subset, not an incompatibility of 
 - The underscore character `_` is forbidden in a field's text content (it is allowed in the field ID). The error includes the field ID.
 - `data-ophx-required="true"` marks a required field. `getMissingRequiredFields()` uses `trim()`: a field containing only spaces counts as unfilled — this is an application-level UX rule, not an archive rule.
 
-The exact scope of the underscore rule (any `_` vs. only the `__` marker) is listed in the open questions below and should be clarified with the specification author; the current implementation follows the literal wording.
+The exact scope of the underscore rule is not enumerated here; the current implementation follows the literal wording (`_` is forbidden in a field's value, allowed in the field ID).
 
 ## Legacy archives
 
 Old `.ophx` archives without `mimetype`/`ophx.xml` open with `specVersion: null`. Importing never modifies the source file; any new export produces OPHX 0.2.0. Legacy has no strict guarantee of round-tripping arbitrary HTML.
-
-## Open questions for the specification author
-
-- Is any `_` forbidden in a field's value, or only the `__` conversion marker?
-- Should a required field containing only whitespace be considered empty (`trim()`)?
-- The "Full example ophx archive" on the 0.2.0 spec page uses `ophx.xml` with `version="0.4.1"` — presumably a typo (should be `0.2.0`).
