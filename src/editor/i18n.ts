@@ -124,6 +124,7 @@ export interface OphxLocale {
     keys: string
     expand: string
     collapse: string
+    resize?: string
     noHeadings: string
     createGlossary?: string
     goGlossary?: string
@@ -295,6 +296,7 @@ export const ophxEnLocale: OphxLocale = {
     keys: 'Keys',
     expand: 'Expand panel',
     collapse: 'Collapse panel',
+    resize: 'Resize panel. Drag or use arrow keys. Double-click to reset.',
     noHeadings: 'No headings yet',
     createGlossary: 'Create glossary',
     goGlossary: 'Go to glossary',
@@ -461,6 +463,7 @@ export const ophxRuLocale: OphxLocale = {
     keys: 'Клавиши',
     expand: 'Развернуть панель',
     collapse: 'Свернуть панель',
+    resize: 'Изменить ширину панели. Перетащите границу или используйте стрелки. Двойной щелчок сбрасывает ширину.',
     noHeadings: 'Заголовков пока нет',
     createGlossary: 'Создать глоссарий',
     goGlossary: 'Перейти к глоссарию',

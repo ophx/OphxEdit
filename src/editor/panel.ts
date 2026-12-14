@@ -1,3 +1,4 @@
+import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
@@ -377,6 +378,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   keysList.append(separator)
   keysPane.append(keysList)
 
+  const resize = mountPanelResize(host, editor.view.dom, locale.panel.resize!)
   let activeTab: PanelTab = 'structure'
   let collapsed = false
 
@@ -384,6 +386,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     activeTab = tab
     collapsed = false
     host.dataset.collapsed = 'false'
+    resize.collapse(false)
     toggle.title = locale.panel.collapse
     toggle.setAttribute('aria-label', locale.panel.collapse)
     toggle.setAttribute('aria-expanded', 'true')
@@ -403,6 +406,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   function collapsePanel(): void {
     collapsed = true
     host.dataset.collapsed = 'true'
+    resize.collapse(true)
     toggle.title = locale.panel.expand
     toggle.setAttribute('aria-label', locale.panel.expand)
     toggle.setAttribute('aria-expanded', 'false')
@@ -441,6 +445,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   activate('structure')
 
   return () => {
+    resize.destroy()
+    delete host.dataset.collapsed
     attributes.destroy()
     unmountProperties()
     editor.off('transaction', syncStyle)

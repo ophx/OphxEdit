@@ -430,6 +430,12 @@ Place the caret in any cell and select **Header row** in the floating toolbar. T
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
+## Resizing the side panel
+
+Drag the left edge of the right-hand panel or focus the edge with Tab and press ← or →. Shift increases the step from 10 to 40 px. Home and End select the minimum and maximum. Esc cancels a drag. Double-click the edge to reset to 264 px.
+
+The usual range is 240–640 px, subject to container width. The panel remembers the preferred width while this editor is mounted, including after collapsing and reopening. The width is not stored in OPHX.
+
 ## Element attributes
 
 Place the cursor in a heading, section, table or figure and open **Attributes**. The tab includes enclosing sections. Hover over the element to inspect its attributes. Use **Save** to apply all visible changes in one undo step. Switching elements discards unapplied changes. View and fill modes allow inspection only.
