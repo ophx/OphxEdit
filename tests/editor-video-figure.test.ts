@@ -96,8 +96,8 @@ describe('OphxEditor video nodes', () => {
     await editor.loadOphx(toOphxFile(await ophx20(body, { 'movie.mp4': MP4_BYTES, 'cover.png': PNG_BYTES }), 'a.ophx'))
     const names1 = (await listLocalEntries(await editor.saveOphx())).map((entry) => entry.name).filter((name) => !CORE_ENTRIES.includes(name))
     const names2 = (await listLocalEntries(await editor.saveOphx())).map((entry) => entry.name).filter((name) => !CORE_ENTRIES.includes(name))
-    expect(names1.sort()).toEqual(['cover.png', 'movie.mp4'])
-    expect(names2.sort()).toEqual(['cover.png', 'movie.mp4'])
+    expect(names1.sort()).toEqual(['cover.png', 'default.css', 'movie.mp4'])
+    expect(names2.sort()).toEqual(['cover.png', 'default.css', 'movie.mp4'])
   })
 
   it('does not download or rename an external video', async () => {

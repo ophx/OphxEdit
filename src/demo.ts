@@ -1,3 +1,4 @@
+import { defaultDocumentStyles } from './editor/document-styles.js'
 import './demo.css'
 import { mountToolbar, OphxEditor, type OphxEditorMode } from './index'
 import { getDemoTemplates, type DemoLang } from './demo-templates'
@@ -222,20 +223,29 @@ function initDemo(): void {
 
   // Theme selector: pick the active document stylesheet and reflect it in the live preview.
   const themeSelect = document.querySelector<HTMLSelectElement>('#theme-select')!
-  for (const theme of DOCUMENT_THEMES) {
-    const option = document.createElement('option')
-    option.value = theme.id
-    option.textContent = theme.label[lang]
-    themeSelect.append(option)
+  let importedStyles = false
+  function refreshStyles() {
+    themeSelect.replaceChildren(new Option(s.noStyle, ''))
+    for (const filename of Object.keys(documentStyles)) {
+      const theme = importedStyles ? undefined : DOCUMENT_THEMES.find(item => item.filename === filename)
+      themeSelect.add(new Option(theme?.label[lang] ?? filename, filename))
+    }
+    themeSelect.value = activeStylesheet ?? ''
+    themeSelect.disabled = themeSelect.options.length === 1
+    applyPreviewCss(activeStylesheet ? documentStyles[activeStylesheet] : '')
   }
-  themeSelect.value = activeThemeId
   themeSelect.addEventListener('change', () => {
-    activeThemeId = themeSelect.value
-    writeStoredThemeId(activeThemeId)
-    activeStylesheet = themeById(activeThemeId).filename
-    applyPreviewCss(themeById(activeThemeId).css)
+    activeStylesheet = themeSelect.value || null
+    if (!importedStyles) {
+      const theme = DOCUMENT_THEMES.find(item => item.filename === activeStylesheet)
+      if (theme) {
+        activeThemeId = theme.id
+        writeStoredThemeId(activeThemeId)
+      }
+    }
+    applyPreviewCss(activeStylesheet ? documentStyles[activeStylesheet] : '')
   })
-  applyPreviewCss(themeById(activeThemeId).css)
+  refreshStyles()
 
   const templateList = document.querySelector<HTMLElement>('#template-list')!
   for (const template of getDemoTemplates(lang)) {
@@ -257,8 +267,8 @@ function initDemo(): void {
       // Templates have no stylesheet of their own, so go back to the built-in demo themes.
       documentStyles = themesToStyles()
       activeStylesheet = themeById(activeThemeId).filename
-      themeSelect.disabled = false
-      applyPreviewCss(themeById(activeThemeId).css)
+      importedStyles = false
+      refreshStyles()
       localStorage.setItem(STORAGE_KEY, editor.getHTML())
       setMode('fill')
       updateCounts()
@@ -284,9 +294,8 @@ function initDemo(): void {
       updateCounts()
       documentStyles = ophxDocument.styles
       activeStylesheet = ophxDocument.activeStylesheet
-      // The imported archive carries its own CSS: preview it and lock the theme selector.
-      themeSelect.disabled = true
-      applyPreviewCss(activeStylesheet ? ophxDocument.styles[activeStylesheet] ?? '' : '')
+      importedStyles = true
+      refreshStyles()
       bodyContentEditable = ophxDocument.bodyContentEditable
       archiveFilename = safeFilename(ophxDocument.filename)
       title.textContent = ophxDocument.title
@@ -299,6 +308,11 @@ function initDemo(): void {
   })
 
   document.querySelector('#save-document')!.addEventListener('click', async () => {
+    if (!Object.keys(documentStyles).length) {
+      documentStyles = defaultDocumentStyles()
+      activeStylesheet = 'default.css'
+      refreshStyles()
+    }
     await editor.downloadOphx({
       filename: archiveFilename,
       title: title.textContent ?? s.documentName,
@@ -354,6 +368,7 @@ function initDemo(): void {
         localStorage.setItem(STORAGE_KEY, isUntouched ? WELCOME[next] : editor.getHTML())
       }
       writeLang(next)
+      previewStyle.remove()
       unmountToolbar()
       editor.destroy()
       initDemo()

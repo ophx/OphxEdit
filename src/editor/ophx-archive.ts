@@ -1,3 +1,4 @@
+import { defaultDocumentStyles } from './document-styles.js'
 import { checkSectionAttributes } from './section-attributes.js'
 import JSZip from 'jszip'
 import { parseZip, type ZipEntryRecord } from './zip-validator.js'
@@ -185,6 +186,10 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   }
 
   const styles = normalizeStyles(options.styles ?? {})
+  // The desktop editor creates a style only when the archive has no CSS files at all.
+  if (version !== OPHX_SPEC_VERSION && !Object.keys(styles).length) {
+    Object.assign(styles, defaultDocumentStyles())
+  }
   const activeStylesheet = resolveActiveStylesheet(options.activeStylesheet, Object.keys(styles))
   for (const [filename, source] of Object.entries(styles)) resources.push({ name: filename, content: source })
 

@@ -150,3 +150,30 @@ describe('OphxEditor stylesheet round-trip', () => {
     expect(state.links).toEqual([])
   })
 })
+describe('document default style', () => {
+  it('creates a standalone stylesheet for a new editor document', async () => {
+    const saved = await createEditor().saveOphx()
+    const doc = await importOphx(saved)
+    expect(doc.activeStylesheet).toBe('default.css')
+    expect(doc.styles['default.css']).toContain('body table')
+    expect(doc.styles['default.css']).not.toContain('.ophx-')
+  })
+
+  it.each(['0.2.0', '0.4.6', '0.4.7'])('adds CSS once to a styleless %s archive', async version => {
+    const editor = createEditor()
+    const archive = await createZip([
+      { name: 'mimetype', content: 'application/vnd.ophx', method: 'STORE' },
+      { name: 'ophx.xml', content: `<ophx version="${version}"/>` },
+      { name: 'meta.xml', content: '<metadata/>' },
+      { name: 'document.html', content: '<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body><p>Text</p></body></html>' },
+    ])
+    const original = await editor.loadOphx(archive)
+    expect(original.styles).toEqual({})
+    const saved = await editor.saveOphx()
+    expect(await cssState(saved)).toEqual({ links: ['default.css'], cssNames: ['default.css'] })
+    const reopened = await editor.loadOphx(saved)
+    expect(reopened.specVersion).toBe(version)
+    expect((await importOphx(await editor.saveOphx())).styles).toEqual(reopened.styles)
+    expect(original.styles).toEqual({})
+  })
+})

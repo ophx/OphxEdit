@@ -1,0 +1,23 @@
+body {
+  margin: 0 auto;
+  padding: 2rem;
+  color: #24262d;
+  background: #fff;
+  font: 16px/1.65 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+body :is(h1, h2, h3, h4, h5, h6) { line-height: 1.25; margin: 1.2em 0 .5em; }
+body p { margin: 0 0 .8em; }
+body a { color: #235fa4; }
+body blockquote { margin-inline: 0; border-inline-start: 3px solid #bac6d3; padding-inline-start: 1em; }
+body pre { white-space: pre-wrap; background: #f4f6f8; padding: 1em; }
+body table { width: 100%; border-collapse: collapse; }
+body :is(th, td) { border: 1px solid #cbd3dc; padding: .4em .65em; vertical-align: top; }
+body th { background: #f4f6f8; }
+body :is(img, video) { max-width: 100%; height: auto; }
+body :is(caption, figcaption) { text-align: center; padding: .5em; }
+@media print {
+  body { padding: 0; }
+  body thead { display: table-header-group; }
+  body :is(tr, figure) { break-inside: avoid; }
+}

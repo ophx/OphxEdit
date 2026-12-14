@@ -229,3 +229,24 @@ describe('legacy stylesheet migration', () => {
     expect(OPHX_SPEC_VERSION).toBe('0.2.0')
   })
 })
+
+describe('OPHX 0.4 document styles', () => {
+  it.each(['0.4.6', '0.4.7'])('generates default.css on %s export when no CSS exists', async specVersion => {
+    const doc = await importOphx(await exportOphx('<p>T</p>', { specVersion }))
+    expect(Object.keys(doc.styles)).toEqual(['default.css'])
+    expect(doc.activeStylesheet).toBe('default.css')
+    expect(doc.css).toContain('@media print')
+  })
+
+  it('keeps an unlinked empty CSS file and switches styles without rewriting either file', async () => {
+    const styles = { 'empty.css': '', 'Печать 1.css': '@media print { body { color: black } }' }
+    const original = await exportOphx('<p>T</p>', { specVersion: '0.4.7', styles, activeStylesheet: null })
+    const first = await importOphx(original)
+    expect(first.styles).toEqual(styles)
+    expect(first.activeStylesheet).toBeNull()
+    const next = await exportOphx(first.html, { ...first, activeStylesheet: 'Печать 1.css' })
+    const second = await importOphx(next)
+    expect(second.activeStylesheet).toBe('Печать 1.css')
+    expect(second.styles).toEqual(styles)
+  })
+})

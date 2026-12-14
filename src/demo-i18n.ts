@@ -41,6 +41,7 @@ export interface DemoStrings {
   documentName: string
   languageLabel: string
   styleLabel: string
+  noStyle: string
   confirmReplace: (title: string) => string
   words: (n: number) => string
   fieldProgress: (filled: number, total: number, missing: number) => string
@@ -96,6 +97,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     documentName: 'Document',
     languageLabel: 'Language',
     styleLabel: 'Theme',
+    noStyle: 'No style',
     confirmReplace: (title) => `Open "${title}"? The current document will be replaced.`,
     words: (n) => `${n} word${n === 1 ? '' : 's'}`,
     fieldProgress: (filled, total, missing) => missing
@@ -143,6 +145,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     documentName: 'Документ',
     languageLabel: 'Язык',
     styleLabel: 'Тема',
+    noStyle: 'Без стиля',
     confirmReplace: (title) => `Открыть «${title}»? Текущий документ будет заменён.`,
     words: ruWords,
     fieldProgress: (filled, total, missing) => missing

@@ -1,3 +1,4 @@
+import { defaultDocumentStyles } from './document-styles.js'
 import { Editor, type Content, type EditorOptions } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
@@ -660,14 +661,12 @@ function mergeArchiveDefaults(
   defaults: OphxExportOptions | null,
   options: OphxExportOptions,
 ): OphxExportOptions {
-  const styles = options.styles !== undefined ? options.styles : defaults?.styles
-
-  let activeStylesheet: string | null | undefined
-  if (options.activeStylesheet !== undefined) {
-    activeStylesheet = options.activeStylesheet
-  } else if (options.styles === undefined) {
-    activeStylesheet = defaults?.activeStylesheet
-  }
+  // Only inherit a disabled stylesheet when the archive actually contained alternatives.
+  const inheritStyles = options.styles === undefined && defaults?.styles && Object.keys(defaults.styles).length > 0
+  const styles = inheritStyles ? defaults.styles : options.styles ?? defaultDocumentStyles()
+  const activeStylesheet = options.activeStylesheet === undefined && inheritStyles
+    ? defaults.activeStylesheet
+    : options.activeStylesheet
 
   let bodyContentEditable: 'true' | 'false' | undefined
   if (options.bodyContentEditable !== undefined) {

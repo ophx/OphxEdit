@@ -479,6 +479,8 @@ An OPHX 0.2.0 document may contain several `.css` files, but `document.html` lin
 - omitted — the first stylesheet is linked (backward-compatible fallback).
 - an `activeStylesheet` that is not among `styles` throws.
 
+When a document has no CSS files, `editor.saveOphx()` adds and links a standalone `default.css`. Existing files, including unlinked alternatives, are preserved. Pass `activeStylesheet: null` to leave CSS unlinked. Direct `exportOphx()` generates the fallback for 0.4.6 and 0.4.7. For 0.2.0, `styles: {}` still exports an archive without CSS.
+
 Media keeps its original names and bytes across `loadOphx()` → `saveOphx()`: importing then re-exporting does not rename `image-1.png` into `image-2.png` and does not duplicate entries. Missing local resources throw. `data:`/`blob:` video is not supported and throws; local video is stored in the archive but has no in-editor preview yet.
 
 ### Legacy archives
