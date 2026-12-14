@@ -151,7 +151,8 @@
 .ophx-image-node__resize-handle:hover { background: #082d42; }
 .ophx-image-node.ProseMirror-selectednode .ophx-image-node__resize-handle { display: grid; place-items: center; }
 .ophx-image-node__resize-handle svg { width: 8px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.ophx-editor-surface table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 1em 0; }
+.ophx-editor-surface table:not([width]) { width: 100%; }
+.ophx-editor-surface table { border-collapse: collapse; table-layout: fixed; margin: 1em 0; }
 .ophx-editor-surface th, .ophx-editor-surface td { border: 1px solid #dfe1e8; padding: 8px 10px; vertical-align: top; }
 .ophx-editor-surface th { background: #f5f6fa; font-weight: 650; }
 .ophx-editor-surface mark { border-radius: 3px; background: #fff1a8; padding: 0 2px; }
@@ -825,3 +826,9 @@
 }
 .ophx-editor-surface :not(pre) > code { background: #edf1f5; padding: .08em .25em; border-radius: 3px; }
 .ophx-editor-surface abbr[title] { text-decoration: underline dotted; text-underline-offset: .18em; cursor: help; }
+.ophx-editor-surface table > caption {
+  padding: .5em 0;
+  color: inherit;
+  font-weight: 600;
+  text-align: center;
+}

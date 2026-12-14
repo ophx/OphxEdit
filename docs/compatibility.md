@@ -31,6 +31,12 @@ The editor preserves the elements of the OPHX 0.2.0 specification example: `p`, 
 
 The editor preserves `abbr[title]`, `sub`, `sup`, `small`, `q` and `cite`. It keeps the `cite` attribute on quotes and revisions and the `datetime` attribute on revisions. OPHX 0.4.7 accepts plain text in `pre` or a single nested `code` element containing text. If present, a code class must follow the `language-<name>` convention.
 
+## Table structure
+
+The editor keeps table rows in a single editing grid. Saved HTML separates header rows from body rows and places the inline caption first. Captions are read-only in the editing surface. A header cell inside an explicit body row stays in the body. The importer rejects duplicate captions and multiple header or body groups.
+
+OPHX 0.4.7 export uses cell `width` and `align`. Legacy point widths are converted to CSS pixels at 96 pixels per inch. Run `npm run build` followed by `npm run test:dist` to check table serialization in the ESM, CommonJS and standalone packages.
+
 ## Heading IDs and anchors
 
 - `id` on `h1`–`h6` is preserved as-is (including Unicode and other valid non-whitespace characters).

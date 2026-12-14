@@ -73,6 +73,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:dist": "node scripts/check-table-builds.mjs",
     "test:watch": "vitest",
     "prepare": "npm run build:lib",
     "prepublishOnly": "npm run build:lib"

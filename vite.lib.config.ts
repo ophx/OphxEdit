@@ -23,6 +23,7 @@ export default defineConfig({
         '@tiptap/extension-table-row',
         '@tiptap/extension-table-header',
         '@tiptap/extension-table-cell',
+        '@tiptap/pm/model',
         '@tiptap/pm/state',
         '@tiptap/pm/view',
         'jszip',

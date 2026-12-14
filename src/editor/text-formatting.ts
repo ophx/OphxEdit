@@ -1,6 +1,6 @@
 import { Extension, Mark } from '@tiptap/core'
-import Code from '@tiptap/extension-code'
-import CodeBlock from '@tiptap/extension-code-block'
+import { Code } from '@tiptap/extension-code'
+import { CodeBlock } from '@tiptap/extension-code-block'
 
 // Keep code inside surrounding emphasis, insertions and deletions.
 export const OphxCode = Code.extend({

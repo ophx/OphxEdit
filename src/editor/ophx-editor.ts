@@ -2,11 +2,11 @@ import { OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks
 import { VideoPreview } from './video-preview.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { Editor, type Content, type EditorOptions } from '@tiptap/core'
-import StarterKit from '@tiptap/starter-kit'
-import Underline from '@tiptap/extension-underline'
-import Link from '@tiptap/extension-link'
-import Placeholder from '@tiptap/extension-placeholder'
-import { TableRow } from '@tiptap/extension-table-row'
+import { StarterKit } from '@tiptap/starter-kit'
+import { Underline } from '@tiptap/extension-underline'
+import { Link } from '@tiptap/extension-link'
+import { Placeholder } from '@tiptap/extension-placeholder'
+import { OphxTable, OphxTableRow, OphxTableCell, OphxTableHeader, OphxTableView } from './table-structure.js'
 import { mountToolbar, type ToolbarOptions } from './toolbar.js'
 import { mountPanel, type PanelOptions } from './panel.js'
 import { downloadBlob, exportOphx, importOphx, type OphxDocument, type OphxExportOptions } from './ophx-archive.js'
@@ -31,9 +31,6 @@ import {
   OphxReadonlyBlock,
   OphxReadonlyInline,
   OphxSection,
-  OphxTable,
-  OphxTableCell,
-  OphxTableHeader,
   OphxVideo,
   OphxVideoSource,
   TemplateFill,
@@ -224,8 +221,8 @@ export class OphxEditor {
         OphxChecklist,
         OphxChecklistItem,
         OphxCheckbox,
-        OphxTable.configure({ resizable: true }),
-        TableRow,
+        OphxTable.configure({ resizable: true, View: OphxTableView }),
+        OphxTableRow,
         OphxTableHeader,
         OphxTableCell,
         OphxInlineField,

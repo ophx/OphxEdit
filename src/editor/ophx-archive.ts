@@ -1,3 +1,4 @@
+import { normalizeTableMarkup } from './table-markup.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { checkSectionAttributes } from './section-attributes.js'
 import JSZip from 'jszip'
@@ -107,6 +108,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   validateOphx20BodyEditable(document)
   checkSectionAttributes(document, version === OPHX_SPEC_VERSION ? 'legacy' : 'modern')
   if (version === OPHX_SPEC_VERSION_047) {
+    normalizeTableMarkup(document, 'export047')
     validateTextMarkup(document, true)
     const semanticTags = { b: 'strong', i: 'em', u: 'ins', s: 'del', strike: 'del' }
     for (const element of Array.from(document.body.querySelectorAll('b,i,u,s,strike'))) {
@@ -342,6 +344,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'le
   }
   const document = new DOMParser().parseFromString(source, 'text/html')
   checkSectionAttributes(document)
+  normalizeTableMarkup(document, 'import')
   const charset = document.querySelector('head meta[charset]')?.getAttribute('charset')?.toLowerCase()
   if (charset !== 'utf-8') throw new Error('В <head> документа требуется <meta charset="utf-8">')
 
