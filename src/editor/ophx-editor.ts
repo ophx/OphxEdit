@@ -1,3 +1,4 @@
+import { glossaryNodes } from './glossary.js'
 import { CaptionNumbering, readCaptionStyle, withCaptionStyle } from './caption-numbering.js'
 import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
@@ -216,6 +217,7 @@ export class OphxEditor {
         OphxCode,
         OphxCodeBlock,
         OphxAbbreviation,
+        ...glossaryNodes,
         ...inlineTextMarks,
         TextSources,
         OphxStrike,

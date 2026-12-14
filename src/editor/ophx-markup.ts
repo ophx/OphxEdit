@@ -15,7 +15,7 @@ const SUPPORTED_TAGS: ReadonlySet<string> = new Set([
   // Block
   'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre',
   'hr', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'colgroup', 'col',
-  'figure', 'figcaption', 'section', 'hgroup', 'div',
+  'dl', 'dt', 'dd', 'figure', 'figcaption', 'section', 'hgroup', 'div',
   // Media
   'video', 'source', 'img', 'input',
   // Inline
@@ -105,6 +105,18 @@ function checkElement(element: Element, path: string, problems: string[]): void 
     return
   }
 
+  if (tag === 'dl') {
+    const children = Array.from(element.children)
+    if (!children.length || children.length % 2 ||
+        children.some((child, i) => child.localName !== (i % 2 ? 'dd' : 'dt')) ||
+        Array.from(element.childNodes).some(node => node.nodeType === 3 && node.textContent?.trim())) {
+      problems.push(`ожидаются пары <dt> и <dd> (${currentPath})`)
+    }
+  }
+  if ((tag === 'dt' || tag === 'dd') && (element.parentElement?.localName !== 'dl' ||
+      element.querySelector('p, div, section, table, dl, ul, ol, figure, pre, blockquote, h1, h2, h3, h4, h5, h6'))) {
+    problems.push(`ожидается строчное содержимое внутри <dl> (${currentPath})`)
+  }
   if (tag === 'figure' && element.hasAttribute('data-align') &&
       !['left', 'center', 'right'].includes(element.getAttribute('data-align')!)) {
     problems.push(`недопустимое значение data-align (${currentPath})`)

@@ -1,3 +1,4 @@
+import { targetTitle, type LinkTarget } from './link-targets.js'
 import type { Editor } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
@@ -17,7 +18,7 @@ export function linkCaption(doc: Node, href: string) {
   let caption = ''
   doc.descendants(node => {
     if (caption) return false
-    if (node.type.name === 'heading' && node.attrs.id === id) caption = node.textContent.trim()
+    if (node.attrs.id === id) caption = targetTitle(node)
   })
   return caption || href
 }
@@ -30,7 +31,7 @@ export function canReplaceCaption(selection: TextSelection) {
       .content.every(node => node.isText)
 }
 
-export function applyLink(editor: Editor, range: { from: number; to: number }, href: string, caption: string) {
+export function applyLink(editor: Editor, range: { from: number; to: number }, href: string, caption: string, target?: LinkTarget) {
   const internal = href.startsWith('#')
   const valid = internal
     ? /^#\S+$/.test(href)
@@ -43,10 +44,13 @@ export function applyLink(editor: Editor, range: { from: number; to: number }, h
   const current = editor.state.doc.textBetween(from, to)
   const text = current && caption === current
     ? current
-    : caption.trim() || linkCaption(editor.state.doc, href)
+    : caption.trim() || target?.title || linkCaption(editor.state.doc, href)
   const replace = text !== current && canReplaceCaption(selection)
   const chain = editor.chain().command(({ tr }) => {
     closeHistory(tr)
+    if (target && tr.doc.nodeAt(target.pos)?.attrs.id !== target.id) {
+      tr.setNodeAttribute(target.pos, 'id', target.id)
+    }
     if (replace) tr.insertText(text, from, to)
     return true
   })

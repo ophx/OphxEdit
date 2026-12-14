@@ -119,3 +119,56 @@ it('opens a local target inside the editor without opening a new tab', () => {
   expect(heading.scrollIntoView).toHaveBeenCalledOnce()
   expect(dialog.form.hidden).toBe(true)
 })
+
+const destinations = '<p></p><section><h2>План</h2></section>' +
+  '<table id="ophx-section-1"><caption>Цены</caption><tbody><tr><td>A</td></tr></tbody></table>' +
+  '<figure><figcaption>Схема <em>сетей</em></figcaption></figure>'
+
+function picker() {
+  const { form, caption } = open()
+  const tab = (kind: string) => form.querySelector<HTMLButtonElement>(`[data-kind="${kind}"]`)!.click()
+  const results = () => Array.from(form.querySelectorAll<HTMLButtonElement>('.ophx-link-targets__results button'))
+  const search = form.querySelector<HTMLInputElement>('input[type=search]')!
+  return { tab, results, search, caption, form }
+}
+
+it('allocates an unused heading ID only on selection and undoes both changes together', () => {
+  const editor = create(destinations)
+  const before = editor.getHTML()
+  const { results } = picker()
+  expect(editor.getHTML()).toBe(before)
+  expect(results()[0].textContent).toBe('План')
+  results()[0].click()
+  expect(editor.view.dom.querySelector('a')?.getAttribute('href')).toBe('#ophx-section-2')
+  expect(editor.view.dom.querySelector('h2')?.id).toBe('ophx-section-2')
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('reuses an existing table ID and respects a user caption', () => {
+  const editor = create(destinations)
+  const { tab, results, caption } = picker()
+  tab('table')
+  expect(results()[0].textContent).toBe('Цены')
+  caption.value = 'Прайс'
+  results()[0].click()
+  const link = editor.view.dom.querySelector('a')!
+  expect(link.getAttribute('href')).toBe('#ophx-section-1')
+  expect(link.textContent).toBe('Прайс')
+})
+
+it('filters figures by caption and persists the new anchor through OPHX', async () => {
+  const editor = create(destinations + '<figure><figcaption>Другое</figcaption></figure>')
+  const { tab, results, search } = picker()
+  tab('figure')
+  expect(results()).toHaveLength(2)
+  search.value = 'СЕТЕЙ'
+  search.dispatchEvent(new Event('input'))
+  expect(results()).toHaveLength(1)
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  const link = editor.view.dom.querySelector('a')!
+  expect(link.textContent).toBe('Схема сетей')
+  expect(link.getAttribute('href')).toBe('#ophx-figure-1')
+  expect(editor.view.dom.querySelector('figure')?.id).toBe('ophx-figure-1')
+})

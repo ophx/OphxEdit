@@ -83,6 +83,11 @@ export interface OphxLocale {
     imageSizeHint: string
     linkDialog: string
     linkCaption?: string
+    linkSearch?: string
+    linkEmpty?: string
+    linkFigures?: string
+    linkTables?: string
+    linkSections?: string
     linkInvalid?: string
     linkAddress: string
     linkPlaceholder: string
@@ -117,6 +122,8 @@ export interface OphxLocale {
     expand: string
     collapse: string
     noHeadings: string
+    createGlossary?: string
+    goGlossary?: string
     emptyGlossary: string
     statsWords: string
     statsHeadings: string
@@ -213,6 +220,11 @@ export const ophxEnLocale: OphxLocale = {
     imageSizeHint: '{width} px · drag the side handle to resize',
     linkDialog: 'Add link',
     linkCaption: 'Caption',
+    linkSearch: 'Search by title',
+    linkEmpty: 'No matches',
+    linkFigures: 'Figures',
+    linkTables: 'Tables',
+    linkSections: 'Sections',
     linkInvalid: 'Enter an HTTP, HTTPS, mailto or tel address, or a #fragment.',
     linkAddress: 'Link address',
     linkPlaceholder: 'https://example.com',
@@ -247,7 +259,9 @@ export const ophxEnLocale: OphxLocale = {
     expand: 'Expand panel',
     collapse: 'Collapse panel',
     noHeadings: 'No headings yet',
-    emptyGlossary: 'The glossary will appear here after the feature is implemented.',
+    createGlossary: 'Create glossary',
+    goGlossary: 'Go to glossary',
+    emptyGlossary: 'No terms yet.',
     statsWords: 'Words',
     statsHeadings: 'Headings',
     statsTables: 'Tables',
@@ -338,6 +352,11 @@ export const ophxRuLocale: OphxLocale = {
     imageSizeHint: '{width} px · потяните за боковой маркер, чтобы изменить размер',
     linkDialog: 'Добавить ссылку',
     linkCaption: 'Подпись',
+    linkSearch: 'Поиск по названию',
+    linkEmpty: 'Ничего не найдено',
+    linkFigures: 'Рисунки',
+    linkTables: 'Таблицы',
+    linkSections: 'Разделы',
     linkInvalid: 'Введите адрес HTTP, HTTPS, mailto, tel или якорь #id.',
     linkAddress: 'Адрес ссылки',
     linkPlaceholder: 'https://example.com',
@@ -372,7 +391,9 @@ export const ophxRuLocale: OphxLocale = {
     expand: 'Развернуть панель',
     collapse: 'Свернуть панель',
     noHeadings: 'Заголовков пока нет',
-    emptyGlossary: 'Глоссарий появится здесь после реализации функции.',
+    createGlossary: 'Создать глоссарий',
+    goGlossary: 'Перейти к глоссарию',
+    emptyGlossary: 'Пока нет терминов.',
     statsWords: 'Слов',
     statsHeadings: 'Заголовков',
     statsTables: 'Таблиц',
@@ -395,7 +416,7 @@ export function resolveLocale(
     editor: { ...base.editor, ...translations.editor },
     toolbar: { ...ophxEnLocale.toolbar, ...base.toolbar, ...translations.toolbar },
     extensions: { ...base.extensions, ...translations.extensions },
-    panel: { ...base.panel, ...translations.panel },
+    panel: { ...ophxEnLocale.panel, ...base.panel, ...translations.panel },
   }
 }
 

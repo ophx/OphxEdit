@@ -834,6 +834,7 @@ export const WysiwymRules = Extension.create({
             if (!$from.parent.isTextblock || $from.parent.content.size !== 0 || $from.depth === 0) return false
             const index = $from.index($from.depth - 1)
             const parent = $from.node($from.depth - 1)
+            if (parent.type.name === 'ophxGlossary') return false
             const adjacent = [parent.maybeChild(index - 1), parent.maybeChild(index + 1)]
             const hasNeighboringBlank = adjacent.some((node) => node?.isTextblock && node.content.size === 0)
             return hasNeighboringBlank

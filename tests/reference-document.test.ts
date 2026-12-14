@@ -69,7 +69,22 @@ it('rejects unimplemented versions on import and export', async () => {
 })
 
 it('still rejects unsupported markup before the editor can drop content', async () => {
-  await expect(importOphx(await referenceDocument(true))).rejects.toThrow(/Неподдерживаемая разметка/)
+  const unsupported = await exportOphx('<aside>Note</aside>', { specVersion: '0.4.7' })
+  await expect(importOphx(unsupported)).rejects.toThrow(/Неподдерживаемая разметка/)
+})
+
+it.each(['0.4.6', '0.4.7'])('round trips the complex reference with a glossary in %s', async version => {
+  const editor = new OphxEditor({ element: document.createElement('div') })
+  try {
+    await editor.loadOphx(await referenceDocument(true, version))
+    const result = await importOphx(await editor.saveOphx())
+    expect(result.html).toContain('<dl><dt>ЕИ</dt><dd>Единица измерения</dd></dl>')
+    expect(result.html).toContain('<abbr title="Единица измерения">ЕИ</abbr>')
+    expect(result.html).toContain('<caption>Объёмы</caption>')
+    expect(result.html).toContain('<figcaption>Точка</figcaption>')
+  } finally {
+    editor.destroy()
+  }
 })
 
 it('requires meta.xml in 0.4.7 and creates it for new exports without properties', async () => {

@@ -430,7 +430,13 @@ Place the caret in any cell and select **Header row** in the floating toolbar. T
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
+## Glossary
+
+Open **Glossary** in the side panel to create a section at the cursor or navigate to existing entries. Press Enter in a term to edit its definition, then Enter to add another pair. Enter on an empty pair removes it and returns to a paragraph. The panel lists terms across all definition lists. This version supports simple `dl` lists with alternating `dt` and `dd` elements. Glossary captions and group headings are unsupported.
+
 ## Link captions
+
+Use **Sections**, **Tables** or **Figures** in the link dialog to search by title. Click a result or press Enter in the search field to insert the first match. A missing ID is created when you choose a target. Undo removes the link and its new ID together.
 
 Place the cursor or select text and click **Add link**. The caption starts with the selected text. Clear it to use the address (HTTP, HTTPS, mailto or tel) or the heading title for a local anchor such as `#intro`. If no matching title exists, the anchor itself is shown. Captions are read-only for selections spanning paragraphs or containing inline objects.
 

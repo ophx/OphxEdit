@@ -1,3 +1,4 @@
+import { glossaryEntries, openGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
 import { sectionSettings } from './section-attributes.js'
@@ -204,11 +205,40 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     propsPane.append(dl)
   }
 
-  // Glossary: placeholder until the glossary feature lands.
-  const glossaryEmpty = ownerDocument.createElement('p')
-  glossaryEmpty.className = 'ophx-panel__empty'
-  glossaryEmpty.textContent = locale.panel.emptyGlossary
-  glossaryPane.append(glossaryEmpty)
+  let glossaryDoc: typeof editor.state.doc | undefined
+  let glossaryEditable = false
+  function renderGlossary() {
+    const editable = canEditStructure(editor)
+    if (glossaryDoc === editor.state.doc && glossaryEditable === editable) return
+    glossaryDoc = editor.state.doc
+    glossaryEditable = editable
+    const entries = glossaryEntries(editor.state.doc)
+    glossaryPane.replaceChildren()
+    const action = ownerDocument.createElement('button')
+    action.type = 'button'
+    action.className = 'ophx-panel__heading'
+    action.textContent = entries.length ? locale.panel.goGlossary! : locale.panel.createGlossary!
+    action.disabled = !entries.length && !canEditStructure(editor)
+    action.onclick = () => { openGlossary(editor, locale.panel.glossary, entries[0]?.pos) }
+    glossaryPane.append(action)
+    for (const entry of entries) {
+      if (!entry.term) continue
+      const button = ownerDocument.createElement('button')
+      button.type = 'button'
+      button.className = 'ophx-panel__heading'
+      const term = ownerDocument.createElement('strong')
+      term.textContent = entry.term
+      button.append(term, entry.definition ? ' — ' + entry.definition : '')
+      button.onclick = () => { openGlossary(editor, locale.panel.glossary, entry.pos) }
+      glossaryPane.append(button)
+    }
+    if (!entries.some(entry => entry.term)) {
+      const empty = ownerDocument.createElement('p')
+      empty.className = 'ophx-panel__empty'
+      empty.textContent = locale.panel.emptyGlossary
+      glossaryPane.append(empty)
+    }
+  }
 
   // Keys: reference of the active shortcuts (reuses toolbar strings that already carry hotkeys).
   const keysList = ownerDocument.createElement('ul')
@@ -248,6 +278,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     for (const [id, pane] of panes) pane.hidden = id !== tab
     if (tab === 'structure') renderStructure()
     else if (tab === 'props') renderProps()
+    else if (tab === 'glossary') renderGlossary()
   }
 
   function collapsePanel(): void {
@@ -272,6 +303,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     if (collapsed) return
     if (activeTab === 'structure') renderStructure()
     else if (activeTab === 'props') renderProps()
+    else if (activeTab === 'glossary') renderGlossary()
   }
   editor.on('transaction', syncStyle)
   editor.on('transaction', refresh)

@@ -1,3 +1,4 @@
+import { createLinkTargets, type LinkTarget } from './link-targets.js'
 import { TextSelection } from '@tiptap/pm/state'
 import { anchorId, applyLink, canReplaceCaption, linkCaption } from './link-caption.js'
 import { headerState } from './table-header.js'
@@ -624,6 +625,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     <div class="ophx-link-popover__row">
       <input class="ophx-link-popover__input" id="${linkId}-caption" name="caption" autocomplete="off">
     </div>
+    <div class="ophx-link-targets"></div>
     <div class="ophx-link-popover__actions">
       <button class="ophx-link-popover__go" type="button">${locale.toolbar.linkGo}</button>
       <button class="ophx-link-popover__remove" type="button">${locale.toolbar.linkRemove}</button>
@@ -638,6 +640,9 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const removeLinkButton = linkPopover.querySelector<HTMLButtonElement>('.ophx-link-popover__remove')!
   const linkButton = buttons.get('link')!
   let linkRange: { from: number; to: number } | null = null
+
+  const showTargets = createLinkTargets(linkPopover.querySelector<HTMLElement>('.ophx-link-targets')!,
+    locale.toolbar, target => submitLink('#' + encodeURIComponent(target.id), target))
 
   const positionLinkPopover = () => {
     if (linkPopover.hidden || !linkRange) return
@@ -691,6 +696,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     captionInput.placeholder = linkCaption(editor.state.doc, linkInput.value)
     removeLinkButton.hidden = !editor.isActive('link')
     goLinkButton.hidden = !linkInput.value
+    showTargets(editor.state.doc, linkInput.value.startsWith('#') ? anchorId(linkInput.value) : '')
     linkPopover.hidden = false
     linkButton.setAttribute('aria-expanded', 'true')
     positionLinkPopover()
@@ -741,21 +747,23 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   linkPopover.addEventListener('mousedown', (event) => event.stopPropagation())
   linkPopover.addEventListener('submit', (event) => {
     event.preventDefault()
+    submitLink(linkInput.value.trim())
+  })
+  function submitLink(href: string, target?: LinkTarget) {
     if (!linkRange) return
-    const href = linkInput.value.trim()
     if (!href) {
       linkInput.focus()
       return
     }
     if (!canEditStructure(editor) || linkPopover.hidden) return
-    if (!applyLink(editor, linkRange, href, captionInput.value)) {
+    if (!applyLink(editor, linkRange, href, captionInput.value, target)) {
       linkInput.setCustomValidity(locale.toolbar.linkInvalid!)
       linkInput.reportValidity()
       return
     }
     editor.view.focus()
     closeLinkPopover()
-  })
+  }
   goLinkButton.addEventListener('click', () => followLink(linkInput.value))
   linkInput.addEventListener('input', () => {
     linkInput.setCustomValidity('')
