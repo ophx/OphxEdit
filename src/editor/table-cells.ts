@@ -1,13 +1,8 @@
 import type { Command } from '@tiptap/core'
-import type { Node as ModelNode } from '@tiptap/pm/model'
+import { headerRowCount } from './table-header.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { mergeCells, selectedRect, splitCell, TableMap } from '@tiptap/pm/tables'
 import { canEditStructure } from './extensions.js'
-
-export function isHeaderRow(row: ModelNode, index: number) {
-  return row.attrs.inHead ?? (index === 0 && row.childCount > 0 &&
-    row.content.content.every(cell => cell.type.name === 'tableHeader'))
-}
 
 type SelectionRect = ReturnType<typeof selectedRect>
 
@@ -57,9 +52,8 @@ export function changeTableCells(action: 'merge' | 'split'): Command {
     if (!canEditStructure(editor) || !command(state)) return false
     const rect = selectedRect(state)
     const { table, tableStart, top, bottom, left, right } = rect
-    if (action === 'merge' && isHeaderRow(table.child(top), top) !== isHeaderRow(table.child(bottom - 1), bottom - 1)) {
-      return false
-    }
+    const boundary = headerRowCount(table)
+    if (action === 'merge' && top < boundary && bottom > boundary) return false
     if (!dispatch) return true
     const { widths, resized } = columnWidths(rect)
     return command(state, tr => {

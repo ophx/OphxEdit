@@ -45,6 +45,7 @@ export interface OphxLocale {
     rows: string
     cols: string
     headerRow: string
+    repeatHeader?: string
     insertTable: string
     tableActions: string
     addRow: string
@@ -156,6 +157,7 @@ export const ophxEnLocale: OphxLocale = {
     rows: 'Rows',
     cols: 'Columns',
     headerRow: 'Header row',
+    repeatHeader: 'Repeat the first row on each printed page',
     insertTable: 'Insert table',
     tableActions: 'Table actions',
     addRow: 'Add row below',
@@ -261,7 +263,8 @@ export const ophxRuLocale: OphxLocale = {
     tablePopover: 'Создать таблицу',
     rows: 'Строки',
     cols: 'Столбцы',
-    headerRow: 'Заголовок таблицы',
+    headerRow: 'Строка заголовка',
+    repeatHeader: 'Повторять первую строку на каждой странице при печати',
     insertTable: 'Вставить таблицу',
     tableActions: 'Действия с таблицей',
     addRow: 'Добавить строку ниже',

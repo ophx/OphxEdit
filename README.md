@@ -423,6 +423,12 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 - `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — for custom toolbars: whether fill mode is on and whether formatting can be changed.
 - Tiptap extensions: `Label`, `CollapsibleHeading`, `Indentation`, `OphxInlineField`, `OphxBlockField`, `OphxReadonlyBlock`, `OphxReadonlyInline`, `OphxEditability`, `TemplateFill`, `TextSearch`, `WysiwymRules`.
 
+## Repeating table headers in print
+
+Place the caret in any cell and select **Header row** in the floating toolbar. The first row becomes the table header and is saved in `thead`. Clear the checkbox to move the row back to `tbody`. Custom toolbars can call `editor.editor.commands.toggleHeaderRow()`.
+
+The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
+
 ## Merge and split cells
 
 Drag across a rectangle of cells and choose **Merge cells** on the floating table toolbar. The editor combines content in row order. Place the caret inside a merged cell and choose **Split cell** to keep all content in the first cell and leave the others empty. Undo the merge to restore the original distribution.

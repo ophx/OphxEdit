@@ -79,3 +79,9 @@ kbd { padding: 2px 5px; border: 1px solid #e5e6eb; border-radius: 4px; backgroun
 .field-progress__bar span { display: block; height: 100%; border-radius: 3px; background: #1e88c4; transition: width 0.2s ease; }
 .template-card kbd { padding: 0 4px; border: 1px solid #e4e6ed; border-radius: 3px; font-size: 10px; }
 @media (max-width: 700px) { .mode-switch button { height: 26px; padding: 0 8px; font-size: 11px; } }
+
+@media print {
+  .topbar, .document-meta, .hint-row, .right-rail, .statusbar { display: none; }
+  .workspace, .main-layout, .editor-shell { display: block; padding: 0; min-height: 0; overflow: visible; }
+  .editor-card { border: 0; box-shadow: none; }
+}

@@ -1,3 +1,4 @@
+import { mountTablePrinting } from './table-header.js'
 import { OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
 import { VideoPreview } from './video-preview.js'
 import { defaultDocumentStyles } from './document-styles.js'
@@ -148,6 +149,7 @@ export class OphxEditor {
   private readonly videoPreview = new VideoPreview()
   private archiveDefaults: OphxExportOptions | null = null
   private readonly editableStorageKey: string | null
+  private readonly unmountTablePrinting: () => void
   private unmountToolbar: (() => void) | null = null
   private unmountPanel: (() => void) | null = null
   private readonly locale: OphxLocale
@@ -269,6 +271,7 @@ export class OphxEditor {
       // Passing `onUpdate: undefined` would replace Tiptap's default handler and crash on the first edit.
       ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     })
+    this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
     if (options.toolbar) {
       const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
@@ -646,6 +649,7 @@ export class OphxEditor {
 
   destroy(): void {
     if (this.destroyed) return
+    this.unmountTablePrinting()
     this.unmountToolbar?.()
     this.unmountToolbar = null
     this.unmountPanel?.()

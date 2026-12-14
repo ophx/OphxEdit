@@ -19,7 +19,7 @@ body :is(img, video) { max-width: 100%; height: auto; }
 body :is(caption, figcaption) { text-align: center; padding: .5em; }
 @media print {
   body { padding: 0; }
-  body thead { display: table-header-group; }
+  body thead { display: table-header-group; break-inside: avoid; }
   body :is(tr, figure) { break-inside: avoid; }
 }
 body figure[data-align] { width: fit-content; max-width: 100%; margin-inline: 0; }

@@ -1,4 +1,5 @@
-import { changeTableCells, isHeaderRow } from './table-cells.js'
+import { headerRowCount, toggleFirstHeader } from './table-header.js'
+import { changeTableCells } from './table-cells.js'
 import { mergeAttributes } from '@tiptap/core'
 import { Table, TableCell, TableHeader, TableRow, TableView } from '@tiptap/extension-table'
 import { DOMParser as ModelParser, DOMSerializer, Fragment, type Node as ModelNode } from '@tiptap/pm/model'
@@ -41,6 +42,7 @@ export const OphxTable = Table.extend({
   addCommands() {
     return {
       ...this.parent?.(),
+      toggleHeaderRow: () => toggleFirstHeader,
       mergeCells: () => changeTableCells('merge'),
       splitCell: () => changeTableCells('split'),
       mergeOrSplit: () => props => changeTableCells('merge')(props) || changeTableCells('split')(props),
@@ -84,12 +86,10 @@ export const OphxTable = Table.extend({
     appendCaption(table, node)
     const serializer = DOMSerializer.fromSchema(node.type.schema)
     const body = table.createTBody()
+    const count = headerRowCount(node)
+    const head = count ? table.createTHead() : null
     node.forEach((row, _, index) => {
-      // New Tiptap tables have no group metadata. Explicit tbody rows stay in the body,
-      // including tables that use th for row labels.
-      const header = isHeaderRow(row, index)
-      const group = header && !body.firstChild && index < node.childCount - 1
-        ? table.createTHead() : body
+      const group = head && index < count ? head : body
       group.append(serializer.serializeNode(row))
     })
     return table

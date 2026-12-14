@@ -1,0 +1,106 @@
+import { afterEach, expect, it } from 'vitest'
+import { OphxEditor } from '../src/editor/ophx-editor.js'
+import { readZipEntryText } from './helpers/zip.js'
+
+const table = `<table id="items"><caption>Prices</caption><tbody>
+  <tr><td colspan="2" width="100%" align="center"><strong>Title</strong></td></tr>
+  <tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>`
+let instance: OphxEditor
+
+function create(content = table) {
+  const toolbar = document.createElement('div')
+  const element = document.createElement('div')
+  document.body.append(toolbar, element)
+  instance = new OphxEditor({ toolbar, element, content, locale: 'ru', editableStorageKey: null })
+  return instance.editor
+}
+
+function toggle() {
+  return document.querySelector<HTMLInputElement>('[data-command="toggleHeaderRow"]')!
+}
+
+function parsed(html: string) {
+  return new DOMParser().parseFromString(html, 'text/html')
+}
+
+afterEach(() => {
+  instance.destroy()
+  document.body.replaceChildren()
+})
+
+it('toggles the first row from the body and keeps content, widths, spans and alignment', async () => {
+  const editor = create()
+  editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize - 4)
+  const pos = editor.state.selection.from
+  expect(toggle().checked).toBe(false)
+  expect(toggle().disabled).toBe(false)
+  toggle().click()
+  expect(toggle().checked).toBe(true)
+  expect(editor.state.selection.from).toBe(pos)
+  const blob = await instance.saveOphx({ specVersion: '0.4.7' })
+  const doc = parsed(await readZipEntryText(blob, 'document.html'))
+  expect(doc.querySelector('table#items > caption + thead th[colspan="2"][width="100%"][align="center"] strong')?.textContent).toBe('Title')
+  expect(doc.querySelectorAll('tbody tr')).toHaveLength(2)
+  await instance.loadOphx(blob)
+  editor.commands.setTextSelection(4)
+  expect(toggle().parentElement?.parentElement?.hidden).toBe(false)
+  expect(toggle().checked).toBe(true)
+  toggle().click()
+  expect(toggle().checked).toBe(false)
+  const result = parsed(instance.getHTML())
+  expect(result.querySelector('thead, th')).toBeNull()
+  expect(result.querySelectorAll('tbody tr')).toHaveLength(3)
+  expect(result.querySelector('td strong')?.textContent).toBe('Title')
+})
+
+it('updates checkbox state on undo and redo without changing body header cells', () => {
+  create('<table><tbody><tr><td>A</td><td>B</td></tr><tr><th>Label</th><td>Value</td></tr></tbody></table>')
+  toggle().click()
+  expect(parsed(instance.getHTML()).querySelectorAll('thead th')).toHaveLength(2)
+  instance.undo()
+  expect(toggle().checked).toBe(false)
+  instance.redo()
+  expect(toggle().checked).toBe(true)
+  expect(parsed(instance.getHTML()).querySelector('tbody th')?.textContent).toBe('Label')
+})
+
+it.each([
+  '<table><tbody><tr><td>One row</td></tr></tbody></table>',
+  '<table><tbody><tr><td rowspan="2">A</td><td>B</td></tr><tr><td>C</td></tr></tbody></table>',
+  '<table><thead><tr><th>A</th></tr><tr><th>B</th></tr></thead><tbody><tr><td>C</td></tr></tbody></table>',
+])('does not split existing groups or leave an empty tbody: %s', content => {
+  const editor = create(content)
+  const before = instance.getHTML()
+  expect(toggle().disabled).toBe(true)
+  expect(editor.can().toggleHeaderRow()).toBe(false)
+  expect(editor.commands.toggleHeaderRow()).toBe(false)
+  expect(instance.getHTML()).toBe(before)
+})
+
+it.each(['view', 'fill'] as const)('protects table structure in %s mode', mode => {
+  const editor = create()
+  instance.setMode(mode)
+  expect(editor.commands.toggleHeaderRow()).toBe(false)
+  expect(instance.getHTML()).not.toContain('<thead>')
+})
+
+it('prepares one print table, leaving the live rows and selection intact, and cleans up on destroy', () => {
+  const editor = create()
+  editor.commands.toggleHeaderRow()
+  const before = instance.getHTML()
+  const selection = editor.state.selection
+  const root = editor.view.dom
+  window.dispatchEvent(new Event('beforeprint'))
+  window.dispatchEvent(new Event('beforeprint'))
+  expect(root.querySelectorAll('.ophx-print-table')).toHaveLength(1)
+  expect(root.querySelector('.ophx-print-table thead th')?.textContent).toBe('Title')
+  expect(root.querySelectorAll('.ophx-print-table tbody tr')).toHaveLength(2)
+  expect(editor.state.selection.eq(selection)).toBe(true)
+  expect(instance.getHTML()).toBe(before)
+  window.dispatchEvent(new Event('afterprint'))
+  expect(root.querySelector('.ophx-print-table')).toBeNull()
+  window.dispatchEvent(new Event('beforeprint'))
+  instance.destroy()
+  window.dispatchEvent(new Event('beforeprint'))
+  expect(root.querySelector('.ophx-print-table')).toBeNull()
+})

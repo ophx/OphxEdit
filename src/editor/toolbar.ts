@@ -1,3 +1,4 @@
+import { headerState } from './table-header.js'
 import { getMarkRange, type Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { canEditStructure } from './extensions.js'
@@ -295,6 +296,10 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const tableColsInput = tablePopover.querySelector<HTMLInputElement>('input[name="cols"]')!
   const tableHeaderInput = tablePopover.querySelector<HTMLInputElement>('input[name="header"]')!
 
+  tableRowsInput.addEventListener('input', () => {
+    tableHeaderInput.disabled = Number(tableRowsInput.value) < 2
+  })
+
   const positionTablePopover = () => {
     if (tablePopover.hidden) return
     const rect = tableButton.getBoundingClientRect()
@@ -335,7 +340,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const cols = Math.max(1, Math.min(20, Number(tableColsInput.value) || 1))
     tableRowsInput.value = String(rows)
     tableColsInput.value = String(cols)
-    editor.chain().focus().insertTable({ rows, cols, withHeaderRow: tableHeaderInput.checked }).run()
+    editor.chain().focus().insertTable({ rows, cols, withHeaderRow: rows > 1 && tableHeaderInput.checked }).run()
     closeTablePopover()
   })
   tablePopover.addEventListener('keydown', (event) => {
@@ -366,6 +371,19 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     <button type="button" data-command="mergeCells"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H3v16h6M15 4h6v16h-6M5 12h5m-3-3 3 3-3 3M19 12h-5m3-3-3 3 3 3"/></svg></button>
     <button type="button" data-command="splitCell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M10 12H5m3-3-3 3 3 3M14 12h5m-3-3 3 3-3 3"/></svg></button>
   `
+  const headerLabel = ownerDocument.createElement('label')
+  headerLabel.className = 'ophx-table-context__header'
+  headerLabel.title = locale.toolbar.repeatHeader ?? locale.toolbar.headerRow
+  const headerCheck = ownerDocument.createElement('input')
+  headerCheck.type = 'checkbox'
+  headerCheck.dataset.command = 'toggleHeaderRow'
+  headerLabel.append(headerCheck, locale.toolbar.headerRow)
+  tableContextPopover.append(headerLabel)
+  headerCheck.addEventListener('change', () => {
+    editor.commands.toggleHeaderRow()
+    headerCheck.checked = headerState(editor.state)?.enabled ?? false
+    editor.commands.focus(undefined, { scrollIntoView: false })
+  })
   const mergeButton = tableContextPopover.querySelector<HTMLButtonElement>('[data-command="mergeCells"]')!
   const splitButton = tableContextPopover.querySelector<HTMLButtonElement>('[data-command="splitCell"]')!
   mergeButton.title = locale.toolbar.mergeCells!
@@ -400,11 +418,16 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const syncTableContextPopover = () => {
     if (!canEditStructure(editor) || !editor.isActive('table')) {
+      headerCheck.disabled = true
+      headerCheck.checked = false
       tableContextPopover.hidden = true
       window.removeEventListener('resize', positionTableContextPopover)
       document.removeEventListener('scroll', positionTableContextPopover, true)
       return
     }
+    const header = headerState(editor.state)
+    headerCheck.checked = header?.enabled ?? false
+    headerCheck.disabled = !header?.available
     mergeButton.disabled = !editor.can().mergeCells()
     splitButton.disabled = !editor.can().splitCell()
     tableContextPopover.hidden = false
@@ -415,7 +438,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   tableContextPopover.addEventListener('mousedown', (event) => event.preventDefault())
   tableContextPopover.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-command]')
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-command]')
     if (!button || button.disabled || !canEditStructure(editor)) return
     const command = button.dataset.command
     if (command === 'mergeCells' || command === 'splitCell') {
