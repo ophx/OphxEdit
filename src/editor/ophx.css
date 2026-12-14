@@ -829,7 +829,8 @@
 .ophx-panel__stat dt { margin: 0; color: #6b7080; }
 .ophx-panel__stat dd { margin: 0; color: #242733; font-weight: 600; }
 .ophx-panel__keys { margin: 0; padding: 0; list-style: none; display: grid; }
-.ophx-panel__keys li { padding: 6px 0; border-bottom: 1px solid #f0f1f4; color: #515463; font-size: 12px; }
+.ophx-panel__keys kbd { font: inherit; white-space: nowrap; color: #242733; }
+.ophx-panel__keys li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0f1f4; color: #515463; font-size: 12px; }
 .ophx-panel__keys li:last-child { border-bottom: 0; }
 
 .ophx-editor-surface video { max-width: 100%; }

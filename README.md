@@ -484,6 +484,8 @@ A merge must stay within the header or body group. Custom toolbars can use `edit
 
 ## Technical text and inline formatting
 
+Hover over a toolbar button or a text style to see its keyboard shortcut, where available. The **Keys** tab lists the same shortcuts. macOS uses ⌘, ⇧ and ⌥. Windows and Linux use Ctrl, Shift and Alt.
+
 Select text or table cells and click **Clear formatting** to remove all inline marks, including links, highlights and abbreviation definitions. The text and block structure are preserved. Undo restores the entire selection’s formatting in one step.
 
 Choose **Technical text** from the paragraph style menu to create a `<pre>` block. Conversion removes inline formatting. Choose **Paragraph** to switch back. The editor distinguishes plain `<pre>` from a block with nested `<code>` and preserves indentation and language classes such as `language-sql`.

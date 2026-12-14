@@ -1,3 +1,4 @@
+import { editorShortcuts, isAppleKeyboard } from './shortcuts.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { createLinkTargets, type LinkTarget } from './link-targets.js'
 import { TextSelection } from '@tiptap/pm/state'
@@ -76,6 +77,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const locale = resolveLocale(options.locale, options.translations)
   // Popovers must live in the same tree as the toolbar, otherwise they stay unstyled inside a shadow root.
   const ownerDocument = host.ownerDocument
+  const shortcuts = editorShortcuts(ownerDocument, locale.toolbar)
+  function describe(button: HTMLButtonElement, action: string, fallback: string) {
+    const shortcut = shortcuts.get(action)
+    button.title = shortcut ? `${shortcut.label} (${shortcut.keys})` : fallback
+    button.setAttribute('aria-label', shortcut?.label ?? fallback)
+    if (shortcut) button.setAttribute('aria-keyshortcuts', shortcut.aria)
+  }
   const popoverContainer: ShadowRoot | HTMLElement = options.popoverContainer ?? ownerDocument.body
   // Tools wrap onto full-width rows; the search box always ends the first row (see layoutSearch).
   const tools = ownerDocument.createElement('div')
@@ -137,6 +145,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     item.type = 'button'
     item.className = 'ophx-toolbar__style-option'
     item.dataset.value = option.value
+    describe(item, option.value, option.label)
     item.setAttribute('role', 'option')
     item.setAttribute('aria-selected', 'false')
     item.innerHTML = `<span class="ophx-toolbar__style-preview ${option.className}">${option.label}</span>`
@@ -197,8 +206,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     button.className = 'ophx-toolbar__button'
     button.dataset.action = item.action
     button.innerHTML = item.label
-    button.title = item.title
-    button.setAttribute('aria-label', item.title)
+    describe(button, item.action, item.title)
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', (event) => {
       if (item.action === 'toc') {
@@ -714,7 +722,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   linkButton.setAttribute('aria-haspopup', 'dialog')
   linkButton.setAttribute('aria-expanded', 'false')
-  const linkHelp = locale.toolbar.linkHelp
+  const linkHelp = locale.toolbar.linkHelp.replace('⌘/Ctrl', isAppleKeyboard(ownerDocument) ? '⌘' : 'Ctrl')
   const handleLinkPointerOver = (event: PointerEvent) => {
     const target = event.target as HTMLElement
     const anchor = target.closest<HTMLAnchorElement>('a[href]')

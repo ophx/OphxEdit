@@ -1,3 +1,4 @@
+import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
 import { numberedCaption } from './caption-numbering.js'
@@ -360,21 +361,13 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     }
   }
 
-  // Keys: reference of the active shortcuts (reuses toolbar strings that already carry hotkeys).
   const keysList = ownerDocument.createElement('ul')
   keysList.className = 'ophx-panel__keys'
-  for (const text of [
-    locale.toolbar.bold,
-    locale.toolbar.italic,
-    locale.toolbar.underline,
-    locale.toolbar.strike,
-    locale.toolbar.bulletList,
-    locale.toolbar.orderedList,
-    locale.toolbar.undo,
-    locale.toolbar.redo,
-  ]) {
+  for (const { label, keys } of editorShortcuts(ownerDocument, locale.toolbar).values()) {
     const li = ownerDocument.createElement('li')
-    li.textContent = text
+    const kbd = ownerDocument.createElement('kbd')
+    kbd.textContent = keys
+    li.append(label, kbd)
     keysList.append(li)
   }
   keysPane.append(keysList)
