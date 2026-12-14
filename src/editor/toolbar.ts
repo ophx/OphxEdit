@@ -1,3 +1,5 @@
+import { TextSelection } from '@tiptap/pm/state'
+import { anchorId, applyLink, canReplaceCaption, linkCaption } from './link-caption.js'
 import { headerState } from './table-header.js'
 import { getMarkRange, type Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
@@ -606,6 +608,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     })
   }
 
+  const linkId = 'ophx-link-' + editor.instanceId
   const linkPopover = ownerDocument.createElement('form')
   linkPopover.className = 'ophx-link-popover'
   linkPopover.setAttribute('role', 'dialog')
@@ -613,9 +616,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   linkPopover.hidden = true
   linkPopover.innerHTML = `
     <span class="ophx-link-popover__arrow" aria-hidden="true"></span>
-    <label class="ophx-link-popover__label" for="ophx-link-url">${locale.toolbar.linkAddress}</label>
+    <label class="ophx-link-popover__label" for="${linkId}-url">${locale.toolbar.linkAddress}</label>
     <div class="ophx-link-popover__row">
-      <input class="ophx-link-popover__input" id="ophx-link-url" type="url" placeholder="${locale.toolbar.linkPlaceholder}" autocomplete="url">
+      <input class="ophx-link-popover__input" id="${linkId}-url" type="text" required placeholder="${locale.toolbar.linkPlaceholder}" autocomplete="url">
+    </div>
+    <label class="ophx-link-popover__label" for="${linkId}-caption">${locale.toolbar.linkCaption}</label>
+    <div class="ophx-link-popover__row">
+      <input class="ophx-link-popover__input" id="${linkId}-caption" name="caption" autocomplete="off">
     </div>
     <div class="ophx-link-popover__actions">
       <button class="ophx-link-popover__go" type="button">${locale.toolbar.linkGo}</button>
@@ -626,6 +633,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   popoverContainer.append(linkPopover)
 
   const linkInput = linkPopover.querySelector<HTMLInputElement>('.ophx-link-popover__input')!
+  const captionInput = linkPopover.querySelector<HTMLInputElement>('[name="caption"]')!
   const goLinkButton = linkPopover.querySelector<HTMLButtonElement>('.ophx-link-popover__go')!
   const removeLinkButton = linkPopover.querySelector<HTMLButtonElement>('.ophx-link-popover__remove')!
   const linkButton = buttons.get('link')!
@@ -673,10 +681,14 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       editor.chain().extendMarkRange('link').run()
     }
     const selection = editor.state.selection
-    if (selection.empty) return
+    if (!(selection instanceof TextSelection)) return
 
     linkRange = { from: selection.from, to: selection.to }
     linkInput.value = editor.getAttributes('link').href as string ?? ''
+    linkInput.setCustomValidity('')
+    captionInput.value = editor.state.doc.textBetween(selection.from, selection.to)
+    captionInput.readOnly = !canReplaceCaption(selection)
+    captionInput.placeholder = linkCaption(editor.state.doc, linkInput.value)
     removeLinkButton.hidden = !editor.isActive('link')
     goLinkButton.hidden = !linkInput.value
     linkPopover.hidden = false
@@ -696,6 +708,16 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const anchor = target.closest<HTMLAnchorElement>('a[href]')
     if (anchor && editor.view.dom.contains(anchor)) anchor.title = linkHelp
   }
+  function followLink(value: string) {
+    const href = value.trim()
+    if (!href.startsWith('#')) return openLinkInNewTab(href)
+    const id = anchorId(href)
+    const target = Array.from(editor.view.dom.querySelectorAll('[id]')).find(el => el.id === id)
+    if (target) {
+      closeLinkPopover()
+      target.scrollIntoView({ block: 'center' })
+    }
+  }
   const handleEditorLinkClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement
     const anchor = target.closest<HTMLAnchorElement>('a[href]')
@@ -704,7 +726,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     event.preventDefault()
     event.stopPropagation()
     if (event.metaKey || event.ctrlKey) {
-      openLinkInNewTab(anchor.href)
+      followLink(anchor.getAttribute('href')!)
       return
     }
 
@@ -725,11 +747,19 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       linkInput.focus()
       return
     }
-    editor.chain().focus().setTextSelection(linkRange).setLink({ href }).run()
+    if (!canEditStructure(editor) || linkPopover.hidden) return
+    if (!applyLink(editor, linkRange, href, captionInput.value)) {
+      linkInput.setCustomValidity(locale.toolbar.linkInvalid!)
+      linkInput.reportValidity()
+      return
+    }
+    editor.view.focus()
     closeLinkPopover()
   })
-  goLinkButton.addEventListener('click', () => openLinkInNewTab(linkInput.value))
+  goLinkButton.addEventListener('click', () => followLink(linkInput.value))
   linkInput.addEventListener('input', () => {
+    linkInput.setCustomValidity('')
+    captionInput.placeholder = linkCaption(editor.state.doc, linkInput.value.trim())
     goLinkButton.hidden = !linkInput.value.trim()
   })
   removeLinkButton.addEventListener('click', () => {
@@ -1001,6 +1031,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const handleTransaction = ({ transaction }: { transaction: Transaction }) => {
     refresh()
     if (!transaction.docChanged) return
+    if (!linkPopover.hidden) closeLinkPopover()
     const insertedImagePosition = findInsertedImagePosition(transaction.before, transaction.doc)
     if (insertedImagePosition !== null) editor.commands.setNodeSelection(insertedImagePosition)
   }
@@ -1064,7 +1095,7 @@ function positionPopoverAtRange(editor: Editor, popover: HTMLElement, range: { f
 function openLinkInNewTab(value: string): void {
   try {
     const url = new URL(value.trim(), window.location.href)
-    if (['http:', 'https:', 'mailto:'].includes(url.protocol)) {
+    if (['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) {
       window.open(url.href, '_blank', 'noopener,noreferrer')
     }
   } catch {

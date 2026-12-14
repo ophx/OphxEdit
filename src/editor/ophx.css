@@ -486,6 +486,7 @@
   font-weight: 600;
 }
 .ophx-link-popover__row { display: flex; gap: 8px; }
+.ophx-link-popover__row + .ophx-link-popover__label { margin-top: 10px; }
 .ophx-link-popover__input {
   min-width: 0;
   flex: 1;

@@ -82,6 +82,8 @@ export interface OphxLocale {
     alignRight: string
     imageSizeHint: string
     linkDialog: string
+    linkCaption?: string
+    linkInvalid?: string
     linkAddress: string
     linkPlaceholder: string
     linkGo: string
@@ -210,6 +212,8 @@ export const ophxEnLocale: OphxLocale = {
     alignRight: 'Align right',
     imageSizeHint: '{width} px · drag the side handle to resize',
     linkDialog: 'Add link',
+    linkCaption: 'Caption',
+    linkInvalid: 'Enter an HTTP, HTTPS, mailto or tel address, or a #fragment.',
     linkAddress: 'Link address',
     linkPlaceholder: 'https://example.com',
     linkGo: 'Open',
@@ -333,6 +337,8 @@ export const ophxRuLocale: OphxLocale = {
     alignRight: 'Прижать вправо',
     imageSizeHint: '{width} px · потяните за боковой маркер, чтобы изменить размер',
     linkDialog: 'Добавить ссылку',
+    linkCaption: 'Подпись',
+    linkInvalid: 'Введите адрес HTTP, HTTPS, mailto, tel или якорь #id.',
     linkAddress: 'Адрес ссылки',
     linkPlaceholder: 'https://example.com',
     linkGo: 'Перейти',

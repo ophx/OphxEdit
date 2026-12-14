@@ -430,6 +430,10 @@ Place the caret in any cell and select **Header row** in the floating toolbar. T
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
+## Link captions
+
+Place the cursor or select text and click **Add link**. The caption starts with the selected text. Clear it to use the address (HTTP, HTTPS, mailto or tel) or the heading title for a local anchor such as `#intro`. If no matching title exists, the anchor itself is shown. Captions are read-only for selections spanning paragraphs or containing inline objects.
+
 ## Captions and numbering
 
 Right-click a cell and choose **Table caption**. Enter a title and save it, or use **Remove caption**. Esc cancels editing. Replacing a formatted title creates a plain-text caption.
