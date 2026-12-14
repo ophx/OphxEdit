@@ -1,3 +1,4 @@
+import { changeTableCells, isHeaderRow } from './table-cells.js'
 import { mergeAttributes } from '@tiptap/core'
 import { Table, TableCell, TableHeader, TableRow, TableView } from '@tiptap/extension-table'
 import { DOMParser as ModelParser, DOMSerializer, Fragment, type Node as ModelNode } from '@tiptap/pm/model'
@@ -37,6 +38,14 @@ export class OphxTableView extends TableView {
 }
 
 export const OphxTable = Table.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      mergeCells: () => changeTableCells('merge'),
+      splitCell: () => changeTableCells('split'),
+      mergeOrSplit: () => props => changeTableCells('merge')(props) || changeTableCells('split')(props),
+    }
+  },
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -78,8 +87,7 @@ export const OphxTable = Table.extend({
     node.forEach((row, _, index) => {
       // New Tiptap tables have no group metadata. Explicit tbody rows stay in the body,
       // including tables that use th for row labels.
-      const header = row.attrs.inHead ?? (index === 0 && row.childCount > 0 &&
-        row.content.content.every(cell => cell.type.name === 'tableHeader'))
+      const header = isHeaderRow(row, index)
       const group = header && !body.firstChild && index < node.childCount - 1
         ? table.createTHead() : body
       group.append(serializer.serializeNode(row))
@@ -88,6 +96,8 @@ export const OphxTable = Table.extend({
   },
 })
 
+const splitWidths = { default: null, rendered: false, parseHTML: () => null }
+
 const width = {
   default: null,
   parseHTML: (cell: HTMLElement) => cell.getAttribute('width'),
@@ -95,12 +105,12 @@ const width = {
 
 export const OphxTableCell = TableCell.extend({
   addAttributes() {
-    return { ...this.parent?.(), width }
+    return { ...this.parent?.(), width, splitWidths }
   },
 })
 
 export const OphxTableHeader = TableHeader.extend({
   addAttributes() {
-    return { ...this.parent?.(), width }
+    return { ...this.parent?.(), width, splitWidths }
   },
 })

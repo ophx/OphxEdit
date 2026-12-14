@@ -362,7 +362,15 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     <span class="ophx-table-context__divider" aria-hidden="true"></span>
     <button type="button" data-command="addColumn" aria-label="${locale.toolbar.addColumn}" title="${locale.toolbar.addColumn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M20 12h-4M18 10v4"/></svg></button>
     <button type="button" data-command="deleteColumn" aria-label="${locale.toolbar.deleteColumn}" title="${locale.toolbar.deleteColumn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M18 10v4"/></svg></button>
+    <span class="ophx-table-context__divider" aria-hidden="true"></span>
+    <button type="button" data-command="mergeCells"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H3v16h6M15 4h6v16h-6M5 12h5m-3-3 3 3-3 3M19 12h-5m3-3-3 3 3 3"/></svg></button>
+    <button type="button" data-command="splitCell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M10 12H5m3-3-3 3 3 3M14 12h5m-3-3 3 3-3 3"/></svg></button>
   `
+  const mergeButton = tableContextPopover.querySelector<HTMLButtonElement>('[data-command="mergeCells"]')!
+  const splitButton = tableContextPopover.querySelector<HTMLButtonElement>('[data-command="splitCell"]')!
+  mergeButton.title = locale.toolbar.mergeCells!
+  splitButton.title = locale.toolbar.splitCell!
+  for (const button of [mergeButton, splitButton]) button.setAttribute('aria-label', button.title)
   popoverContainer.append(tableContextPopover)
 
   const activeTableElement = (): HTMLTableElement | null => {
@@ -397,6 +405,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       document.removeEventListener('scroll', positionTableContextPopover, true)
       return
     }
+    mergeButton.disabled = !editor.can().mergeCells()
+    splitButton.disabled = !editor.can().splitCell()
     tableContextPopover.hidden = false
     positionTableContextPopover()
     window.addEventListener('resize', positionTableContextPopover)
@@ -406,8 +416,12 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   tableContextPopover.addEventListener('mousedown', (event) => event.preventDefault())
   tableContextPopover.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-command]')
-    if (!button) return
+    if (!button || button.disabled || !canEditStructure(editor)) return
     const command = button.dataset.command
+    if (command === 'mergeCells' || command === 'splitCell') {
+      if (editor.commands[command]()) editor.commands.focus()
+      return
+    }
     const chain = editor.chain().focus()
     if (command === 'addRow') chain.addRowAfter().run()
     else if (command === 'deleteRow') chain.deleteRow().run()

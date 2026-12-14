@@ -25,6 +25,16 @@ for (const [name, { OphxEditor }] of Object.entries(builds)) {
     assert.equal(doc.querySelector('table > caption > em')?.textContent, 'B')
     assert.equal(doc.querySelector('thead th')?.textContent, 'Title')
     assert.equal(doc.querySelector('tbody td')?.textContent, 'Body')
+    editor.setContent('<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>')
+    const positions = []
+    editor.editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'tableCell') positions.push(pos)
+    })
+    editor.editor.commands.setCellSelection({ anchorCell: positions[0], headCell: positions[1] })
+    assert.equal(editor.editor.commands.mergeCells(), true)
+    assert.match(editor.getHTML(), /colspan="2"/)
+    assert.equal(editor.editor.commands.splitCell(), true)
+    assert.doesNotMatch(editor.getHTML(), /colspan/)
     console.log(name, 'OK')
   } finally {
     editor.destroy()

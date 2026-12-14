@@ -423,6 +423,12 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 - `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — for custom toolbars: whether fill mode is on and whether formatting can be changed.
 - Tiptap extensions: `Label`, `CollapsibleHeading`, `Indentation`, `OphxInlineField`, `OphxBlockField`, `OphxReadonlyBlock`, `OphxReadonlyInline`, `OphxEditability`, `TemplateFill`, `TextSearch`, `WysiwymRules`.
 
+## Merge and split cells
+
+Drag across a rectangle of cells and choose **Merge cells** on the floating table toolbar. The editor combines content in row order. Place the caret inside a merged cell and choose **Split cell** to keep all content in the first cell and leave the others empty. Undo the merge to restore the original distribution.
+
+A merge must stay within the header or body group. Custom toolbars can use `editor.editor.can().mergeCells()`, `editor.editor.commands.mergeCells()` and the corresponding `splitCell()` methods. After reopening, the editor uses unmerged rows to recover column widths. If no individual widths remain, it divides the merged width evenly.
+
 ## Technical text and inline formatting
 
 Choose **Technical text** from the paragraph style menu to create a `<pre>` block. Conversion removes inline formatting. Choose **Paragraph** to switch back. The editor distinguishes plain `<pre>` from a block with nested `<code>` and preserves indentation and language classes such as `language-sql`.

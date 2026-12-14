@@ -51,6 +51,8 @@ export interface OphxLocale {
     deleteRow: string
     addColumn: string
     deleteColumn: string
+    mergeCells?: string
+    splitCell?: string
     imageSize: string
     textWrap: string
     textWrapNone: string
@@ -160,6 +162,8 @@ export const ophxEnLocale: OphxLocale = {
     deleteRow: 'Delete row',
     addColumn: 'Add column to the right',
     deleteColumn: 'Delete column',
+    mergeCells: 'Merge cells',
+    splitCell: 'Split cell',
     imageSize: 'Image size and wrapping',
     textWrap: 'Text wrapping',
     textWrapNone: 'No wrap',
@@ -264,6 +268,8 @@ export const ophxRuLocale: OphxLocale = {
     deleteRow: 'Удалить строку',
     addColumn: 'Добавить столбец справа',
     deleteColumn: 'Удалить столбец',
+    mergeCells: 'Объединить ячейки',
+    splitCell: 'Разделить ячейку',
     imageSize: 'Размер и обтекание изображения',
     textWrap: 'Обтекание текстом',
     textWrapNone: 'Без обтекания',
