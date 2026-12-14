@@ -125,7 +125,7 @@ input.addEventListener('change', async () => {
   if (!file) return
   const doc = await editor.loadOphx(file)   // { title, filename, styles, css, activeStylesheet, assets, specVersion, html, ... }
   console.log(doc.title)
-  console.log(doc.specVersion)              // '0.2.0' or null for a legacy archive
+  console.log(doc.specVersion)              // archive version or null for a legacy archive
 })
 ```
 
@@ -506,7 +506,7 @@ The toolbar supports inline code, subscript, superscript, small print and inline
 
 ## The `.ophx` format
 
-Reads and writes OPHX 0.2.0 archives for the supported document schema described in [Compatibility](https://github.com/ophx/OphxEdit/blob/main/docs/compatibility.md). The OPHX specification is currently available in Russian: https://ophx.org/spec/0.2.0/
+The editor reads and writes OPHX [0.2.0](https://ophx.org/spec/0.2.0/index.html), [0.3.0](https://ophx.org/spec/0.3.0/index.html), [0.4.6](https://ophx.org/spec/0.4.6/index.html), [0.4.7](https://ophx.org/spec/0.4.7/index.html) archives for supported markup. After `loadOphx()`, `saveOphx()` preserves the archive version. New documents default to 0.2.0. To select a version, use `await editor.saveOphx({ specVersion: "0.3.0" })`. Versions 0.3.0 and 0.4.7 require `meta.xml`. When no properties are provided, export creates it with an empty `<metadata/>` element.
 
 `.ophx` is a plain ZIP archive with a different extension. Rename `document.ophx` to `document.zip` and open it with any archiver:
 
@@ -527,7 +527,7 @@ All files live in the root, without folders. The archive can be renamed freely; 
 
 ```ts
 const doc = await editor.loadOphx(file)
-doc.specVersion        // '0.2.0' for OPHX 0.2.0, null for a legacy archive
+doc.specVersion        // archive version, null for a legacy archive
 doc.filename           // preferred name without extension
 doc.title              // document <title>
 doc.html               // body HTML ready for the editor
@@ -560,14 +560,14 @@ An OPHX 0.2.0 document may contain several `.css` files, but `document.html` lin
 - omitted — the first stylesheet is linked (backward-compatible fallback).
 - an `activeStylesheet` that is not among `styles` throws.
 
-When a document has no CSS files, `editor.saveOphx()` adds and links a standalone `default.css`. Existing files, including unlinked alternatives, are preserved. Pass `activeStylesheet: null` to leave CSS unlinked. Direct `exportOphx()` generates the fallback for 0.4.6 and 0.4.7. For 0.2.0, `styles: {}` still exports an archive without CSS.
+When a document has no CSS files, `editor.saveOphx()` adds and links a standalone `default.css`. Existing files, including unlinked alternatives, are preserved. Pass `activeStylesheet: null` to leave CSS unlinked. Direct `exportOphx()` generates the fallback for 0.3.0, 0.4.6 and 0.4.7. For 0.2.0, `styles: {}` still exports an archive without CSS.
 
 Media keeps its original names and bytes across `loadOphx()` → `saveOphx()`: importing then re-exporting does not rename `image-1.png` into `image-2.png` and does not duplicate entries. Missing local resources throw. Local video and posters use temporary browser URLs in the editor. They are released when the document is replaced or the editor is destroyed. Playback depends on browser codec support. Archive references use the original filenames. Pass decoded ZIP names as asset keys. OPHX 0.4.7 export requires a direct video src and adds controls. Direct data: and blob: video references cannot be exported.
 
 ### Legacy archives
 
 - Old archives (without `mimetype`/`ophx.xml`) open with `specVersion: null`; importing never modifies the source file.
-- Any new export produces an OPHX 0.2.0 archive.
+- By default, exporting a legacy document produces an OPHX 0.2.0 archive.
 - Multiple legacy CSS links migrate to the first-linked-as-active rule; the rest become alternatives.
 - Legacy `body contenteditable="true"` is dropped on re-export (editable is the default).
 - Legacy `<div class="ophx-field">` opens, but re-export requires converting it to `<span>`/`<p>` and raises a clear error.

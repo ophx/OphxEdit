@@ -7,10 +7,11 @@ import { validateSupportedMarkup, validateTextMarkup } from './ophx-markup.js'
 
 /** Default version for new archives. */
 export const OPHX_SPEC_VERSION = '0.2.0'
+export const OPHX_SPEC_VERSION_030 = '0.3.0'
 export const OPHX_SPEC_VERSION_046 = '0.4.6'
 export const OPHX_SPEC_VERSION_047 = '0.4.7'
 
-const supportedVersions = new Set([OPHX_SPEC_VERSION, OPHX_SPEC_VERSION_046, OPHX_SPEC_VERSION_047])
+const supportedVersions = new Set([OPHX_SPEC_VERSION, OPHX_SPEC_VERSION_030, OPHX_SPEC_VERSION_046, OPHX_SPEC_VERSION_047])
 
 /** Read properties without rewriting unknown XML elements or losing repeated keys. */
 export function readOphxMetadata(xml: string) {
@@ -280,7 +281,9 @@ async function importVersionedArchive(zip: JSZip, file: Blob, entries: ZipEntryR
   const metaXml = await zip.file('meta.xml')?.async('string')
   if (specVersion === OPHX_SPEC_VERSION_047) {
     if (mimetype !== OPHX_MIMETYPE) throw new Error('OPHX 0.4.7: некорректный mimetype')
-    if (metaXml === undefined) throw new Error('OPHX 0.4.7: отсутствует запись meta.xml')
+  }
+  if ((specVersion === OPHX_SPEC_VERSION_030 || specVersion === OPHX_SPEC_VERSION_047) && metaXml === undefined) {
+    throw new Error(`OPHX ${specVersion}: отсутствует запись meta.xml`)
   }
   if (metaXml !== undefined) readOphxMetadata(metaXml)
 

@@ -70,7 +70,7 @@ describe('importOphx (OPHX 0.2.0)', () => {
   })
 
   it('rejects a future minor version', async () => {
-    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.3.0"/>' })
+    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.5.0"/>' })
     await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/не соответствует/)
   })
 

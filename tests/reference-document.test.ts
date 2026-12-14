@@ -4,7 +4,7 @@ import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { referenceDocument } from './helpers/reference-document.js'
 import { createZip, listLocalEntries, readZipEntryText } from './helpers/zip.js'
 
-it.each(['0.4.6', '0.4.7'])('preserves OPHX %s and metadata after an editor change', async version => {
+it.each(['0.3.0', '0.4.6', '0.4.7'])('preserves OPHX %s and metadata after an editor change', async version => {
   const editor = new OphxEditor({ element: document.createElement('div') })
   try {
     const source = await referenceDocument(false, version)
@@ -100,4 +100,36 @@ it.each(['application/vnd.ophx\n', '\uFEFFapplication/vnd.ophx'])('checks exact 
 
 it('rejects children in the 0.4.7 manifest', async () => {
   await expect(importOphx(await archive('0.4.7', '<metadata/>', undefined, '<extra/>'))).rejects.toThrow(/ophx.xml/)
+})
+
+it('requires meta.xml in 0.3.0 and creates empty metadata on export', async () => {
+  await expect(importOphx(await archive('0.3.0'))).rejects.toThrow(/meta\.xml/)
+  const doc = await importOphx(await exportOphx('<p>Test</p>', { specVersion: '0.3.0' }))
+  expect(doc.specVersion).toBe('0.3.0')
+  expect(readOphxMetadata(doc.metaXml!)).toEqual([])
+})
+
+it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'])('keeps mixed lists stable across two OPHX %s saves', async specVersion => {
+  const editor = new OphxEditor({ element: document.createElement('div') })
+  try {
+    let file = await exportOphx(
+      '<ul data-type="checklist"><li><p><input type="checkbox" checked> Done</p>' +
+      '<ol><li><p>Nested</p></li></ol></li><li><p><input type="checkbox"> Todo</p></li></ul>' +
+      '<ul><li><p>Regular</p></li></ul>', { specVersion })
+    for (let cycle = 0; cycle < 2; cycle++) {
+      await editor.loadOphx(file)
+      file = await editor.saveOphx()
+      const doc = await importOphx(file)
+      expect(doc.specVersion).toBe(specVersion)
+      const body = new DOMParser().parseFromString(doc.html, 'text/html').body
+      expect(body.querySelectorAll('li')).toHaveLength(4)
+      expect(body.querySelector('ul[data-type="checklist"] > li > ol > li')?.textContent).toBe('Nested')
+      expect(body.querySelector('ul:not([data-type]) > li')?.textContent).toBe('Regular')
+      const boxes = body.querySelectorAll<HTMLInputElement>('ul[data-type="checklist"] > li > p > input[type="checkbox"]')
+      expect(Array.from(boxes, box => [box.checked, box.parentElement?.textContent?.trim()]))
+        .toEqual([[true, 'Done'], [false, 'Todo']])
+    }
+  } finally {
+    editor.destroy()
+  }
 })

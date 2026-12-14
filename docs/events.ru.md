@@ -10,8 +10,7 @@
 WebView.
 
 API версионируется: `apiVersion: 1` (`OPHX_API_VERSION`). Это не связано с
-`OPHX_SPEC_VERSION` (`'0.2.0'`) — версией формата контейнера `.ophx`, которую
-редактор читает и записывает.
+`OPHX_SPEC_VERSION` (`'0.2.0'`) — версией по умолчанию для новых архивов `.ophx`.
 
 Все payload — JSON-сериализуемы и никогда не содержат экземпляры `OphxEditor`,
 Tiptap `Editor` или `Error`.

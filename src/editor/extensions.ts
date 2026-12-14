@@ -621,7 +621,7 @@ export const OphxChecklistItem = Node.create({
   content: 'block+',
   defining: true,
   parseHTML() {
-    return [{ tag: 'li', context: 'ul[data-type="checklist"]' }]
+    return [{ tag: 'li', context: 'ophxChecklist/', priority: 1000 }]
   },
   renderHTML({ HTMLAttributes }) {
     return ['li', HTMLAttributes, 0]
