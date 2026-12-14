@@ -2,7 +2,7 @@ import { defaultDocumentStyles } from './document-styles.js'
 import { checkSectionAttributes } from './section-attributes.js'
 import JSZip from 'jszip'
 import { parseZip, type ZipEntryRecord } from './zip-validator.js'
-import { validateSupportedMarkup } from './ophx-markup.js'
+import { validateSupportedMarkup, validateTextMarkup } from './ophx-markup.js'
 
 /** Default version for new archives. */
 export const OPHX_SPEC_VERSION = '0.2.0'
@@ -106,6 +106,17 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   }
   validateOphx20BodyEditable(document)
   checkSectionAttributes(document, version === OPHX_SPEC_VERSION ? 'legacy' : 'modern')
+  if (version === OPHX_SPEC_VERSION_047) {
+    validateTextMarkup(document, true)
+    const semanticTags = { b: 'strong', i: 'em', u: 'ins', s: 'del', strike: 'del' }
+    for (const element of Array.from(document.body.querySelectorAll('b,i,u,s,strike'))) {
+      const tag = element.localName as keyof typeof semanticTags
+      const replacement = document.createElement(semanticTags[tag])
+      for (const attr of Array.from(element.attributes)) replacement.setAttribute(attr.name, attr.value)
+      replacement.append(...Array.from(element.childNodes))
+      element.replaceWith(replacement)
+    }
+  }
   const fallbackName = safeDocumentName(options.filename ?? options.title ?? 'Документ')
   const title = options.title ?? document.title ?? fallbackName
   const assets = normalizeAssets(options.assets ?? {})
@@ -272,7 +283,7 @@ async function importVersionedArchive(zip: JSZip, file: Blob, entries: ZipEntryR
   if (metaXml !== undefined) readOphxMetadata(metaXml)
 
   const html = await zip.file('document.html')!.async('string')
-  validateSupportedMarkup(html)
+  validateSupportedMarkup(html, specVersion === OPHX_SPEC_VERSION_047)
   const parsed = await parseDocument(html, zip, 'versioned')
   const filename = preferredFilename(file, parsed.title)
   return {

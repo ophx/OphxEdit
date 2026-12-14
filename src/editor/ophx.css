@@ -812,3 +812,16 @@
 .ophx-editor-surface figure[data-align] { width: fit-content; max-width: 100%; margin-inline: 0; }
 .ophx-editor-surface figure[data-align="center"] { margin-inline: auto; }
 .ophx-editor-surface figure[data-align="right"] { margin-left: auto; }
+
+.ophx-editor-surface pre,
+.ophx-editor-surface code,
+.ophx-toolbar__style-preview--pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.ophx-editor-surface pre {
+  padding: .85em 1em;
+  border-radius: 6px;
+  background: #f3f5f8;
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+.ophx-editor-surface :not(pre) > code { background: #edf1f5; padding: .08em .25em; border-radius: 3px; }
+.ophx-editor-surface abbr[title] { text-decoration: underline dotted; text-underline-offset: .18em; cursor: help; }

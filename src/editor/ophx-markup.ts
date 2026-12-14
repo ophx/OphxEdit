@@ -19,7 +19,7 @@ const SUPPORTED_TAGS: ReadonlySet<string> = new Set([
   // Media
   'video', 'source', 'img', 'input',
   // Inline
-  'span', 'a', 'strong', 'b', 'em', 'i', 's', 'del', 'strike', 'code', 'u', 'ins', 'mark', 'br',
+  'abbr', 'q', 'cite', 'small', 'sub', 'sup', 'span', 'a', 'strong', 'b', 'em', 'i', 's', 'del', 'strike', 'code', 'u', 'ins', 'mark', 'br',
 ])
 
 /** Attributes preserved per tag. Attributes not listed here (and not global) are rejected. */
@@ -43,6 +43,11 @@ const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   source: new Set(['src', 'type']),
   span: new Set(['class', 'data-ophx-field', 'data-ophx-label', 'data-ophx-required']),
   a: new Set(['href', 'target', 'rel', 'class']),
+  q: new Set(['cite']),
+  blockquote: new Set(['cite']),
+  ins: new Set(['cite', 'datetime']),
+  del: new Set(['cite', 'datetime']),
+  abbr: new Set(['title']),
   code: new Set(['class']),
   mark: new Set(['data-label']),
   img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-ophx-wrap', 'data-ophx-align']),
@@ -61,9 +66,26 @@ function isSanitizedAttribute(name: string, value: string): boolean {
   return false
 }
 
+export function validateTextMarkup(document: Document, strict: boolean): void {
+  if (document.body.querySelector('abbr:not([title])')) throw new Error('OPHX: для <abbr> требуется title')
+  if (!strict) return
+  for (const pre of Array.from(document.body.querySelectorAll('pre'))) {
+    const code = pre.firstElementChild
+    if (!code) continue
+    if (code.localName !== 'code' || pre.childElementCount !== 1 || code.childElementCount ||
+        Array.from(pre.childNodes).some(child => child.nodeType === 3 && child.textContent?.trim())) {
+      throw new Error('OPHX: в <pre> допускается только текст или один <code> с текстом')
+    }
+  }
+  for (const code of Array.from(document.body.querySelectorAll('code[class]'))) {
+    if (!/^language-\S+$/.test(code.className)) throw new Error('OPHX: для <code> требуется класс language-<имя>')
+  }
+}
+
 /** Rejects OPHX body markup that the editor schema would silently drop. */
-export function validateSupportedMarkup(html: string): void {
+export function validateSupportedMarkup(html: string, strict: boolean): void {
   const document = new DOMParser().parseFromString(html, 'text/html')
+  validateTextMarkup(document, strict)
   const problems: string[] = []
   for (const child of Array.from(document.body.children)) checkElement(child, 'body', problems)
   if (problems.length > 0) {

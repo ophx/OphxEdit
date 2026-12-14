@@ -23,6 +23,11 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
     { action: 'italic', label: t.italicLabel, title: t.italic },
     { action: 'underline', label: t.underlineLabel, title: t.underline },
     { action: 'strike', label: t.strikeLabel, title: t.strike },
+    { action: 'code', label: '&lt;/&gt;', title: t.inlineCode ?? 'code' },
+    { action: 'sub', label: 'x₂', title: t.subscript ?? 'sub' },
+    { action: 'sup', label: 'x²', title: t.superscript ?? 'sup' },
+    { action: 'small', label: '<small>Aa</small>', title: t.smallText ?? 'small' },
+    { action: 'q', label: '«»', title: t.inlineQuote ?? 'q' },
     {
       action: 'bullet',
       label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7" cy="6" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="7" cy="18" r="1.3"/><path d="M11 6h8M11 12h8M11 18h8"/></svg>',
@@ -98,18 +103,22 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   formatMenu.className = 'ophx-toolbar__style-menu'
   setPopupVisible(formatMenu, false)
 
+  const technicalText = locale.toolbar.technicalText ?? 'pre'
   const formatOptions = [
     { value: 'p', label: locale.toolbar.styleParagraph, className: 'ophx-toolbar__style-preview--p' },
     { value: '1', label: locale.toolbar.styleHeading1, className: 'ophx-toolbar__style-preview--h1' },
     { value: '2', label: locale.toolbar.styleHeading2, className: 'ophx-toolbar__style-preview--h2' },
     { value: '3', label: locale.toolbar.styleHeading3, className: 'ophx-toolbar__style-preview--h3' },
+    { value: 'pre', label: technicalText, className: 'ophx-toolbar__style-preview--pre' },
   ]
 
   const applySelectedStyle = (value: string) => {
     const level = Number(value)
     const chain = editor.chain().focus()
     if (value === 'p') chain.setParagraph().run()
-    else chain.setHeading({ level: level as 1 | 2 | 3 }).run()
+    else if (value === 'pre') {
+      if (!editor.isActive('codeBlock')) chain.setCodeBlock().run()
+    } else chain.setHeading({ level: level as 1 | 2 | 3 }).run()
     closeMenu()
   }
 
@@ -901,6 +910,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     formatButton.disabled = !editable
     for (const [action, button] of buttons) {
       if (action !== 'toc') button.disabled = !editable
+      if (['bold', 'italic', 'underline', 'strike', 'code', 'sub', 'sup', 'small', 'q'].includes(action)) {
+        button.disabled ||= editor.isActive('codeBlock')
+        const active = editor.isActive(action) || (action === 'strike' && editor.isActive('del')) ||
+          (action === 'underline' && editor.isActive('ins'))
+        button.classList.toggle('is-active', active)
+        button.setAttribute('aria-pressed', String(active))
+      }
     }
     // Undo/redo stay available while filling a template.
     buttons.get('undo')!.disabled = !editor.isEditable || !editor.can().undo()
@@ -912,18 +928,14 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       syncImagePopover()
       positionImagePopover()
     }
-    buttons.get('bold')!.classList.toggle('is-active', editor.isActive('bold'))
-    buttons.get('italic')!.classList.toggle('is-active', editor.isActive('italic'))
-    buttons.get('underline')!.classList.toggle('is-active', editor.isActive('underline'))
-    buttons.get('strike')!.classList.toggle('is-active', editor.isActive('strike'))
     buttons.get('label')?.classList.toggle('is-active', editor.isActive('label'))
     if (!editable) closeLinkPopover()
     if (!editable && labelMode === 'edit') closeLabelPopover()
     else if (!labelPopover.hidden) positionLabelPopover()
     const heading = editor.getAttributes('heading').level as number | undefined
-    const styleValue = heading ? String(heading) : editor.isActive('paragraph') ? 'p' : 'p'
+    const styleValue = heading ? String(heading) : editor.isActive('codeBlock') ? 'pre' : 'p'
     const styleLabel = heading ? format(locale.toolbar.styleHeading, { level: heading }) : locale.toolbar.styleParagraph
-    formatLabel.textContent = styleLabel
+    formatLabel.textContent = styleValue === 'pre' ? technicalText : styleLabel
 
     for (const option of formatMenu.querySelectorAll<HTMLButtonElement>('.ophx-toolbar__style-option')) {
       const selected = option.dataset.value === styleValue
@@ -1047,7 +1059,15 @@ function runAction(action: string, editor: Editor, imageInput: HTMLInputElement,
   switch (action) {
     case 'bold': chain.toggleBold().run(); break
     case 'italic': chain.toggleItalic().run(); break
-    case 'underline': chain.toggleUnderline().run(); break
+    case 'underline':
+      if (editor.isActive('ins')) chain.unsetMark('ins').run()
+      else chain.toggleUnderline().run()
+      break
+    case 'code': chain.toggleCode().run(); break
+    case 'sub':
+    case 'sup':
+    case 'small':
+    case 'q': chain.toggleMark(action).run(); break
     case 'strike': chain.toggleStrike().run(); break
     case 'bullet': chain.toggleBulletList().run(); break
     case 'ordered': chain.toggleOrderedList().run(); break

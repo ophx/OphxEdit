@@ -1,3 +1,4 @@
+import { OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
 import { VideoPreview } from './video-preview.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { Editor, type Content, type EditorOptions } from '@tiptap/core'
@@ -200,10 +201,15 @@ export class OphxEditor {
       content: options.content ?? '<p></p>',
       editable: initialMode !== 'view',
       extensions: [
-        StarterKit.configure({ heading: false, underline: false, link: false, strike: false, bulletList: false }),
+        StarterKit.configure({ code: false, codeBlock: false, heading: false, underline: false, link: false, strike: false, bulletList: false }),
         CollapsibleHeading.configure({ levels: [1, 2, 3, 4, 5, 6], labels: this.locale.extensions }),
         OphxBulletList,
         Underline,
+        OphxCode,
+        OphxCodeBlock,
+        OphxAbbreviation,
+        ...inlineTextMarks,
+        TextSources,
         OphxStrike,
         OphxDelete,
         OphxIns,

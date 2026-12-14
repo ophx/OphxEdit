@@ -423,6 +423,12 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 - `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — for custom toolbars: whether fill mode is on and whether formatting can be changed.
 - Tiptap extensions: `Label`, `CollapsibleHeading`, `Indentation`, `OphxInlineField`, `OphxBlockField`, `OphxReadonlyBlock`, `OphxReadonlyInline`, `OphxEditability`, `TemplateFill`, `TextSearch`, `WysiwymRules`.
 
+## Technical text and inline formatting
+
+Choose **Technical text** from the paragraph style menu to create a `<pre>` block. Conversion removes inline formatting. Choose **Paragraph** to switch back. The editor distinguishes plain `<pre>` from a block with nested `<code>` and preserves indentation and language classes such as `language-sql`.
+
+The toolbar supports inline code, subscript, superscript, small print and inline quotations. Use Ctrl+E for inline code and Ctrl+Shift+S for strikethrough. On macOS use ⌘ instead of Ctrl. OPHX 0.4.7 exports underline and strikethrough as `<ins>` and `<del>`.
+
 ## The `.ophx` format
 
 Reads and writes OPHX 0.2.0 archives for the supported document schema described in [Compatibility](https://github.com/ophx/OphxEdit/blob/main/docs/compatibility.md). The OPHX specification is currently available in Russian: https://ophx.org/spec/0.2.0/

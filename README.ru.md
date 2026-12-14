@@ -423,6 +423,12 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 - `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — для своей панели инструментов: включён ли режим заполнения и можно ли менять форматирование.
 - Расширения Tiptap: `Label`, `CollapsibleHeading`, `Indentation`, `OphxInlineField`, `OphxBlockField`, `OphxReadonlyBlock`, `OphxReadonlyInline`, `OphxEditability`, `TemplateFill`, `TextSearch`, `WysiwymRules`.
 
+## Технический текст и строчное форматирование
+
+В списке стилей абзаца выберите «Технический текст» для блока `<pre>`. При преобразовании абзаца в технический текст строчное форматирование снимается. Для возврата выберите «Обычный текст». При загрузке редактор различает обычный `<pre>` и блок с вложенным `<code>`, сохраняет отступы и класс языка, например `language-sql`.
+
+На панели доступны код в строке, нижний и верхний индексы, мелкий текст и цитаты. Для кода используйте Ctrl+E, для зачёркивания Ctrl+Shift+S. На macOS вместо Ctrl используйте ⌘. При экспорте в OPHX 0.4.7 подчёркивание и зачёркивание сохраняются как `<ins>` и `<del>`.
+
 ## Формат `.ophx`
 
 Открывает и сохраняет архивы OPHX 0.2.0 для поддерживаемой схемы документа, описанной в разделе [совместимости](https://github.com/ophx/OphxEdit/blob/main/docs/ru/compatibility.md). Спецификация OPHX доступна на русском: https://ophx.org/spec/0.2.0/

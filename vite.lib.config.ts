@@ -12,6 +12,8 @@ export default defineConfig({
       external: [
         '@tiptap/core',
         '@tiptap/starter-kit',
+        '@tiptap/extension-code',
+        '@tiptap/extension-code-block',
         '@tiptap/extension-heading',
         '@tiptap/extension-underline',
         '@tiptap/extension-link',

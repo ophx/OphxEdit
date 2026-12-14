@@ -527,6 +527,14 @@ export const OphxIns = Mark.create({
 /** Strikethrough mark serialized as <s>; does not consume <del>. */
 export const OphxStrike = Mark.create({
   name: 'strike',
+  addCommands() {
+    return {
+      setStrike: () => ({ commands }) => commands.setMark('strike'),
+      toggleStrike: () => ({ commands, editor }) =>
+        editor.isActive('del') ? commands.unsetMark('del') : commands.toggleMark('strike'),
+      unsetStrike: () => ({ commands }) => commands.unsetMark('strike'),
+    }
+  },
   parseHTML() {
     return [
       { tag: 's' },
@@ -933,6 +941,7 @@ export const OphxEditability = Extension.create({
           'paragraph', 'heading', 'blockquote', 'codeBlock', 'bulletList', 'orderedList',
           'listItem', 'horizontalRule', 'image', 'table', 'tableRow', 'tableHeader', 'tableCell',
           'bold', 'italic', 'underline', 'strike', 'link', 'label',
+          'code', 'sub', 'sup', 'small', 'q', 'cite', 'abbr', 'del', 'ins',
         ],
         attributes: {
           contenteditable: {

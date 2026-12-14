@@ -28,6 +28,12 @@ export interface OphxLocale {
     redo: string
     style: string
     styleParagraph: string
+    technicalText?: string
+    inlineCode?: string
+    subscript?: string
+    superscript?: string
+    smallText?: string
+    inlineQuote?: string
     styleHeading1: string
     styleHeading2: string
     styleHeading3: string
@@ -119,7 +125,7 @@ export const ophxEnLocale: OphxLocale = {
     bold: 'Bold (⌘/Ctrl+B)',
     italic: 'Italic (⌘/Ctrl+I)',
     underline: 'Underline (⌘/Ctrl+U)',
-    strike: 'Strikethrough',
+    strike: 'Strikethrough (⌘/Ctrl+Shift+S)',
     bulletList: 'Bullet list',
     orderedList: 'Numbered list',
     outdent: 'Decrease indent',
@@ -131,6 +137,12 @@ export const ophxEnLocale: OphxLocale = {
     redo: 'Redo (⌘/Ctrl+Shift+Z)',
     style: 'Text style',
     styleParagraph: 'Paragraph',
+    technicalText: 'Technical text',
+    inlineCode: 'Inline code (⌘/Ctrl+E)',
+    subscript: 'Subscript',
+    superscript: 'Superscript',
+    smallText: 'Small print',
+    inlineQuote: 'Inline quotation',
     styleHeading1: 'Heading 1',
     styleHeading2: 'Heading 2',
     styleHeading3: 'Heading 3',
@@ -217,7 +229,7 @@ export const ophxRuLocale: OphxLocale = {
     bold: 'Жирный (⌘/Ctrl+B)',
     italic: 'Курсив (⌘/Ctrl+I)',
     underline: 'Подчёркнутый (⌘/Ctrl+U)',
-    strike: 'Зачёркнутый',
+    strike: 'Зачёркнутый (⌘/Ctrl+Shift+S)',
     bulletList: 'Маркированный список',
     orderedList: 'Нумерованный список',
     outdent: 'Уменьшить отступ',
@@ -229,6 +241,12 @@ export const ophxRuLocale: OphxLocale = {
     redo: 'Повторить (⌘/Ctrl+Shift+Z)',
     style: 'Стиль текста',
     styleParagraph: 'Обычный текст',
+    technicalText: 'Технический текст',
+    inlineCode: 'Код в строке (⌘/Ctrl+E)',
+    subscript: 'Нижний индекс',
+    superscript: 'Верхний индекс',
+    smallText: 'Мелкий текст',
+    inlineQuote: 'Цитата в строке',
     styleHeading1: 'Заголовок 1',
     styleHeading2: 'Заголовок 2',
     styleHeading3: 'Заголовок 3',
@@ -312,7 +330,7 @@ export function resolveLocale(
   const base = typeof locale === 'string' ? (locale === 'ru' ? ophxRuLocale : ophxEnLocale) : locale
   return {
     editor: { ...base.editor, ...translations.editor },
-    toolbar: { ...base.toolbar, ...translations.toolbar },
+    toolbar: { ...ophxEnLocale.toolbar, ...base.toolbar, ...translations.toolbar },
     extensions: { ...base.extensions, ...translations.extensions },
     panel: { ...base.panel, ...translations.panel },
   }
