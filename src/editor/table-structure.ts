@@ -1,3 +1,6 @@
+import { renderColumns } from './table-resize.js'
+import { portableWidth } from './table-markup.js'
+import type { Attributes } from '@tiptap/core'
 import { headerRowCount, toggleFirstHeader } from './table-header.js'
 import { changeTableCells } from './table-cells.js'
 import { mergeAttributes } from '@tiptap/core'
@@ -31,8 +34,15 @@ function appendCaption(table: HTMLTableElement, node: ModelNode) {
 }
 
 export class OphxTableView extends TableView {
+  update(node: ModelNode) {
+    if (!super.update(node)) return false
+    renderColumns(this.table, node)
+    return true
+  }
+
   constructor(...args: ConstructorParameters<typeof TableView>) {
     super(...args)
+    renderColumns(this.table, this.node)
     appendCaption(this.table, this.node)
     if (this.table.caption) this.table.caption.contentEditable = 'false'
   }
@@ -100,17 +110,31 @@ const splitWidths = { default: null, rendered: false, parseHTML: () => null }
 
 const width = {
   default: null,
-  parseHTML: (cell: HTMLElement) => cell.getAttribute('width'),
+  parseHTML: (cell: HTMLElement) => cell.getAttribute('width') || unitWidth(cell),
+}
+
+// Tiptap's integer parser would silently turn 180pt or 45% into pixel counts.
+function unitWidth(cell: HTMLElement) {
+  const hint = cell.getAttribute('colwidth') ?? ''
+  return /(%|pt|px)$/i.test(hint.trim()) ? portableWidth(hint) : null
+}
+
+function cellAttributes(parent: Attributes = {}) {
+  const colwidth = {
+    ...parent.colwidth,
+    parseHTML: (cell: HTMLElement) => unitWidth(cell) ? null : parent.colwidth?.parseHTML?.(cell),
+  }
+  return { ...parent, colwidth, width, splitWidths }
 }
 
 export const OphxTableCell = TableCell.extend({
   addAttributes() {
-    return { ...this.parent?.(), width, splitWidths }
+    return cellAttributes(this.parent?.())
   },
 })
 
 export const OphxTableHeader = TableHeader.extend({
   addAttributes() {
-    return { ...this.parent?.(), width, splitWidths }
+    return cellAttributes(this.parent?.())
   },
 })

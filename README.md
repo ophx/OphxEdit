@@ -430,6 +430,10 @@ Place the caret in any cell and select **Header row** in the floating toolbar. T
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
+## Column widths
+
+Drag an internal column boundary to resize its two neighbors. Press Esc to cancel. Releasing the mouse saves the grid as whole percentages totaling 100% in one undo step. The first resize makes the table fill its container and may round previously unspecified or absolute column widths. Legacy `colwidth="180pt"` is read as 240 CSS pixels.
+
 ## Table context menu
 
 Right-click a cell or press Shift+F10 to edit rows, columns and headers, merge or split cells, or use the clipboard. Right-clicking inside a selected range keeps the selection. Use the arrow keys to navigate and Esc to close. The menu works without a toolbar. Set `contextMenu: false` to keep the native menu.

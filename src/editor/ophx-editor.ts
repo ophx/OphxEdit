@@ -1,3 +1,4 @@
+import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
 import { OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
@@ -153,6 +154,7 @@ export class OphxEditor {
   private readonly videoPreview = new VideoPreview()
   private archiveDefaults: OphxExportOptions | null = null
   private readonly editableStorageKey: string | null
+  private readonly unmountTableResize: () => void
   private readonly unmountTablePrinting: () => void
   private readonly unmountTableMenu?: () => void
   private unmountToolbar: (() => void) | null = null
@@ -228,7 +230,7 @@ export class OphxEditor {
         OphxChecklist,
         OphxChecklistItem,
         OphxCheckbox,
-        OphxTable.configure({ resizable: true, View: OphxTableView }),
+        OphxTable.configure({ resizable: false, View: OphxTableView }),
         OphxTableRow,
         OphxTableHeader,
         OphxTableCell,
@@ -276,6 +278,7 @@ export class OphxEditor {
       // Passing `onUpdate: undefined` would replace Tiptap's default handler and crash on the first edit.
       ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     })
+    this.unmountTableResize = mountTableResize(this.editor)
     this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
     const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
@@ -659,6 +662,7 @@ export class OphxEditor {
   destroy(): void {
     if (this.destroyed) return
     this.unmountTableMenu?.()
+    this.unmountTableResize()
     this.unmountTablePrinting()
     this.unmountToolbar?.()
     this.unmountToolbar = null

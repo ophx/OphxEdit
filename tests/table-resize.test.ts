@@ -1,0 +1,92 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { OphxEditor } from '../src/editor/ophx-editor.js'
+
+let instance: OphxEditor
+afterEach(() => instance.destroy())
+
+function setup(bounds = [0, 240, 500, 1000]) {
+  instance = new OphxEditor({
+    element: document.createElement('div'), editableStorageKey: null,
+    content: '<table><thead><tr><th colspan="2">AB</th><th>C</th></tr></thead>' +
+      '<tbody><tr><td colwidth="180pt">A</td><td width="26%">B</td><td width="50%">C</td></tr></tbody></table>',
+  })
+  const root = instance.editor.view.dom
+  const cols = Array.from(root.querySelectorAll('col'))
+  const cells = root.querySelectorAll('td')
+  cols.forEach((col, i) => {
+    const rect = new DOMRect(bounds[i], 20, bounds[i + 1] - bounds[i], 35)
+    for (const el of [col, cells[i]]) vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(rect)
+  })
+  return (type: string, x: number, i = 0) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x })
+    const target = type === 'mousedown' ? cells[i] : window
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+}
+
+function widths() {
+  return Array.from(instance.editor.view.dom.querySelectorAll('col'), col => col.style.width)
+}
+
+it('previews adjacent widths, then commits the grid as one undoable change', () => {
+  const mouse = setup()
+  expect(widths()).toEqual(['240px', '26%', '50%'])
+  const before = instance.getHTML()
+  expect(mouse('mousedown', 240)).toBe(true)
+  mouse('mousemove', 300)
+  expect(widths()).toEqual(['30%', '20%', '50%'])
+  expect(instance.getHTML()).toBe(before)
+  mouse('mouseup', 300)
+  expect(instance.getHTML()).toContain('width="30%"')
+  expect(instance.getHTML()).not.toContain('colwidth')
+  instance.editor.commands.undo()
+  expect(instance.getHTML()).toBe(before)
+})
+
+it('preserves spanning headers and proportional widths through OPHX 0.4.7', async () => {
+  const mouse = setup()
+  mouse('mousedown', 500, 1)
+  mouse('mouseup', 600)
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  expect(widths()).toEqual(['24%', '36%', '40%'])
+  expect(instance.editor.view.dom.querySelector('th')?.getAttribute('width')).toBe('60%')
+})
+
+it('ignores outer boundaries and read-only documents', () => {
+  const mouse = setup()
+  vi.spyOn(instance.editor.view, 'posAtCoords').mockReturnValue(null)
+  expect(mouse('mousedown', 0)).toBe(false)
+  expect(mouse('mousedown', 1000, 2)).toBe(false)
+  instance.setEditable(false)
+  mouse('mousedown', 240)
+  mouse('mousemove', 300)
+  expect(widths()).toEqual(['240px', '26%', '50%'])
+  mouse('mouseup', 300)
+})
+
+it('clamps a drag and cancels with Escape', () => {
+  const mouse = setup()
+  mouse('mousedown', 240, 1)
+  mouse('mousemove', 900)
+  expect(widths()).toEqual(['47%', '3%', '50%'])
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  mouse('mouseup', 900)
+  expect(widths()).toEqual(['240px', '26%', '50%'])
+})
+
+it('rounds three equal columns without losing a percentage point', () => {
+  const mouse = setup([0, 300, 600, 900])
+  mouse('mousedown', 300)
+  mouse('mouseup', 390)
+  expect(widths()).toEqual(['43%', '24%', '33%'])
+})
+
+it('discards an unfinished drag when switching to view mode', () => {
+  const mouse = setup()
+  mouse('mousedown', 240)
+  mouse('mousemove', 300)
+  instance.setEditable(false)
+  mouse('mouseup', 300)
+  expect(widths()).toEqual(['240px', '26%', '50%'])
+})

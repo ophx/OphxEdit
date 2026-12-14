@@ -908,3 +908,4 @@
 .ophx-table-menu button:disabled { color: #a0a9b8; cursor: default; }
 .ophx-table-menu button:enabled:hover, .ophx-table-menu button:focus-visible { background: #eaf3ff; outline: none; }
 @media print { .ophx-table-menu { display: none; } }
+.ophx-editor-surface.ophx-column-resize, .ophx-editor-surface.ophx-column-resize * { cursor: col-resize; }

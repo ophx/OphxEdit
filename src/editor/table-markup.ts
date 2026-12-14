@@ -1,6 +1,6 @@
 // OPHX 0.4.7 uses width="25%" or width="180" (CSS pixels). Older editors
 // also wrote CSS lengths and ProseMirror wrote comma-separated pixel widths.
-function portableWidth(value: string): string | null {
+export function portableWidth(value: string): string | null {
   const match = /^(\d+(?:\.\d+)?)(%|px|pt)?$/i.exec(value.trim())
   if (!match) return null
   const amount = Number(match[1])
