@@ -38,9 +38,9 @@ export interface OphxDocument {
   /** Filename of the active stylesheet (a key of `styles`), or `null` when no CSS is linked. */
   activeStylesheet: string | null
   /**
-   * Original image bytes keyed by their exact (decoded) archive filename. The editor renders
-   * these as data: URIs internally; `assets` keeps the source bytes and names for a lossless
-   * re-export. Empty when the document has no local images.
+   * Original media bytes keyed by their exact (decoded) archive filename. Images use data URLs
+   * and local videos use temporary object URLs. `assets` keeps the source bytes and names for a lossless
+   * re-export. Empty when the document has no local media.
    */
   assets: Record<string, Blob | Uint8Array | ArrayBuffer>
   bodyContentEditable?: 'true' | 'false'
@@ -115,6 +115,11 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const resources: Array<{ name: string; content: string | Blob | Uint8Array | ArrayBuffer }> = []
 
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
+    if (version === OPHX_SPEC_VERSION_047) {
+      // The image node adds these editor defaults even to unstyled imported images.
+      if (image.getAttribute('data-ophx-wrap') === 'none') image.removeAttribute('data-ophx-wrap')
+      if (image.getAttribute('data-ophx-align') === 'left') image.removeAttribute('data-ophx-align')
+    }
     // Imported images carry the original archive filename in data-ophx-source. When their src
     // still equals the data: URI derived from that file, restore the original name and bytes.
     const sourceName = image.getAttribute('data-ophx-source')
@@ -174,6 +179,10 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
 
   for (const video of Array.from(document.querySelectorAll('video'))) {
     const src = video.getAttribute('src')?.trim()
+    if (version === OPHX_SPEC_VERSION_047) {
+      if (!src) throw new Error('OPHX 0.4.7: для video требуется атрибут src')
+      video.setAttribute('controls', '')
+    }
     if (src) exportMediaReference(video, 'src', src, 'видео', assets, packedNames, resources)
 
     const poster = video.getAttribute('poster')?.trim()
@@ -563,9 +572,9 @@ async function imageToDataUri(filename: string, content: Blob | Uint8Array | Arr
 
 function normalizeAssets(assets: Record<string, Blob | Uint8Array | ArrayBuffer>): Record<string, Blob | Uint8Array | ArrayBuffer> {
   const normalized: Record<string, Blob | Uint8Array | ArrayBuffer> = {}
-  for (const [rawName, content] of Object.entries(assets)) {
-    const filename = decodeArchiveName(rawName)
-    if (!isFlatFilename(filename)) throw new Error(`Имя файла ресурса должно быть плоским: ${rawName}`)
+  // Asset keys are actual ZIP names. Decode only references in HTML.
+  for (const [filename, content] of Object.entries(assets)) {
+    if (!isFlatFilename(filename)) throw new Error(`Имя файла ресурса должно быть плоским: ${filename}`)
     normalized[filename] = content
   }
   return normalized
@@ -580,6 +589,7 @@ async function collectMediaAsset(
 ): Promise<void> {
   const filename = decodeArchiveName(sourceRef)
   if (!isFlatFilename(filename)) throw new Error(`Ссылка ${role} должна быть простым именем файла: ${sourceRef}`)
+  if (Object.hasOwn(assets, filename)) return
   const file = zip.file(filename)
   if (!file) throw new Error(`Файл ${role} «${filename}» отсутствует в архиве`)
   assets[filename] = await file.async('uint8array')

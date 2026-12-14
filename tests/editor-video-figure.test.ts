@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { importOphx } from '../src/editor/ophx-archive.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { exportOphx, importOphx } from '../src/editor/ophx-archive.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { createZip, listLocalEntries, readZipEntryText, toOphxFile } from './helpers/zip.js'
 
@@ -233,5 +233,81 @@ describe('OphxEditor media round-trip', () => {
     expect(parsed.querySelector('video')!.getAttribute('poster')).toBe('cover.png')
     expect(parsed.querySelector('[data-ophx-field="name"]')).not.toBeNull()
     expect(exported).not.toContain('data-ophx-source')
+  })
+})
+
+describe('local media preview', () => {
+  function mockUrls() {
+    const create = vi.fn((_blob: Blob): string => 'blob:preview-' + create.mock.calls.length)
+    const revoke = vi.fn()
+    class PreviewURL extends URL {
+      static createObjectURL = create
+      static revokeObjectURL = revoke
+    }
+    vi.stubGlobal('URL', PreviewURL)
+    return { create, revoke }
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shares preview URLs across source nodes and keeps them out of saved HTML', async () => {
+    const { create, revoke } = mockUrls()
+    const editor = createEditor()
+    const body = '<video poster="cover.png" controls><source src="clip.webm" type="video/webm"></video>' +
+      '<video src="clip.webm" controls></video>'
+    await editor.loadOphx(await ophx20(body, { 'clip.webm': WEBM_BYTES, 'cover.png': PNG_BYTES }))
+    const videos = editor.editor.view.dom.querySelectorAll('video')
+    expect(videos[0].poster).toBe('blob:preview-1')
+    expect(videos[0].querySelector('source')!.src).toBe('blob:preview-2')
+    expect(videos[1].src).toBe('blob:preview-2')
+    expect(create.mock.calls.map(([blob]) => blob.type)).toEqual(['image/png', 'video/webm'])
+    expect(editor.getHTML()).not.toContain('blob:')
+    const saved = await editor.saveOphx()
+    expect(await readZipEntryText(saved, 'document.html')).not.toContain('blob:')
+    expect((await importOphx(saved)).assets['clip.webm']).toEqual(WEBM_BYTES)
+    editor.setContent('<p>Next</p>')
+    expect(revoke.mock.calls.flat().sort()).toEqual(['blob:preview-1', 'blob:preview-2'])
+  })
+
+  it('replaces URLs for identical markup with different bytes and releases them on destroy', async () => {
+    const { create, revoke } = mockUrls()
+    const editor = createEditor()
+    const html = '<video src="movie.mp4" controls></video>'
+    for (const byte of [1, 2]) {
+      await editor.loadOphx(await ophx20(html, { 'movie.mp4': new Uint8Array([byte]) }))
+      expect(editor.editor.view.dom.querySelector('video')!.src).toBe('blob:preview-' + byte)
+      expect(await assetBytes(create.mock.calls[byte - 1][0])).toEqual(new Uint8Array([byte]))
+    }
+    expect(revoke).toHaveBeenCalledWith('blob:preview-1')
+    editor.destroy()
+    expect(revoke).toHaveBeenCalledWith('blob:preview-2')
+    expect(revoke).toHaveBeenCalledTimes(2)
+  })
+
+  it('round-trips 0.4.7 figure anchors, alignment and dimensions', async () => {
+    const editor = createEditor()
+    const html = '<figure id="f1" data-align="right"><img src="pic.png" width="300" height="200"></figure>'
+    await editor.loadOphx(await exportOphx(html, { specVersion: '0.4.7', assets: { 'pic.png': PNG_BYTES } }))
+    const saved = parseHtml(await readZipEntryText(await editor.saveOphx(), 'document.html'))
+    const image = saved.querySelector('figure#f1[data-align="right"] img')
+    expect(image?.hasAttribute('data-ophx-wrap')).toBe(false)
+    expect(image?.hasAttribute('data-ophx-align')).toBe(false)
+    expect(image?.getAttribute('height')).toBe('200')
+    expect(image?.getAttribute('width')).toBe('300')
+  })
+
+  it('requires a direct video reference and writes controls for 0.4.7', async () => {
+    const options = { specVersion: '0.4.7', assets: { 'movie.mp4': MP4_BYTES } }
+    const saved = await exportOphx('<video src="movie.mp4"></video>', options)
+    expect(parseHtml(await readZipEntryText(saved, 'document.html')).querySelector('video')?.controls).toBe(true)
+    await expect(exportOphx('<video><source src="movie.mp4"></video>', options)).rejects.toThrow(/src/)
+  })
+
+  it('keeps literal escape sequences distinct from spaces in archive names', async () => {
+    const editor = createEditor()
+    const html = '<video src="a%20b.mp4" controls></video><video src="a%2520b.mp4" controls></video>'
+    const files = { 'a b.mp4': new Uint8Array([1]), 'a%20b.mp4': new Uint8Array([2]) }
+    await editor.loadOphx(await ophx20(html, files))
+    expect((await importOphx(await editor.saveOphx())).assets).toEqual(files)
   })
 })

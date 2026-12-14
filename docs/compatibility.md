@@ -15,7 +15,7 @@ The OPHX 0.2.0 specification: https://ophx.org/spec/0.2.0/
 | Active and alternative CSS | Supported |
 | Images with names and bytes preserved | Supported |
 | Video / source / poster in the archive | Supported |
-| Local video preview | Not supported |
+| Local video preview | Supported for codecs available in the browser |
 | `span`/`p` template fields | Supported |
 | Full HTML example from the specification | Supported |
 | Arbitrary HTML5 | Only the declared subset |

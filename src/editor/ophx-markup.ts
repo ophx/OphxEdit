@@ -34,6 +34,7 @@ const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   ol: new Set(['start', 'type']),
   th: new Set(['colspan', 'rowspan', 'style', 'width']),
   td: new Set(['colspan', 'rowspan', 'style', 'width']),
+  figure: new Set(['id', 'data-align']),
   table: new Set(['style', 'id', 'width']),
   col: new Set(['style']),
   div: new Set(['id', 'class', 'title']),
@@ -44,7 +45,7 @@ const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   a: new Set(['href', 'target', 'rel', 'class']),
   code: new Set(['class']),
   mark: new Set(['data-label']),
-  img: new Set(['src', 'alt', 'title', 'width', 'data-ophx-wrap', 'data-ophx-align']),
+  img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-ophx-wrap', 'data-ophx-align']),
   input: new Set(['type', 'checked']),
   ul: new Set(['data-type']),
 }
@@ -82,6 +83,10 @@ function checkElement(element: Element, path: string, problems: string[]): void 
     return
   }
 
+  if (tag === 'figure' && element.hasAttribute('data-align') &&
+      !['left', 'center', 'right'].includes(element.getAttribute('data-align')!)) {
+    problems.push(`недопустимое значение data-align (${currentPath})`)
+  }
   if (tag === 'div' && element.getAttribute('contenteditable') !== 'false') {
     problems.push(`неподдерживаемый <div> (${currentPath}): поддерживается только readonly-контейнер <div contenteditable="false">`)
   }

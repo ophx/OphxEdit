@@ -481,7 +481,7 @@ An OPHX 0.2.0 document may contain several `.css` files, but `document.html` lin
 
 When a document has no CSS files, `editor.saveOphx()` adds and links a standalone `default.css`. Existing files, including unlinked alternatives, are preserved. Pass `activeStylesheet: null` to leave CSS unlinked. Direct `exportOphx()` generates the fallback for 0.4.6 and 0.4.7. For 0.2.0, `styles: {}` still exports an archive without CSS.
 
-Media keeps its original names and bytes across `loadOphx()` → `saveOphx()`: importing then re-exporting does not rename `image-1.png` into `image-2.png` and does not duplicate entries. Missing local resources throw. `data:`/`blob:` video is not supported and throws; local video is stored in the archive but has no in-editor preview yet.
+Media keeps its original names and bytes across `loadOphx()` → `saveOphx()`: importing then re-exporting does not rename `image-1.png` into `image-2.png` and does not duplicate entries. Missing local resources throw. Local video and posters use temporary browser URLs in the editor. They are released when the document is replaced or the editor is destroyed. Playback depends on browser codec support. Archive references use the original filenames. Pass decoded ZIP names as asset keys. OPHX 0.4.7 export requires a direct video src and adds controls. Direct data: and blob: video references cannot be exported.
 
 ### Legacy archives
 

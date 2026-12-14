@@ -1,3 +1,4 @@
+import { VideoPreview } from './video-preview.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { Editor, type Content, type EditorOptions } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
@@ -146,6 +147,7 @@ const DEFAULT_EDITABLE_STORAGE_KEY = 'ophx-editor-editable'
 /** A framework-neutral Tiptap editor wrapper. UI is intentionally optional. */
 export class OphxEditor {
   readonly editor: Editor
+  private readonly videoPreview = new VideoPreview()
   private archiveDefaults: OphxExportOptions | null = null
   private readonly editableStorageKey: string | null
   private unmountToolbar: (() => void) | null = null
@@ -207,7 +209,7 @@ export class OphxEditor {
         OphxIns,
         Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
         OphxImage.configure({ allowBase64: true, inline: false, labels: this.locale.extensions }),
-        OphxVideo,
+        OphxVideo.extend({ addNodeView: () => this.videoPreview.render }),
         OphxVideoSource,
         OphxFigure,
         OphxFigcaption,
@@ -499,11 +501,11 @@ export class OphxEditor {
   }
 
   /** Replace the whole document, even in fill mode where user edits outside fields are blocked. */
-  private replaceDocument(content: Content, emitUpdate: boolean): void {
+  private replaceDocument(content: Content, emitUpdate: boolean, assets: OphxDocument['assets'] = {}): void {
     const storage = this.editor.storage.ophxTemplateFill
     storage.bypass = true
     try {
-      this.editor.commands.setContent(content, { emitUpdate })
+      this.videoPreview.replace(assets, () => this.editor.commands.setContent(content, { emitUpdate }))
     } finally {
       storage.bypass = false
     }
@@ -565,7 +567,7 @@ export class OphxEditor {
   async loadOphx(file: Blob): Promise<OphxDocument> {
     try {
       const document = await importOphx(file)
-      this.replaceDocument(document.html, false)
+      this.replaceDocument(document.html, false, document.assets)
       if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
       this.archiveDefaults = {
         specVersion: document.specVersion,
@@ -647,6 +649,7 @@ export class OphxEditor {
     this.unmountPanel = null
     this.editor.view.dom.removeEventListener('keydown', this.handleKeydown)
     this.editor.destroy()
+    this.videoPreview.clear()
     this.emit('destroyed', undefined)
     this.destroyed = true
     this.handlers.clear()

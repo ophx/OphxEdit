@@ -154,6 +154,8 @@ export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabe
         else image.removeAttribute('title')
         if (currentNode.attrs.width) image.width = Number(currentNode.attrs.width)
         else image.removeAttribute('width')
+        if (currentNode.attrs.height) image.setAttribute('height', String(currentNode.attrs.height))
+        else image.removeAttribute('height')
         const displayedWidth = Number(currentNode.attrs.width) || Math.round(image.getBoundingClientRect().width)
         resizeHandle.setAttribute('aria-valuenow', String(displayedWidth))
         resizeHandle.setAttribute('aria-valuetext', format(labels.pixels, { width: displayedWidth }))
@@ -437,6 +439,12 @@ export const OphxFigure = Node.create({
   content: 'block*',
   defining: true,
   isolating: true,
+  addAttributes() {
+    return {
+      id: { default: null },
+      'data-align': { default: null },
+    }
+  },
   parseHTML() {
     return [{ tag: 'figure' }]
   },
