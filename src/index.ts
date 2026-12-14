@@ -25,6 +25,9 @@ export {
 	importOphx,
 	downloadBlob,
 	OPHX_SPEC_VERSION,
+	OPHX_SPEC_VERSION_046,
+	OPHX_SPEC_VERSION_047,
+	readOphxMetadata,
 	type OphxDocument,
 	type OphxExportOptions,
 } from './editor/ophx-archive.js'

@@ -145,7 +145,7 @@ const DEFAULT_EDITABLE_STORAGE_KEY = 'ophx-editor-editable'
 /** A framework-neutral Tiptap editor wrapper. UI is intentionally optional. */
 export class OphxEditor {
   readonly editor: Editor
-  private archiveDefaults: Pick<OphxExportOptions, 'filename' | 'title' | 'styles' | 'activeStylesheet' | 'bodyContentEditable' | 'assets'> | null = null
+  private archiveDefaults: OphxExportOptions | null = null
   private readonly editableStorageKey: string | null
   private unmountToolbar: (() => void) | null = null
   private unmountPanel: (() => void) | null = null
@@ -567,6 +567,8 @@ export class OphxEditor {
       this.replaceDocument(document.html, false)
       if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
       this.archiveDefaults = {
+        specVersion: document.specVersion,
+        metaXml: document.metaXml,
         filename: document.filename,
         title: document.title,
         styles: document.styles,
@@ -655,7 +657,7 @@ export class OphxEditor {
  * spread operator's accidental behavior for `activeStylesheet`.
  */
 function mergeArchiveDefaults(
-  defaults: Pick<OphxExportOptions, 'filename' | 'title' | 'styles' | 'activeStylesheet' | 'bodyContentEditable' | 'assets'> | null,
+  defaults: OphxExportOptions | null,
   options: OphxExportOptions,
 ): OphxExportOptions {
   const styles = options.styles !== undefined ? options.styles : defaults?.styles
@@ -678,6 +680,8 @@ function mergeArchiveDefaults(
   }
 
   return {
+    specVersion: options.specVersion ?? defaults?.specVersion,
+    metaXml: options.metaXml ?? defaults?.metaXml,
     filename: options.filename ?? defaults?.filename,
     title: options.title ?? defaults?.title,
     styles,

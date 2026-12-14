@@ -1,8 +1,88 @@
 import { expect, it } from 'vitest'
-import { importOphx } from '../src/editor/ophx-archive.js'
+import { exportOphx, importOphx, readOphxMetadata } from '../src/editor/ophx-archive.js'
+import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { referenceDocument } from './helpers/reference-document.js'
+import { createZip, listLocalEntries, readZipEntryText } from './helpers/zip.js'
 
-// Replace with round-trip assertions as 0.4.6 support lands.
-it.each([false, true])('stops at the 0.4.6 manifest before parsing content (complex=%s)', async complex => {
-  await expect(importOphx(await referenceDocument(complex))).rejects.toThrow(/0\.4\.6.*0\.2\.0/)
+it.each(['0.4.6', '0.4.7'])('preserves OPHX %s and metadata after an editor change', async version => {
+  const editor = new OphxEditor({ element: document.createElement('div') })
+  try {
+    const source = await referenceDocument(false, version)
+    const doc = await editor.loadOphx(source)
+    expect(doc.specVersion).toBe(version)
+    expect(readOphxMetadata(doc.metaXml!)[0]).toMatchObject({ property: 'author', value: 'Иван' })
+    editor.editor.commands.insertContent('Правка')
+    const saved = await editor.saveOphx()
+    expect((await listLocalEntries(saved)).map(e => e.name)).toEqual([
+      'mimetype', 'ophx.xml', 'meta.xml', 'document.html', 'default.css',
+    ])
+    const reopened = await importOphx(saved)
+    expect(reopened.html).toContain('Правка')
+    expect(reopened.specVersion).toBe(version)
+    expect(reopened.metaXml).toBe(await readZipEntryText(source, 'meta.xml'))
+    expect(reopened.styles).toEqual(doc.styles)
+
+    await editor.loadOphx(await exportOphx('<p>Другой документ</p>'))
+    const other = await importOphx(await editor.saveOphx())
+    expect(other.specVersion).toBe('0.2.0')
+    expect(other.metaXml).toBeUndefined()
+  } finally {
+    editor.destroy()
+  }
+})
+
+it('preserves repeated properties, attributes, comments and unknown elements', async () => {
+  const metaXml = '<metadata><!--note--><meta property="x" xml:lang="ru">А &amp; Б</meta>' +
+    '<meta property="x">В</meta><custom/></metadata>'
+  const doc = await importOphx(await exportOphx('<p>Test</p>', { specVersion: '0.4.6', metaXml }))
+  expect(readOphxMetadata(doc.metaXml!)).toMatchObject([
+    { property: 'x', value: 'А & Б', attributes: { 'xml:lang': 'ru' } },
+    { property: 'x', value: 'В' },
+  ])
+  expect(await readZipEntryText(await exportOphx(doc.html, doc), 'meta.xml')).toBe(metaXml)
+})
+
+function archive(version: string, metadata?: string, mimetype = 'application/vnd.ophx', content = '') {
+  return createZip([
+    { name: 'mimetype', content: mimetype, method: 'STORE' },
+    { name: 'ophx.xml', content: `<ophx version="${version}">${content}</ophx>` },
+    ...(metadata === undefined ? [] : [{ name: 'meta.xml', content: metadata }]),
+    { name: 'document.html', content: '<!doctype html><html><head><meta charset="utf-8"><title>Test</title></head><body><p>Test</p></body></html>' },
+  ])
+}
+
+it('adds empty metadata when saving a 0.4.6 file without meta.xml', async () => {
+  const doc = await importOphx(await archive('0.4.6'))
+  expect(doc.metaXml).toBeUndefined()
+  const xml = await readZipEntryText(await exportOphx(doc.html, doc), 'meta.xml')
+  expect(readOphxMetadata(xml)).toEqual([])
+})
+
+it.each(['<metadata>', '<wrong/>'])('rejects invalid metadata %s', async metaXml => {
+  await expect(importOphx(await archive('0.4.6', metaXml))).rejects.toThrow(/meta.xml/)
+  await expect(exportOphx('<p/>', { metaXml })).rejects.toThrow(/meta.xml/)
+})
+
+it('rejects unimplemented versions on import and export', async () => {
+  await expect(importOphx(await archive('0.4.8'))).rejects.toThrow(/0\.4\.8/)
+  await expect(exportOphx('<p/>', { specVersion: '0.4.8' })).rejects.toThrow(/0\.4\.8/)
+})
+
+it('still rejects unsupported markup before the editor can drop content', async () => {
+  await expect(importOphx(await referenceDocument(true))).rejects.toThrow(/Неподдерживаемая разметка/)
+})
+
+it('requires meta.xml in 0.4.7 and creates it for new exports without properties', async () => {
+  await expect(importOphx(await archive('0.4.7'))).rejects.toThrow(/meta.xml/)
+  const doc = await importOphx(await exportOphx('<p>Test</p>', { specVersion: '0.4.7' }))
+  expect(doc.specVersion).toBe('0.4.7')
+  expect(readOphxMetadata(doc.metaXml!)).toEqual([])
+})
+
+it.each(['application/vnd.ophx\n', '\uFEFFapplication/vnd.ophx'])('checks exact 0.4.7 mimetype %j', async mime => {
+  await expect(importOphx(await archive('0.4.7', '<metadata/>', mime))).rejects.toThrow(/mimetype/)
+})
+
+it('rejects children in the 0.4.7 manifest', async () => {
+  await expect(importOphx(await archive('0.4.7', '<metadata/>', undefined, '<extra/>'))).rejects.toThrow(/ophx.xml/)
 })

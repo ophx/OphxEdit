@@ -2,8 +2,23 @@ import JSZip from 'jszip'
 import { parseZip, type ZipEntryRecord } from './zip-validator.js'
 import { validateSupportedMarkup } from './ophx-markup.js'
 
-/** The OPHX container specification version this build reads and writes. */
+/** Default version for new archives. */
 export const OPHX_SPEC_VERSION = '0.2.0'
+export const OPHX_SPEC_VERSION_046 = '0.4.6'
+export const OPHX_SPEC_VERSION_047 = '0.4.7'
+
+const supportedVersions = new Set([OPHX_SPEC_VERSION, OPHX_SPEC_VERSION_046, OPHX_SPEC_VERSION_047])
+
+/** Read properties without rewriting unknown XML elements or losing repeated keys. */
+export function readOphxMetadata(xml: string) {
+  const root = new DOMParser().parseFromString(xml, 'application/xml').documentElement
+  if (root.localName !== 'metadata') throw new Error('OPHX: некорректный meta.xml')
+  return Array.from(root.getElementsByTagNameNS('*', 'meta'), node => ({
+    property: node.getAttribute('property') ?? '',
+    value: node.textContent?.trim() ?? '',
+    attributes: Object.fromEntries(Array.from(node.attributes, attr => [attr.name, attr.value])),
+  }))
+}
 
 /** Required value of the `mimetype` entry in an OPHX 0.2.0 container. */
 const OPHX_MIMETYPE = 'application/vnd.ophx'
@@ -27,11 +42,15 @@ export interface OphxDocument {
    */
   assets: Record<string, Blob | Uint8Array | ArrayBuffer>
   bodyContentEditable?: 'true' | 'false'
-  /** `OPHX_SPEC_VERSION` when read as OPHX 0.2.0, or `null` for a legacy archive. */
+  /** Original metadata XML, including unknown properties and comments. */
+  metaXml?: string
+  /** Container profile used for re-export, or null for a legacy archive. */
   specVersion: string | null
 }
 
 export interface OphxExportOptions {
+  specVersion?: string | null
+  metaXml?: string
   /** Basename used for the outer .ophx file name (not the internal HTML). */
   filename?: string
   title?: string
@@ -70,12 +89,18 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   webp: 'image/webp',
 }
 
-/** Creates an OPHX 0.2.0 container with `mimetype`, `ophx.xml`, `document.html` first. */
+/** Creates a versioned archive, defaulting to 0.2.0. */
 export async function exportOphx(html: string, options: OphxExportOptions = {}): Promise<Blob> {
+  const version = options.specVersion ?? OPHX_SPEC_VERSION
+  if (!supportedVersions.has(version)) {
+    throw new Error(`OPHX: неподдерживаемая версия экспорта «${version}»`)
+  }
+  const metaXml = options.metaXml ?? (version !== OPHX_SPEC_VERSION ? '<metadata/>' : undefined)
+  if (metaXml !== undefined) readOphxMetadata(metaXml)
   const document = new DOMParser().parseFromString(html, 'text/html')
   validateOphx20Fields(document)
   if (options.bodyContentEditable === 'true') {
-    throw new Error('OPHX 0.2.0: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
+    throw new Error('OPHX: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
   }
   validateOphx20BodyEditable(document)
   const fallbackName = safeDocumentName(options.filename ?? options.title ?? 'Документ')
@@ -170,12 +195,14 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     : ''
   const serializedHtml = `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${styleLinks}</head><body${bodyEditable}>${document.body.innerHTML}</body></html>`
 
-  // Entry order matters: mimetype, ophx.xml, document.html, then resources.
+  // The Rust writer places metadata before document.html.
   const zip = new JSZip()
   zip.file('mimetype', OPHX_MIMETYPE, { compression: 'STORE' })
-  zip.file('ophx.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="${OPHX_SPEC_VERSION}"/>`, { compression: 'DEFLATE' })
+  zip.file('ophx.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="${version}"/>`, { compression: 'DEFLATE' })
+  if (metaXml !== undefined) zip.file('meta.xml', metaXml, { compression: 'DEFLATE' })
   zip.file('document.html', serializedHtml, { compression: 'DEFLATE' })
   for (const resource of resources) {
+    if (zip.file(resource.name)) throw new Error(`OPHX: конфликт имён файлов «${resource.name}»`)
     zip.file(resource.name, resource.content, { compression: 'DEFLATE' })
   }
 
@@ -187,7 +214,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   })
 }
 
-/** Reads an OPHX 0.2.0 container or a legacy flat archive. */
+/** Reads a versioned OPHX container or a legacy flat archive. */
 export async function importOphx(file: Blob): Promise<OphxDocument> {
   await assertZipSignature(file)
   const data = new Uint8Array(await file.arrayBuffer())
@@ -200,31 +227,37 @@ export async function importOphx(file: Blob): Promise<OphxDocument> {
     throw new Error('Не удалось прочитать ZIP-архив .ophx (шифрование и неподдерживаемые ZIP-режимы не поддерживаются)', { cause: error })
   }
 
-  // An OPHX 0.2.0 container is detected by its mimetype and/or manifest; everything
+  // A versioned OPHX container is detected by its mimetype and/or manifest; everything
   // else is treated as a legacy flat archive.
   const hasMimetype = entries.some((entry) => entry.name === 'mimetype')
   const hasManifest = entries.some((entry) => entry.name === 'ophx.xml')
-  if (hasMimetype || hasManifest) return importOphx20(zip, file, entries)
+  if (hasMimetype || hasManifest) return importVersionedArchive(zip, file, entries)
   return importLegacy(zip)
 }
 
-async function importOphx20(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): Promise<OphxDocument> {
+async function importVersionedArchive(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): Promise<OphxDocument> {
   const mimetypeRecord = entries.find((entry) => entry.name === 'mimetype')
-  if (!mimetypeRecord) throw new Error('OPHX 0.2.0: отсутствует запись mimetype')
-  if (mimetypeRecord.localHeaderOffset !== 0) throw new Error('OPHX 0.2.0: mimetype должен быть первой локальной записью')
-  if (mimetypeRecord.method !== 0) throw new Error('OPHX 0.2.0: mimetype должен быть сохранён без сжатия (STORE)')
+  if (!mimetypeRecord) throw new Error('OPHX: отсутствует запись mimetype')
+  if (mimetypeRecord.localHeaderOffset !== 0) throw new Error('OPHX: mimetype должен быть первой локальной записью')
+  if (mimetypeRecord.method !== 0) throw new Error('OPHX: mimetype должен быть сохранён без сжатия (STORE)')
 
-  if (!entries.some((entry) => entry.name === 'ophx.xml')) throw new Error('OPHX 0.2.0: отсутствует запись ophx.xml')
-  if (!entries.some((entry) => entry.name === 'document.html')) throw new Error('OPHX 0.2.0: отсутствует запись document.html')
+  if (!entries.some((entry) => entry.name === 'ophx.xml')) throw new Error('OPHX: отсутствует запись ophx.xml')
+  if (!entries.some((entry) => entry.name === 'document.html')) throw new Error('OPHX: отсутствует запись document.html')
 
-  const mimetype = (await zip.file('mimetype')!.async('string')).trim()
-  if (mimetype !== OPHX_MIMETYPE) throw new Error(`OPHX 0.2.0: некорректный mimetype «${mimetype}»`)
+  const mimetype = await zip.file('mimetype')!.async('string')
+  if (mimetype.trim() !== OPHX_MIMETYPE) throw new Error(`OPHX: некорректный mimetype «${mimetype}»`)
 
-  parseManifestVersion(await zip.file('ophx.xml')!.async('string'))
+  const specVersion = parseManifestVersion(await zip.file('ophx.xml')!.async('string'))
+  const metaXml = await zip.file('meta.xml')?.async('string')
+  if (specVersion === OPHX_SPEC_VERSION_047) {
+    if (mimetype !== OPHX_MIMETYPE) throw new Error('OPHX 0.4.7: некорректный mimetype')
+    if (metaXml === undefined) throw new Error('OPHX 0.4.7: отсутствует запись meta.xml')
+  }
+  if (metaXml !== undefined) readOphxMetadata(metaXml)
 
   const html = await zip.file('document.html')!.async('string')
   validateSupportedMarkup(html)
-  const parsed = await parseDocument(html, zip, 'ophx20')
+  const parsed = await parseDocument(html, zip, 'versioned')
   const filename = preferredFilename(file, parsed.title)
   return {
     html: parsed.html,
@@ -235,7 +268,8 @@ async function importOphx20(zip: JSZip, file: Blob, entries: ZipEntryRecord[]): 
     activeStylesheet: parsed.activeStylesheet,
     assets: parsed.assets,
     bodyContentEditable: parsed.bodyContentEditable,
-    specVersion: OPHX_SPEC_VERSION,
+    specVersion,
+    metaXml,
   }
 }
 
@@ -275,7 +309,7 @@ interface ParsedDocument {
   bodyContentEditable?: 'true' | 'false'
 }
 
-async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legacy'): Promise<ParsedDocument> {
+async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'legacy'): Promise<ParsedDocument> {
   if (!/^\s*<!doctype\s+html\b/i.test(source)) {
     throw new Error('Основной файл .ophx должен начинаться с <!doctype html>')
   }
@@ -283,7 +317,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
   const charset = document.querySelector('head meta[charset]')?.getAttribute('charset')?.toLowerCase()
   if (charset !== 'utf-8') throw new Error('В <head> документа требуется <meta charset="utf-8">')
 
-  if (mode === 'ophx20') {
+  if (mode === 'versioned') {
     validateOphx20Fields(document)
     validateOphx20BodyEditable(document)
   }
@@ -291,7 +325,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
   const styles: Record<string, string> = {}
   let activeStylesheet: string | null = null
 
-  if (mode === 'ophx20') {
+  if (mode === 'versioned') {
     // Every root .css file is a stylesheet, even when it is not linked (an alternative).
     for (const entry of Object.values(zip.files)) {
       if (entry.dir || !entry.name.toLowerCase().endsWith('.css')) continue
@@ -300,7 +334,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
 
     const links = Array.from(document.querySelectorAll('head link[rel~="stylesheet"]'))
     if (links.length > 1) {
-      throw new Error('OPHX 0.2.0: в document.html допускается не более одного <link rel="stylesheet">')
+      throw new Error('OPHX: в document.html допускается не более одного <link rel="stylesheet">')
     }
     if (links.length === 1) {
       const href = links[0].getAttribute('href')?.trim() ?? ''
@@ -377,28 +411,33 @@ async function parseDocument(source: string, zip: JSZip, mode: 'ophx20' | 'legac
   }
 }
 
-function parseManifestVersion(xml: string): void {
+function parseManifestVersion(xml: string): string {
   let document: Document
   try {
     document = new DOMParser().parseFromString(xml, 'application/xml')
   } catch {
-    throw new Error('OPHX 0.2.0: повреждён ophx.xml')
+    throw new Error('OPHX: повреждён ophx.xml')
   }
   const root = document.documentElement
-  if (!root || root.tagName === 'parsererror') throw new Error('OPHX 0.2.0: повреждён ophx.xml')
-  if (root.tagName !== 'ophx') throw new Error('OPHX 0.2.0: неверный корневой элемент ophx.xml')
+  if (!root || root.tagName === 'parsererror') throw new Error('OPHX: повреждён ophx.xml')
+  if (root.tagName !== 'ophx') throw new Error('OPHX: неверный корневой элемент ophx.xml')
 
   const version = root.getAttribute('version') ?? ''
+  if (version === OPHX_SPEC_VERSION_047 && (root.childElementCount || root.textContent?.trim())) {
+    throw new Error('OPHX 0.4.7: элемент ophx в ophx.xml должен быть пустым')
+  }
+  if (supportedVersions.has(version)) return version
   const match = /^(\d+)\.(\d+)/.exec(version)
-  if (!match) throw new Error(`OPHX 0.2.0: некорректная версия «${version}» в ophx.xml`)
+  if (!match) throw new Error(`OPHX: некорректная версия «${version}» в ophx.xml`)
 
   const major = Number(match[1])
   const minor = Number(match[2])
   const [editorMajor, editorMinor] = OPHX_SPEC_VERSION.split('.').map(Number)
   // Compatible with the same major and any minor up to the editor's own; a newer document is rejected.
   if (major > editorMajor || minor > editorMinor) {
-    throw new Error(`Версия документа «${version}» не соответствует версии редактора OPHX Editor ${OPHX_SPEC_VERSION}`)
+    throw new Error(`Версия документа «${version}» не соответствует версии редактора OPHX Editor ${Array.from(supportedVersions).join(' / ')}`)
   }
+  return OPHX_SPEC_VERSION
 }
 
 function preferredFilename(file: Blob, fallback: string): string {
@@ -470,10 +509,10 @@ function validateOphx20Fields(document: Document): void {
 
 function validateOphx20BodyEditable(document: Document): void {
   if (document.documentElement.getAttribute('contenteditable') === 'true') {
-    throw new Error('OPHX 0.2.0: contenteditable="true" на <html> запрещён')
+    throw new Error('OPHX: contenteditable="true" на <html> запрещён')
   }
   if (document.body.getAttribute('contenteditable') === 'true') {
-    throw new Error('OPHX 0.2.0: contenteditable="true" на <body> запрещён')
+    throw new Error('OPHX: contenteditable="true" на <body> запрещён')
   }
 }
 
