@@ -1,3 +1,4 @@
+import { closeHistory } from '@tiptap/pm/history'
 import { createLinkTargets, type LinkTarget } from './link-targets.js'
 import { TextSelection } from '@tiptap/pm/state'
 import { anchorId, applyLink, canReplaceCaption, linkCaption } from './link-caption.js'
@@ -32,6 +33,11 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
     { action: 'sup', label: 'x²', title: t.superscript ?? 'sup' },
     { action: 'small', label: '<small>Aa</small>', title: t.smallText ?? 'small' },
     { action: 'q', label: '«»', title: t.inlineQuote ?? 'q' },
+    {
+      action: 'clearFormatting',
+      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7V4h16v3M12 4 8 20M5 20h6M15 14l6 6m0-6-6 6"/></svg>',
+      title: t.clearFormatting!,
+    },
     {
       action: 'bullet',
       label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7" cy="6" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="7" cy="18" r="1.3"/><path d="M11 6h8M11 12h8M11 18h8"/></svg>',
@@ -993,6 +999,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
         button.setAttribute('aria-pressed', String(active))
       }
     }
+    buttons.get('clearFormatting')!.disabled = !editable || !hasSelectedMarks(editor)
     // Undo/redo stay available while filling a template.
     buttons.get('undo')!.disabled = !editor.isEditable || !editor.can().undo()
     buttons.get('redo')!.disabled = !editor.isEditable || !editor.can().redo()
@@ -1130,9 +1137,27 @@ function findInsertedImagePosition(previousDoc: Transaction['before'], currentDo
   return insertedPosition
 }
 
+function hasSelectedMarks(editor: Editor) {
+  const { selection, doc } = editor.state
+  return !selection.empty && selection.ranges.some(({ $from, $to }) => {
+    let found = false
+    doc.nodesBetween($from.pos, $to.pos, node => {
+      if (node.isInline && node.marks.length) found = true
+      return !found
+    })
+    return found
+  })
+}
+
 function runAction(action: string, editor: Editor, imageInput: HTMLInputElement, toc: HTMLElement): void {
   const chain = editor.chain().focus()
   switch (action) {
+    case 'clearFormatting':
+      chain.command(({ tr }) => {
+        closeHistory(tr)
+        return true
+      }).unsetAllMarks({ ignoreClearable: true }).setMeta('preventAutolink', true).run()
+      break
     case 'bold': chain.toggleBold().run(); break
     case 'italic': chain.toggleItalic().run(); break
     case 'underline':

@@ -159,3 +159,17 @@ it('retains pixel widths from a resized row on split and exports the merged tota
   expect(editor.commands.splitCell()).toBe(true)
   expect(cells().map(cell => cell.getAttribute('colwidth'))).toEqual(['120', '200'])
 })
+
+it('clears marks in a selected column without touching intervening cells', () => {
+  const editor = create(table.replace('>D</td>', '><strong>D</strong></td>')
+    .replace('>B</td>', '><em>B</em></td>'), 'en')
+  select(3, 0)
+  const clear = document.querySelector<HTMLButtonElement>('[data-action="clearFormatting"]')!
+  expect(clear.title).toBe('Clear formatting')
+  clear.click()
+  expect(cells()[0].querySelector('strong')).toBeNull()
+  expect(cells()[1].querySelector('em')?.textContent).toBe('B')
+  expect(cells()[3].querySelector('strong')).toBeNull()
+  expect(cells()[4].querySelector('em')?.textContent).toBe('E')
+  expect(editor.view.dom.querySelectorAll('.selectedCell')).toHaveLength(2)
+})

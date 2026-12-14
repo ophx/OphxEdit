@@ -484,6 +484,8 @@ A merge must stay within the header or body group. Custom toolbars can use `edit
 
 ## Technical text and inline formatting
 
+Select text or table cells and click **Clear formatting** to remove all inline marks, including links, highlights and abbreviation definitions. The text and block structure are preserved. Undo restores the entire selection’s formatting in one step.
+
 Choose **Technical text** from the paragraph style menu to create a `<pre>` block. Conversion removes inline formatting. Choose **Paragraph** to switch back. The editor distinguishes plain `<pre>` from a block with nested `<code>` and preserves indentation and language classes such as `language-sql`.
 
 The toolbar supports inline code, subscript, superscript, small print and inline quotations. Use Ctrl+E for inline code and Ctrl+Shift+S for strikethrough. On macOS use ⌘ instead of Ctrl. OPHX 0.4.7 exports underline and strikethrough as `<ins>` and `<del>`.

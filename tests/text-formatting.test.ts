@@ -115,3 +115,44 @@ it.each(['<p><code class="other">x</code></p>', '<pre><strong>x</strong></pre>',
     await expect(exportOphx(html, options)).rejects.toThrow(/pre|title|language-/)
   },
 )
+
+function clearButton() {
+  return toolbar.querySelector<HTMLButtonElement>('[data-action="clearFormatting"]')!
+}
+
+it('clears only selected inline marks and restores all of them in one undo', () => {
+  const editor = create('<h2 id="intro"><strong>A<em>BC</em>D</strong></h2><p>After</p>')
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  const before = editor.getHTML()
+  editor.commands.setTextSelection({ from: 2, to: 4 })
+  expect(clearButton().title).toBe('Очистить форматирование')
+  clearButton().click()
+  expect(editor.getHTML()).toBe('<h2 id="intro"><strong>A</strong>BC<strong>D</strong></h2><p>After</p>')
+  expect(clearButton().disabled).toBe(true)
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('removes semantic marks across paragraphs without recreating a URL link', async () => {
+  const editor = create('<p><a href="https://example.org">https://example.org</a> <abbr title="Term">X</abbr></p>' +
+    '<p><del><code>Y</code></del><ins>Z</ins><mark data-label="важно">!</mark></p>')
+  editor.commands.selectAll()
+  clearButton().click()
+  const saved = await importOphx(await instance.saveOphx(options))
+  expect(saved.html).toBe('<p>https://example.org X</p><p>YZ!</p>')
+})
+
+it('disables clear formatting for a cursor, plain text, view and fill modes', () => {
+  const editor = create('<p><strong>A</strong>B</p>')
+  editor.commands.setTextSelection(1)
+  expect(clearButton().disabled).toBe(true)
+  editor.commands.setTextSelection({ from: 2, to: 3 })
+  expect(clearButton().disabled).toBe(true)
+  editor.commands.setTextSelection({ from: 1, to: 2 })
+  expect(clearButton().disabled).toBe(false)
+  instance.setMode('view')
+  expect(clearButton().disabled).toBe(true)
+  instance.setMode('fill')
+  expect(clearButton().disabled).toBe(true)
+  instance.setMode('edit')
+})

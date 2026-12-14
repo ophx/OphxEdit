@@ -16,6 +16,7 @@ export interface OphxLocale {
     bold: string
     italic: string
     underline: string
+    clearFormatting?: string
     strike: string
     bulletList: string
     orderedList: string
@@ -184,6 +185,7 @@ export const ophxEnLocale: OphxLocale = {
     bold: 'Bold (⌘/Ctrl+B)',
     italic: 'Italic (⌘/Ctrl+I)',
     underline: 'Underline (⌘/Ctrl+U)',
+    clearFormatting: 'Clear formatting',
     strike: 'Strikethrough (⌘/Ctrl+Shift+S)',
     bulletList: 'Bullet list',
     orderedList: 'Numbered list',
@@ -347,6 +349,7 @@ export const ophxRuLocale: OphxLocale = {
     bold: 'Жирный (⌘/Ctrl+B)',
     italic: 'Курсив (⌘/Ctrl+I)',
     underline: 'Подчёркнутый (⌘/Ctrl+U)',
+    clearFormatting: 'Очистить форматирование',
     strike: 'Зачёркнутый (⌘/Ctrl+Shift+S)',
     bulletList: 'Маркированный список',
     orderedList: 'Нумерованный список',
