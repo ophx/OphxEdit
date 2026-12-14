@@ -1,3 +1,4 @@
+import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryNodes } from './glossary.js'
 import { CaptionNumbering, readCaptionStyle, withCaptionStyle } from './caption-numbering.js'
@@ -301,6 +302,15 @@ export class OphxEditor {
         { ...options.toolbarOptions, popoverContainer, locale: this.locale },
       )
     }
+    documentProperties.set(this.editor, {
+      read: () => this.archiveDefaults ?? {},
+      write: patch => {
+        this.archiveDefaults = { ...this.archiveDefaults, ...patch }
+        this.revision += 1
+        this.updateDirty()
+        this.emit('change', { revision: this.revision, origin: 'user', dirty: this.dirty })
+      },
+    })
     if (options.panel) {
       this.unmountPanel = mountPanel(
         resolveElement(options.panel, 'panel'),
@@ -483,6 +493,7 @@ export class OphxEditor {
 
   setContent(content: Content, options: OphxSetContentOptions = {}): void {
     this.archiveDefaults = null
+    this.editor.view.dom.dispatchEvent(new Event('ophx:propertieschange'))
     const emitUpdate = options.emitUpdate ?? false
     if (emitUpdate) this.runWithOrigin('api', () => this.replaceDocument(content, true))
     else this.replaceDocument(content, false)
@@ -613,6 +624,7 @@ export class OphxEditor {
         bodyContentEditable: document.bodyContentEditable,
         assets: document.assets,
       }
+      this.editor.view.dom.dispatchEvent(new Event('ophx:propertieschange'))
       this.savedRevision = this.revision
       this.updateDirty()
       this.initFieldTracking()
@@ -688,6 +700,7 @@ export class OphxEditor {
     this.unmountPanel?.()
     this.unmountPanel = null
     this.editor.view.dom.removeEventListener('keydown', this.handleKeydown)
+    documentProperties.delete(this.editor)
     this.editor.destroy()
     this.videoPreview.clear()
     this.emit('destroyed', undefined)

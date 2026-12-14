@@ -125,6 +125,15 @@ export interface OphxLocale {
     createGlossary?: string
     goGlossary?: string
     emptyGlossary: string
+    invalidProperty?: string
+    deleteProperty?: string
+    addProperty?: string
+    propertyValue?: string
+    propertyKey?: string
+    customProperties?: string
+    legacy?: string
+    filename?: string
+    documentTitle?: string
     statsWords: string
     statsHeadings: string
     statsTables: string
@@ -262,6 +271,15 @@ export const ophxEnLocale: OphxLocale = {
     createGlossary: 'Create glossary',
     goGlossary: 'Go to glossary',
     emptyGlossary: 'No terms yet.',
+    invalidProperty: 'Enter a name other than label.',
+    deleteProperty: 'Delete property',
+    addProperty: 'Add property',
+    propertyValue: 'Value',
+    propertyKey: 'Name',
+    customProperties: 'Custom properties',
+    legacy: 'Unversioned',
+    filename: 'File',
+    documentTitle: 'Document title',
     statsWords: 'Words',
     statsHeadings: 'Headings',
     statsTables: 'Tables',
@@ -394,6 +412,15 @@ export const ophxRuLocale: OphxLocale = {
     createGlossary: 'Создать глоссарий',
     goGlossary: 'Перейти к глоссарию',
     emptyGlossary: 'Пока нет терминов.',
+    invalidProperty: 'Введите имя, отличное от label.',
+    deleteProperty: 'Удалить свойство',
+    addProperty: 'Добавить свойство',
+    propertyValue: 'Значение',
+    propertyKey: 'Имя свойства',
+    customProperties: 'Пользовательские свойства',
+    legacy: 'Без версии',
+    filename: 'Файл',
+    documentTitle: 'Название документа',
     statsWords: 'Слов',
     statsHeadings: 'Заголовков',
     statsTables: 'Таблиц',

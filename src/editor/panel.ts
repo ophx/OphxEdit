@@ -1,3 +1,4 @@
+import { mountProperties } from './document-properties.js'
 import { numberedCaption } from './caption-numbering.js'
 import { targetTitle } from './link-targets.js'
 import { glossaryEntries, openGlossary } from './glossary.js'
@@ -97,6 +98,11 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   propsPane.className = 'ophx-panel__pane'
   propsPane.dataset.pane = 'props'
   body.append(propsPane)
+  const properties = ownerDocument.createElement('div')
+  properties.className = 'ophx-panel__properties'
+  const unmountProperties = mountProperties(properties, editor, locale)
+  const statistics = ownerDocument.createElement('div')
+  propsPane.append(properties, statistics)
 
   const glossaryPane = ownerDocument.createElement('div')
   glossaryPane.className = 'ophx-panel__pane'
@@ -287,7 +293,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     })
     const words = editor.getText().trim().split(/\s+/).filter(Boolean).length
 
-    propsPane.replaceChildren()
+    statistics.replaceChildren()
     const dl = ownerDocument.createElement('dl')
     dl.className = 'ophx-panel__stats'
     const rows: [string, number][] = [
@@ -306,7 +312,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       row.append(dt, dd)
       dl.append(row)
     }
-    propsPane.append(dl)
+    statistics.append(dl)
   }
 
   let glossaryDoc: typeof editor.state.doc | undefined
@@ -425,6 +431,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   activate('structure')
 
   return () => {
+    unmountProperties()
     editor.off('transaction', syncStyle)
     editor.off('transaction', refresh)
     host.classList.remove('ophx-panel')

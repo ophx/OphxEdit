@@ -1054,3 +1054,48 @@
   padding: 6px 8px;
 }
 .ophx-panel__captions .ophx-panel__heading { padding-inline-start: 29px; }
+
+.ophx-panel__properties:not(:empty) {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+  color: #515463;
+  font: 12px/1.45 system-ui, sans-serif;
+}
+.ophx-panel__properties strong { margin-top: 6px; color: #242733; }
+.ophx-panel__properties form {
+  display: grid;
+  gap: 6px;
+  padding: 9px 0;
+  border-top: 1px solid #e6eaf0;
+  min-width: 0;
+}
+.ophx-panel__properties label { display: grid; gap: 4px; min-width: 0; }
+.ophx-panel__properties :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dfe3ed;
+  border-radius: 5px;
+  padding: 6px 8px;
+  background: white;
+  color: #242733;
+  font: inherit;
+  font-size: 13px;
+}
+.ophx-panel__properties textarea { resize: vertical; }
+.ophx-panel__properties :read-only:is(input, textarea) { background: #f5f7fa; }
+.ophx-panel__properties button {
+  justify-self: start;
+  border: 0;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font: inherit;
+  color: #a42e38;
+  background: transparent;
+  cursor: pointer;
+}
+.ophx-panel__properties button:hover { background: #fff0ef; }
+.ophx-panel__properties button[type="submit"] { background: #126da1; color: white; }
+.ophx-panel__properties button[type="submit"]:hover { background: #0e5680; }

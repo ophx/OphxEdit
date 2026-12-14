@@ -430,6 +430,12 @@ Place the caret in any cell and select **Header row** in the floating toolbar. T
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
+## Document properties
+
+The **Properties** tab shows the title, file name, OPHX version, custom properties and statistics. In edit mode, changes to the title and existing text properties take effect immediately. Use **Add property** to commit a new name and value. Repeated names are allowed. Removing a property also removes its associated multilingual labels. Structured XML values are read-only.
+
+Changes trigger `change` and update `isDirty`. Archive metadata is separate from the HTML and text undo history. Use `saveOphx()` to retain it. Explicit export options take precedence. The version is unchanged unless you specify another one on export.
+
 ## Collapsible contents
 
 The **Tables** and **Figures** lists show nonempty captions in document order. Click an entry to scroll to the object. Sections with `data-include-toc="false"` are omitted without renumbering later entries. The nearest explicit `data-autonumbers` setting overrides the document style. Enabling numbering in a section uses decimal numbers if the document style is off.
