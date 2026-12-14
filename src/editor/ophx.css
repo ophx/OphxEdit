@@ -1012,3 +1012,28 @@
 .ophx-glossary-suggestions button:hover { background: #f0f4f8; }
 .ophx-glossary-suggestions button[aria-selected="true"] { background: #e2f1fc; }
 @media print { .ophx-glossary-suggestions { display: none; } }
+
+.ophx-panel__outline { margin: 0; padding: 0; list-style: none; }
+.ophx-panel__outline[hidden] { display: none; }
+.ophx-panel__outline .ophx-panel__outline { padding-inline-start: 14px; }
+.ophx-panel__outline-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+}
+.ophx-panel__outline-row .ophx-panel__heading { grid-column: 2; padding-inline: 5px; }
+.ophx-panel__branch {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #515463;
+  background: transparent;
+  cursor: pointer;
+}
+.ophx-panel__branch:hover { background: #e8f1f9; color: #1e88c4; }
+.ophx-panel__branch svg { width: 16px; height: 16px; }
+.ophx-panel__branch[aria-expanded="true"] svg { transform: rotate(90deg); }

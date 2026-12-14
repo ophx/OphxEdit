@@ -3,6 +3,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
 import { sectionSettings } from './section-attributes.js'
 import type { Editor } from '@tiptap/core'
+import type { Transaction } from '@tiptap/pm/state'
 import { resolveLocale, type DeepPartial, type OphxLocale, type OphxLocaleCode } from './i18n.js'
 
 export interface PanelOptions {
@@ -140,34 +141,80 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     ['keys', keysPane],
   ])
 
-  // Structure: table of contents built from headings, click jumps to the section.
-  function renderStructure(): void {
-    const items: { level: number; text: string; pos: number }[] = []
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.name === 'heading') {
-        if (sectionSettings(editor.state.doc.resolve(pos)).includeToc === false) return
-        const text = node.textContent.trim()
-        if (text) items.push({ level: Number(node.attrs.level) || 2, text, pos })
-      }
-    })
-    structurePane.replaceChildren()
-    if (!items.length) {
-      const empty = ownerDocument.createElement('p')
-      empty.className = 'ophx-panel__empty'
-      empty.textContent = locale.panel.noHeadings
-      structurePane.append(empty)
-      return
-    }
+  // Positions distinguish duplicate headings without writing IDs or folding the document.
+  let folded = new Set<number>()
+  let structureDoc: typeof editor.state.doc | undefined
+  type HeadingItem = { level: number; pos: number; text: string; children: HeadingItem[] }
+
+  function headingList(items: HeadingItem[]) {
+    const list = ownerDocument.createElement('ul')
+    list.className = 'ophx-panel__outline'
     for (const item of items) {
+      const entry = ownerDocument.createElement('li')
+      const row = ownerDocument.createElement('div')
+      row.className = 'ophx-panel__outline-row'
+      entry.append(row)
+      if (item.children.length) {
+        const children = headingList(item.children)
+        children.id = 'ophx-outline-' + editor.instanceId + '-' + item.pos
+        const arrow = ownerDocument.createElement('button')
+        arrow.type = 'button'
+        arrow.className = 'ophx-panel__branch'
+        arrow.innerHTML = CHEVRON_RIGHT
+        arrow.setAttribute('aria-controls', children.id)
+        const sync = () => {
+          children.hidden = folded.has(item.pos)
+          arrow.setAttribute('aria-expanded', String(!children.hidden))
+          const action = children.hidden ? locale.extensions.expandSection : locale.extensions.collapseSection
+          arrow.setAttribute('aria-label', action + ' «' + item.text + '»')
+        }
+        arrow.onclick = () => {
+          if (folded.has(item.pos)) folded.delete(item.pos)
+          else folded.add(item.pos)
+          sync()
+        }
+        sync()
+        row.append(arrow)
+        entry.append(children)
+      }
       const button = ownerDocument.createElement('button')
       button.type = 'button'
       button.className = 'ophx-panel__heading'
-      button.style.paddingLeft = `${(item.level - 1) * 10 + 8}px`
       button.textContent = item.text
-      button.addEventListener('click', () => {
-        editor.chain().focus().setTextSelection(item.pos).scrollIntoView().run()
-      })
-      structurePane.append(button)
+      button.title = item.text
+      button.onclick = () => {
+        editor.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run()
+      }
+      row.append(button)
+      list.append(entry)
+    }
+    return list
+  }
+
+  function renderStructure(): void {
+    const doc = editor.state.doc
+    if (structureDoc === doc) return
+    structureDoc = doc
+    const items: HeadingItem[] = []
+    const parents: HeadingItem[] = []
+    doc.descendants((node, pos) => {
+      if (node.type.name !== 'heading') return
+      const level = Number(node.attrs.level) || 2
+      while (parents.length && parents[parents.length - 1].level >= level) parents.pop()
+      const text = node.textContent.trim()
+      if (!text || sectionSettings(doc.resolve(pos)).includeToc === false) return
+      const item = { level, pos, text, children: [] }
+      const siblings = parents.at(-1)?.children ?? items
+      siblings.push(item)
+      parents.push(item)
+    })
+    if (items.length) {
+      structurePane.replaceChildren(headingList(items))
+    } else {
+      const empty = ownerDocument.createElement('p')
+      empty.className = 'ophx-panel__empty'
+      empty.textContent = locale.panel.noHeadings
+      structurePane.replaceChildren(empty)
     }
   }
 
@@ -299,7 +346,17 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     button.addEventListener('click', () => activate(id))
   }
 
-  const refresh = () => {
+  const refresh = ({ transaction }: { transaction: Transaction }) => {
+    if (transaction.docChanged && folded.size) {
+      const mapped = new Set<number>()
+      for (const pos of folded) {
+        const result = transaction.mapping.mapResult(pos)
+        if (!result.deleted && transaction.doc.nodeAt(result.pos)?.type.name === 'heading') {
+          mapped.add(result.pos)
+        }
+      }
+      folded = mapped
+    }
     if (collapsed) return
     if (activeTab === 'structure') renderStructure()
     else if (activeTab === 'props') renderProps()

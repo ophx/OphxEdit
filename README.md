@@ -430,6 +430,10 @@ Place the caret in any cell and select **Header row** in the floating toolbar. T
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
+## Collapsible contents
+
+In the side panel, click the arrow beside a heading to hide or show its subheadings. Click the title to jump to the heading. Folding affects only the panel and is preserved across edits and tab switches. The fold state is local to the panel and is not saved in OPHX.
+
 ## Glossary
 
 Type `#` at the start of a word to search completed terms across all glossaries. Type part of a term to narrow the list. Click a suggestion or use ↑/↓ and Enter. Esc keeps the literal text. The editor inserts `<abbr title="Definition">Term</abbr>` followed by a space. Hover over the underlined term to see the definition captured at insertion time.
