@@ -1,3 +1,4 @@
+import { checkSectionAttributes } from './section-attributes.js'
 import JSZip from 'jszip'
 import { parseZip, type ZipEntryRecord } from './zip-validator.js'
 import { validateSupportedMarkup } from './ophx-markup.js'
@@ -103,6 +104,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     throw new Error('OPHX: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
   }
   validateOphx20BodyEditable(document)
+  checkSectionAttributes(document, version === OPHX_SPEC_VERSION ? 'legacy' : 'modern')
   const fallbackName = safeDocumentName(options.filename ?? options.title ?? 'Документ')
   const title = options.title ?? document.title ?? fallbackName
   const assets = normalizeAssets(options.assets ?? {})
@@ -314,6 +316,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'le
     throw new Error('Основной файл .ophx должен начинаться с <!doctype html>')
   }
   const document = new DOMParser().parseFromString(source, 'text/html')
+  checkSectionAttributes(document)
   const charset = document.querySelector('head meta[charset]')?.getAttribute('charset')?.toLowerCase()
   if (charset !== 'utf-8') throw new Error('В <head> документа требуется <meta charset="utf-8">')
 

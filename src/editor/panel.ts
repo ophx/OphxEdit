@@ -1,3 +1,4 @@
+import { sectionSettings } from './section-attributes.js'
 import type { Editor } from '@tiptap/core'
 import { resolveLocale, type DeepPartial, type OphxLocale, type OphxLocaleCode } from './i18n.js'
 
@@ -111,6 +112,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     const items: { level: number; text: string; pos: number }[] = []
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name === 'heading') {
+        if (sectionSettings(editor.state.doc.resolve(pos)).includeToc === false) return
         const text = node.textContent.trim()
         if (text) items.push({ level: Number(node.attrs.level) || 2, text, pos })
       }

@@ -1,7 +1,7 @@
 /**
- * Capability manifest for the OPHX 0.2.0 editor schema.
+ * Capability manifest for the OPHX editor schema.
  *
- * Lists the elements and attributes that the TipTap schema preserves, so the OPHX 0.2.0
+ * Lists the elements and attributes that the TipTap schema preserves, so the OPHX
  * importer can reject valid-but-unsupported markup instead of silently dropping it.
  */
 
@@ -10,7 +10,7 @@ const EMPTY_SET: ReadonlySet<string> = new Set()
 /** Forbidden active elements removed by sanitization; the preflight leaves them to sanitize. */
 const SANITIZED_TAGS: ReadonlySet<string> = new Set(['script', 'iframe', 'object', 'embed', 'style', 'link'])
 
-/** Element tags the editor schema preserves (OPHX 0.2.0 body content). */
+/** Element tags the editor schema preserves (OPHX body content). */
 const SUPPORTED_TAGS: ReadonlySet<string> = new Set([
   // Block
   'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre',
@@ -37,7 +37,7 @@ const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   table: new Set(['style', 'id', 'width']),
   col: new Set(['style']),
   div: new Set(['id', 'class', 'title']),
-  section: new Set(['autonumbers', 'data-type']),
+  section: new Set(['autonumbers', 'include-toc', 'data-autonumbers', 'data-include-toc', 'data-type', 'page-orientation']),
   video: new Set(['src', 'poster', 'controls', 'width', 'height', 'preload', 'loop', 'muted', 'autoplay', 'playsinline']),
   source: new Set(['src', 'type']),
   span: new Set(['class', 'data-ophx-field', 'data-ophx-label', 'data-ophx-required']),
@@ -60,7 +60,7 @@ function isSanitizedAttribute(name: string, value: string): boolean {
   return false
 }
 
-/** Rejects OPHX 0.2.0 body markup that the editor schema would silently drop. */
+/** Rejects OPHX body markup that the editor schema would silently drop. */
 export function validateSupportedMarkup(html: string): void {
   const document = new DOMParser().parseFromString(html, 'text/html')
   const problems: string[] = []

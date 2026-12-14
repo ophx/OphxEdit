@@ -1,3 +1,4 @@
+import { sectionFlagAttribute } from './section-attributes.js'
 import { Extension, Mark, Node, mergeAttributes, type Editor } from '@tiptap/core'
 import Heading, { type HeadingOptions } from '@tiptap/extension-heading'
 import Image, { type ImageOptions } from '@tiptap/extension-image'
@@ -466,15 +467,12 @@ export const OphxSection = Node.create({
   isolating: true,
   addAttributes() {
     return {
-      // Forward-compatible extension (next OPHX spec revision). Preserve the raw string
-      // without interpreting it: null means absent, otherwise the exact source value.
-      autonumbers: {
+      autonumbers: sectionFlagAttribute('autonumbers', 'autonumbers'),
+      includeToc: sectionFlagAttribute('includeToc', 'include-toc'),
+      pageOrientation: {
         default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute('autonumbers'),
-        renderHTML: (attributes: { autonumbers?: string | null }) => {
-          if (attributes.autonumbers === null) return {}
-          return { autonumbers: attributes.autonumbers }
-        },
+        parseHTML: (element: HTMLElement) => element.getAttribute('page-orientation'),
+        renderHTML: attrs => attrs.pageOrientation ? { 'page-orientation': attrs.pageOrientation } : {},
       },
       dataType: {
         default: null,
