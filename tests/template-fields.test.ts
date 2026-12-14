@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportOphx, importOphx, OPHX_SPEC_VERSION } from '../src/editor/ophx-archive.js'
+import { exportOphx, importOphx, OPHX_SPEC_VERSION_020 } from '../src/editor/ophx-archive.js'
 import { convertUnderscoresToFields } from '../src/editor/template-fields.js'
 import { createZip, readZipEntryText, toOphxFile } from './helpers/zip.js'
 
@@ -21,7 +21,7 @@ describe('importOphx template fields (OPHX 0.2.0)', () => {
   it('accepts a valid span field', async () => {
     const html = fieldHtml('<p>Buyer: <span class="ophx-field" contenteditable="true" data-ophx-field="buyer">Ivanov</span></p>')
     const doc = await importOphx(toOphxFile(await ophx20(html), 'a.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
     expect(doc.html).toContain('data-ophx-field="buyer"')
   })
 

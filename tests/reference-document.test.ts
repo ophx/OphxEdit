@@ -22,7 +22,7 @@ it.each(['0.3.0', '0.4.6', '0.4.7'])('preserves OPHX %s and metadata after an ed
     expect(reopened.metaXml).toBe(await readZipEntryText(source, 'meta.xml'))
     expect(reopened.styles).toEqual(doc.styles)
 
-    await editor.loadOphx(await exportOphx('<p>Другой документ</p>'))
+    await editor.loadOphx(await exportOphx('<p>Другой документ</p>', { specVersion: '0.2.0' }))
     const other = await importOphx(await editor.saveOphx())
     expect(other.specVersion).toBe('0.2.0')
     expect(other.metaXml).toBeUndefined()
@@ -129,6 +129,23 @@ it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'])('keeps mixed lists stable across t
       expect(Array.from(boxes, box => [box.checked, box.parentElement?.textContent?.trim()]))
         .toEqual([[true, 'Done'], [false, 'Todo']])
     }
+  } finally {
+    editor.destroy()
+  }
+})
+
+it('defaults to 0.4.7 and keeps explicit exports separate from the loaded version', async () => {
+  const editor = new OphxEditor({ element: document.createElement('div') })
+  try {
+    expect(await importOphx(await editor.saveOphx())).toMatchObject({
+      specVersion: '0.4.7', metaXml: '<metadata/>', activeStylesheet: 'default.css',
+    })
+    await editor.loadOphx(await archive('0.2.0'))
+    for (const specVersion of ['0.2.0', '0.3.0', '0.4.6', '0.4.7']) {
+      const exported = await importOphx(await editor.saveOphx({ specVersion }))
+      expect(exported.specVersion).toBe(specVersion)
+    }
+    expect((await importOphx(await editor.saveOphx())).specVersion).toBe('0.2.0')
   } finally {
     editor.destroy()
   }

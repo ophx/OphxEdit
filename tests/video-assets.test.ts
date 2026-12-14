@@ -77,7 +77,7 @@ describe('OPHX video assets', () => {
     expect(doc.assets).toHaveProperty('movie.webm')
     expect(doc.assets).toHaveProperty('movie.mp4')
 
-    const blob = await exportOphx(doc.html, { assets: doc.assets })
+    const blob = await exportOphx(doc.html, { specVersion: doc.specVersion, assets: doc.assets })
     const names = (await listLocalEntries(blob)).map((entry) => entry.name).filter((name) => !CORE_ENTRIES.includes(name))
     expect(names.sort()).toEqual(['cover.png', 'movie.mp4', 'movie.webm'])
 
@@ -176,9 +176,9 @@ describe('OPHX video assets', () => {
       'cover.png': PNG_BYTES,
     })
     const first = await importOphx(toOphxFile(zip, 'a.ophx'))
-    const blob1 = await exportOphx(first.html, { assets: first.assets })
+    const blob1 = await exportOphx(first.html, { specVersion: first.specVersion, assets: first.assets })
     const second = await importOphx(toOphxFile(blob1, 'a.ophx'))
-    const blob2 = await exportOphx(second.html, { assets: second.assets })
+    const blob2 = await exportOphx(second.html, { specVersion: second.specVersion, assets: second.assets })
 
     const names1 = (await listLocalEntries(blob1)).map((entry) => entry.name).filter((name) => !CORE_ENTRIES.includes(name))
     const names2 = (await listLocalEntries(blob2)).map((entry) => entry.name).filter((name) => !CORE_ENTRIES.includes(name))

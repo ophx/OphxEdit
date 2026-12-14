@@ -9,7 +9,7 @@ reaching into the underlying Tiptap instance. It is framework-agnostic: it works
 the same in plain JavaScript, React, Vue, and a desktop WebView.
 
 The API is versioned: `apiVersion: 1` (`OPHX_API_VERSION`). This is unrelated to
-`OPHX_SPEC_VERSION` (`'0.2.0'`), the default version for new `.ophx` archives.
+`OPHX_SPEC_VERSION` (`'0.4.7'`), the default version for new `.ophx` archives.
 
 All event payloads are JSON-serializable and never contain `OphxEditor`, Tiptap
 `Editor`, or `Error` instances.

@@ -506,14 +506,15 @@ The toolbar supports inline code, subscript, superscript, small print and inline
 
 ## The `.ophx` format
 
-The editor reads and writes OPHX [0.2.0](https://ophx.org/spec/0.2.0/index.html), [0.3.0](https://ophx.org/spec/0.3.0/index.html), [0.4.6](https://ophx.org/spec/0.4.6/index.html), [0.4.7](https://ophx.org/spec/0.4.7/index.html) archives for supported markup. After `loadOphx()`, `saveOphx()` preserves the archive version. New documents default to 0.2.0. To select a version, use `await editor.saveOphx({ specVersion: "0.3.0" })`. Versions 0.3.0 and 0.4.7 require `meta.xml`. When no properties are provided, export creates it with an empty `<metadata/>` element.
+The editor reads and writes OPHX [0.2.0](https://ophx.org/spec/0.2.0/index.html), [0.3.0](https://ophx.org/spec/0.3.0/index.html), [0.4.6](https://ophx.org/spec/0.4.6/index.html), [0.4.7](https://ophx.org/spec/0.4.7/index.html) archives for supported markup. After `loadOphx()`, `saveOphx()` preserves the archive version. New documents default to 0.4.7. To select a version, use `await editor.saveOphx({ specVersion: "0.3.0" })`. Versions 0.3.0 and 0.4.7 require `meta.xml`. When no properties are provided, export creates it with an empty `<metadata/>` element.
 
 `.ophx` is a plain ZIP archive with a different extension. Rename `document.ophx` to `document.zip` and open it with any archiver:
 
 ```text
 document.ophx
 ├── mimetype        ← application/vnd.ophx (first entry, stored uncompressed)
-├── ophx.xml        ← <ophx version="0.2.0"/>
+├── ophx.xml        ← <ophx version="0.4.7"/>
+├── meta.xml        ← <metadata/>
 ├── document.html   ← the document (fixed name, independent of the archive name)
 ├── default.css     ← the active stylesheet
 ├── print.css       ← an alternative stylesheet (optional, not linked)
@@ -567,7 +568,7 @@ Media keeps its original names and bytes across `loadOphx()` → `saveOphx()`: i
 ### Legacy archives
 
 - Old archives (without `mimetype`/`ophx.xml`) open with `specVersion: null`; importing never modifies the source file.
-- By default, exporting a legacy document produces an OPHX 0.2.0 archive.
+- By default, exporting a legacy document produces an OPHX 0.4.7 archive.
 - Multiple legacy CSS links migrate to the first-linked-as-active rule; the rest become alternatives.
 - Legacy `body contenteditable="true"` is dropped on re-export (editable is the default).
 - Legacy `<div class="ophx-field">` opens, but re-export requires converting it to `<span>`/`<p>` and raises a clear error.

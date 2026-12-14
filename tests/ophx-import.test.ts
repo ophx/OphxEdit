@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportOphx, importOphx, OPHX_SPEC_VERSION } from '../src/editor/ophx-archive.js'
+import { exportOphx, importOphx, OPHX_SPEC_VERSION_020 } from '../src/editor/ophx-archive.js'
 import { createZip, listLocalEntries, toOphxFile } from './helpers/zip.js'
 
 const HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Agreement</title></head><body><h1>Hello</h1></body></html>'
@@ -18,14 +18,14 @@ describe('importOphx (OPHX 0.2.0)', () => {
     const zip = await ophx20()
     for (const name of ['agreement.ophx', 'Договор.ophx', 'renamed.ophx']) {
       const doc = await importOphx(toOphxFile(zip, name))
-      expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+      expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
       expect(doc.html).toContain('<h1>Hello</h1>')
     }
   })
 
   it('returns specVersion 0.2.0 and the File basename as preferred filename', async () => {
     const doc = await importOphx(toOphxFile(await ophx20(), 'agreement.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
     expect(doc.filename).toBe('agreement')
     expect(doc.title).toBe('Agreement')
   })
@@ -81,12 +81,12 @@ describe('importOphx (OPHX 0.2.0)', () => {
 
   it('accepts the same minor with a later patch', async () => {
     const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.2.5"/>' })
-    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION })
+    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION_020 })
   })
 
   it('accepts an earlier minor of the same major', async () => {
     const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.1.0"/>' })
-    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION })
+    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION_020 })
   })
 
   it('rejects a corrupted ophx.xml', async () => {
@@ -107,13 +107,14 @@ describe('importOphx (legacy)', () => {
     expect(doc.html).toContain('<h1>Hello</h1>')
   })
 
-  it('re-exports legacy content as OPHX 0.2.0', async () => {
+  it('re-exports legacy content as OPHX 0.4.7', async () => {
     const zip = await createZip([{ name: 'agreement.html', content: HTML }])
     const doc = await importOphx(toOphxFile(zip, 'agreement.ophx'))
     expect(doc.specVersion).toBeNull()
 
     const blob = await exportOphx(doc.html, { filename: 'agreement' })
     const names = (await listLocalEntries(blob)).map((entry) => entry.name)
-    expect(names.slice(0, 3)).toEqual(['mimetype', 'ophx.xml', 'document.html'])
+    expect(names.slice(0, 4)).toEqual(['mimetype', 'ophx.xml', 'meta.xml', 'document.html'])
+    expect((await importOphx(blob)).specVersion).toBe('0.4.7')
   })
 })

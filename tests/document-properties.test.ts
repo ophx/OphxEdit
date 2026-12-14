@@ -98,7 +98,7 @@ it('resets the panel for new content and prevents editing in view and fill modes
   expect(forms()).toHaveLength(1)
   expect(title().value).toBe('')
   expect(panel.textContent).not.toContain('sample.ophx')
-  expect((await saved()).metaXml).toBeUndefined()
+  expect(await saved()).toMatchObject({ specVersion: '0.4.7', metaXml: '<metadata/>' })
 })
 
 it('creates metadata for a new document and honors explicit export overrides', async () => {

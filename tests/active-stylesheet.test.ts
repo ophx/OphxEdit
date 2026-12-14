@@ -135,8 +135,8 @@ describe('exportOphx active stylesheet', () => {
     expect(html).not.toContain('print.css')
   })
 
-  it('works with an empty styles map', async () => {
-    const blob = await exportOphx('<p>Hi</p>', { styles: {} })
+  it('allows an empty styles map in 0.2.0', async () => {
+    const blob = await exportOphx('<p>Hi</p>', { specVersion: '0.2.0', styles: {} })
     const html = await readZipEntryText(blob, 'document.html')
     expect(html).not.toContain('<link rel="stylesheet"')
   })
@@ -226,7 +226,7 @@ describe('legacy stylesheet migration', () => {
     expect(stylesheetLinkCount(html2)).toBe(1)
     expect(html2).toContain('href="main.css"')
     await expect(readZipEntryText(blob, 'print.css')).resolves.toBe('print')
-    expect(OPHX_SPEC_VERSION).toBe('0.2.0')
+    expect((await importOphx(blob)).specVersion).toBe(OPHX_SPEC_VERSION)
   })
 })
 

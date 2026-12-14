@@ -55,7 +55,7 @@ The following valid HTML5 elements are outside the declared subset and are rejec
 - `tfoot` (table footer rows are not preserved);
 - any other element not in the capability manifest.
 
-This is a limitation of the editor's consumer subset, not an incompatibility of the produced container: every successfully exported archive is a valid OPHX 0.2.0 container.
+This is a limitation of the editor's consumer subset, not an incompatibility of the produced container: every successfully exported 0.2.0 archive is a valid OPHX 0.2.0 container.
 
 ## Template fields
 
@@ -69,4 +69,4 @@ The exact scope of the underscore rule is not enumerated here; the current imple
 
 ## Legacy archives
 
-Old `.ophx` archives without `mimetype`/`ophx.xml` open with `specVersion: null`. Importing never modifies the source file; any new export produces OPHX 0.2.0. Legacy has no strict guarantee of round-tripping arbitrary HTML.
+Old `.ophx` archives without `mimetype`/`ophx.xml` open with `specVersion: null`. Importing never modifies the source file; export defaults to OPHX 0.4.7. Pass `specVersion: "0.2.0"` for OPHX 0.2.0. Legacy has no strict guarantee of round-tripping arbitrary HTML.

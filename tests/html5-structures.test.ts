@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { importOphx, OPHX_SPEC_VERSION } from '../src/editor/ophx-archive.js'
+import { importOphx, OPHX_SPEC_VERSION_020 } from '../src/editor/ophx-archive.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { createZip, listLocalEntries, readZipEntryText, toOphxFile } from './helpers/zip.js'
 
@@ -139,14 +139,14 @@ describe('OPHX full example round-trip', () => {
   it('preserves structure, attributes and resources through load/save/load', async () => {
     const editor = createEditor()
     const first = await editor.loadOphx(toOphxFile(await fullExampleArchive(), 'example.ophx'))
-    expect(first.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(first.specVersion).toBe(OPHX_SPEC_VERSION_020)
     expect(first.activeStylesheet).toBe('default.css')
     expect(Object.keys(first.styles).sort()).toEqual(['default.css', 'print.css'])
     expect(first.assets).toHaveProperty('image-1.png')
 
     const blob = await editor.saveOphx()
     const doc = await importOphx(toOphxFile(blob, 'example.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
     expect(Object.keys(doc.styles).sort()).toEqual(['default.css', 'print.css'])
     expect(doc.activeStylesheet).toBe('default.css')
     expect(Object.keys(doc.assets)).toEqual(['image-1.png'])

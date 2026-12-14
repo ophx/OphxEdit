@@ -5,13 +5,15 @@ import JSZip from 'jszip'
 import { parseZip, type ZipEntryRecord } from './zip-validator.js'
 import { validateSupportedMarkup, validateTextMarkup } from './ophx-markup.js'
 
-/** Default version for new archives. */
-export const OPHX_SPEC_VERSION = '0.2.0'
+export const OPHX_SPEC_VERSION_020 = '0.2.0'
 export const OPHX_SPEC_VERSION_030 = '0.3.0'
 export const OPHX_SPEC_VERSION_046 = '0.4.6'
 export const OPHX_SPEC_VERSION_047 = '0.4.7'
 
-const supportedVersions = new Set([OPHX_SPEC_VERSION, OPHX_SPEC_VERSION_030, OPHX_SPEC_VERSION_046, OPHX_SPEC_VERSION_047])
+/** Default version for new archives. */
+export const OPHX_SPEC_VERSION = OPHX_SPEC_VERSION_047
+
+const supportedVersions = new Set([OPHX_SPEC_VERSION_020, OPHX_SPEC_VERSION_030, OPHX_SPEC_VERSION_046, OPHX_SPEC_VERSION_047])
 
 /** Read properties without rewriting unknown XML elements or losing repeated keys. */
 export function readOphxMetadata(xml: string) {
@@ -93,13 +95,13 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   webp: 'image/webp',
 }
 
-/** Creates a versioned archive, defaulting to 0.2.0. */
+/** Creates a versioned archive, defaulting to 0.4.7. */
 export async function exportOphx(html: string, options: OphxExportOptions = {}): Promise<Blob> {
   const version = options.specVersion ?? OPHX_SPEC_VERSION
   if (!supportedVersions.has(version)) {
     throw new Error(`OPHX: неподдерживаемая версия экспорта «${version}»`)
   }
-  const metaXml = options.metaXml ?? (version !== OPHX_SPEC_VERSION ? '<metadata/>' : undefined)
+  const metaXml = options.metaXml ?? (version !== OPHX_SPEC_VERSION_020 ? '<metadata/>' : undefined)
   if (metaXml !== undefined) readOphxMetadata(metaXml)
   const document = new DOMParser().parseFromString(html, 'text/html')
   validateOphx20Fields(document)
@@ -107,7 +109,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     throw new Error('OPHX: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
   }
   validateOphx20BodyEditable(document)
-  checkSectionAttributes(document, version === OPHX_SPEC_VERSION ? 'legacy' : 'modern')
+  checkSectionAttributes(document, version === OPHX_SPEC_VERSION_020 ? 'legacy' : 'modern')
   if (version === OPHX_SPEC_VERSION_047) {
     normalizeTableMarkup(document, 'export047')
     validateTextMarkup(document, true)
@@ -210,7 +212,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
 
   const styles = normalizeStyles(options.styles ?? {})
   // The desktop editor creates a style only when the archive has no CSS files at all.
-  if (version !== OPHX_SPEC_VERSION && !Object.keys(styles).length) {
+  if (version !== OPHX_SPEC_VERSION_020 && !Object.keys(styles).length) {
     Object.assign(styles, defaultDocumentStyles())
   }
   const activeStylesheet = resolveActiveStylesheet(options.activeStylesheet, Object.keys(styles))
@@ -466,12 +468,12 @@ function parseManifestVersion(xml: string): string {
 
   const major = Number(match[1])
   const minor = Number(match[2])
-  const [editorMajor, editorMinor] = OPHX_SPEC_VERSION.split('.').map(Number)
-  // Compatible with the same major and any minor up to the editor's own; a newer document is rejected.
-  if (major > editorMajor || minor > editorMinor) {
+  const [legacyMajor, legacyMinor] = OPHX_SPEC_VERSION_020.split('.').map(Number)
+  // Only the legacy 0.2 reader accepts earlier revisions implicitly.
+  if (major > legacyMajor || minor > legacyMinor) {
     throw new Error(`Версия документа «${version}» не соответствует версии редактора OPHX Editor ${Array.from(supportedVersions).join(' / ')}`)
   }
-  return OPHX_SPEC_VERSION
+  return OPHX_SPEC_VERSION_020
 }
 
 function preferredFilename(file: Blob, fallback: string): string {

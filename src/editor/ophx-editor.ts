@@ -110,7 +110,7 @@ export interface OphxSetContentOptions {
   emitUpdate?: boolean
 }
 
-/** Version of the OphxEditor event API. Not to be confused with OPHX_SPEC_VERSION ('0.2.0'). */
+/** Version of the OphxEditor event API. Not to be confused with OPHX_SPEC_VERSION ('0.4.7'). */
 export const OPHX_API_VERSION = 1
 
 export type OphxChangeOrigin = 'user' | 'api' | 'undo' | 'redo'

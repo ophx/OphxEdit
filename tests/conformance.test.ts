@@ -36,19 +36,20 @@ describe('independent OPHX 0.2.0 fixtures', () => {
     const file = toOphxFile(new Blob([zipBytes], { type: 'application/zip' }), 'example.ophx')
 
     const doc = await importOphx(file)
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe('0.2.0')
     expect(doc.activeStylesheet).toBe('default.css')
     expect(doc.styles['default.css']).toBe('body { color: #111; }')
     expect(doc.assets).toHaveProperty('image-1.png')
 
     const blob = await exportOphx(doc.html, {
+      specVersion: doc.specVersion,
       filename: 'example',
       styles: doc.styles,
       activeStylesheet: doc.activeStylesheet,
       assets: doc.assets,
     })
     const reimported = await importOphx(toOphxFile(blob, 'example.ophx'))
-    expect(reimported.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(reimported.specVersion).toBe('0.2.0')
     expect(reimported.styles['default.css']).toBe('body { color: #111; }')
     expect(reimported.assets).toHaveProperty('image-1.png')
   })
@@ -114,7 +115,7 @@ describe('additional and unknown files', () => {
       { name: 'data.bin', content: new Uint8Array([1, 2, 3]) },
     ])
     const doc = await importOphx(toOphxFile(zip, 'a.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe('0.2.0')
 
     const blob = await exportOphx(doc.html, { filename: 'a' })
     const names = (await listLocalEntries(blob)).map((entry) => entry.name)
@@ -124,7 +125,7 @@ describe('additional and unknown files', () => {
 
 describe('producer conformance', () => {
   it('emits a valid OPHX 0.2.0 document.html and 0.2.0 manifest', async () => {
-    const blob = await exportOphx('<p>Hi</p>', { filename: 'doc', title: 'Title' })
+    const blob = await exportOphx('<p>Hi</p>', { specVersion: '0.2.0', filename: 'doc', title: 'Title' })
     const manifest = await readZipEntryText(blob, 'ophx.xml')
     expect(manifest).toContain('version="0.2.0"')
     expect(manifest).not.toContain('0.4.1')

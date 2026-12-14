@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import { exportOphx, importOphx, OPHX_SPEC_VERSION } from '../src/editor/ophx-archive.js'
+import { exportOphx, importOphx, OPHX_SPEC_VERSION_020 } from '../src/editor/ophx-archive.js'
 import { createZip, toOphxFile } from './helpers/zip.js'
 import {
   findCDEntry,
@@ -25,9 +25,9 @@ async function validOphx20Bytes(): Promise<Uint8Array> {
 
 describe('OPHX 0.2.0 ZIP validation (positive)', () => {
   it('accepts an archive produced by exportOphx()', async () => {
-    const blob = await exportOphx('<h1>Hello</h1>', { filename: 'agreement' })
+    const blob = await exportOphx('<h1>Hello</h1>', { specVersion: '0.2.0', filename: 'agreement' })
     const doc = await importOphx(toOphxFile(blob, 'agreement.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
     expect(doc.html).toContain('<h1>Hello</h1>')
   })
 
@@ -38,7 +38,7 @@ describe('OPHX 0.2.0 ZIP validation (positive)', () => {
       { name: 'document.html', content: HTML, method: 'DEFLATE' },
     ])
     const doc = await importOphx(toOphxFile(zip, 'a.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
   })
 
   it('ignores ZIP-signature-like bytes inside a resource', async () => {
@@ -50,7 +50,7 @@ describe('OPHX 0.2.0 ZIP validation (positive)', () => {
       { name: 'data.bin', content: resource },
     ])
     const doc = await importOphx(toOphxFile(zip, 'a.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
   })
 
   it('accepts a valid ZIP comment', async () => {
@@ -60,7 +60,7 @@ describe('OPHX 0.2.0 ZIP validation (positive)', () => {
     zip.file('document.html', HTML)
     const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip', comment: 'hello' })
     const doc = await importOphx(toOphxFile(blob, 'a.ophx'))
-    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION)
+    expect(doc.specVersion).toBe(OPHX_SPEC_VERSION_020)
     expect(doc.html).toContain('<h1>Hello</h1>')
   })
 })
