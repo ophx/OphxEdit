@@ -1,0 +1,98 @@
+import { afterEach, expect, it } from 'vitest'
+import { OphxEditor } from '../src/editor/ophx-editor.js'
+
+const instances: OphxEditor[] = []
+function create(content = '<p>Text</p>', toolbar = true) {
+  const host = document.body.appendChild(document.createElement('div'))
+  const element = document.body.appendChild(document.createElement('div'))
+  const instance = new OphxEditor({ toolbar: toolbar ? host : undefined, element, content, editableStorageKey: null })
+  instances.push(instance)
+  const editor = instance.editor
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  return { instance, editor, root: editor.view.dom, search: host.querySelector<HTMLInputElement>('input[type=search]')! }
+}
+afterEach(() => {
+  for (const instance of instances.splice(0)) instance.destroy()
+  document.body.replaceChildren()
+})
+
+function press(target: HTMLElement, key: string, extra: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })
+  target.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+it.each([['b', 'strong'], ['i', 'em'], ['u', 'u'], ['d', 'del']])('toggles Ctrl+%s without a toolbar', (key, tag) => {
+  const { root, editor } = create(undefined, false)
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  expect(press(root, key, { ctrlKey: true })).toBe(true)
+  expect(editor.getHTML()).toContain(`<${tag}>Text</${tag}>`)
+  press(root, key, { ctrlKey: true })
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+})
+
+it('searches across mark boundaries and cycles in both directions without changing text', () => {
+  const { root, editor, search, instance } = create('<p>Te<strong>xt</strong></p><p>TEXT</p>')
+  const before = editor.getHTML()
+  expect(press(root, 'f', { ctrlKey: true })).toBe(true)
+  expect(document.activeElement).toBe(search)
+  search.value = 'text'
+  search.dispatchEvent(new Event('input'))
+  const current = () => Array.from(root.querySelectorAll('.ophx-search-current'), node => node.textContent).join('')
+  press(search, 'Enter')
+  expect(current()).toBe('Text')
+  press(search, 'Enter')
+  expect(current()).toBe('TEXT')
+  press(search, 'Enter')
+  expect(current()).toBe('Text')
+  press(search, 'Enter', { shiftKey: true })
+  expect(current()).toBe('TEXT')
+  press(search, 'Escape')
+  expect(root.querySelector('.ophx-search-match')).toBeNull()
+  expect(document.activeElement).toBe(root)
+  expect(editor.getHTML()).toBe(before)
+  expect(instance.isDirty).toBe(false)
+})
+
+it('scopes find to its editor in view and fill modes and supports Russian layouts', () => {
+  const a = create()
+  const b = create()
+  for (const mode of ['view', 'fill'] as const) {
+    b.instance.setMode(mode)
+    expect(press(b.root, 'а', { metaKey: true, code: 'KeyF' })).toBe(true)
+    expect(document.activeElement).toBe(b.search)
+    b.search.value = 'Text'
+    b.search.dispatchEvent(new Event('input'))
+    press(b.search, 'Enter')
+    expect(b.root.querySelector('.ophx-search-current')).not.toBeNull()
+    expect(a.root.querySelector('.ophx-search-match')).toBeNull()
+  }
+  expect(press(create(undefined, false).root, 'f', { ctrlKey: true })).toBe(false)
+})
+
+it.each(['Enter', 'Space'])('converts an isolated -- with %s into a separator and paragraph', key => {
+  const { root, editor } = create('<p>--</p><p>Next</p>')
+  editor.commands.setTextSelection(3)
+  if (key === 'Enter') press(root, 'Enter')
+  else editor.view.someProp('handleTextInput', fn => fn(editor.view, 3, 3, ' ', () => editor.state.tr))
+  expect(editor.getHTML()).toBe('<hr><p></p><p>Next</p>')
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe('<p>--</p><p>Next</p>')
+})
+
+it('removes an existing semantic underline with Ctrl+U', () => {
+  const { root, editor } = create('<p><ins>Text</ins></p>')
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  press(root, 'u', { ctrlKey: true })
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+})
+
+it('does not convert -- inside prose or technical text', () => {
+  const { root, editor } = create('<p>Word--</p><pre>--</pre>')
+  editor.commands.setTextSelection(7)
+  press(root, 'Enter')
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+  press(root, 'Enter')
+  expect(editor.getHTML()).not.toContain('<hr>')
+})

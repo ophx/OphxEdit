@@ -195,6 +195,7 @@
 }
 .ophx-editor-surface .ophx-collapsed-content { display: none; }
 .ophx-editor-surface .ophx-search-match { background: #ffe580; border-radius: 2px; }
+.ophx-editor-surface .ophx-search-current { background: #ffac48; color: #242733; }
 .ophx-editor-surface .is-empty::before { content: attr(data-placeholder); color: #a4a8b3; float: left; height: 0; pointer-events: none; }
 
 /* Headings are flex containers, where `float` is ignored: the placeholder becomes a flex item

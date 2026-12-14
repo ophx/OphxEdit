@@ -19,6 +19,7 @@ export function editorShortcuts(doc: Document, t: OphxLocale['toolbar']) {
   add('bold', t.bold, 'B')
   add('italic', t.italic, 'I')
   add('underline', t.underline, 'U')
+  add('del', t.deletedText!, 'D')
   add('strike', t.strike, 'S', 'Shift')
   add('code', t.inlineCode ?? 'code', 'E')
   add('bullet', t.bulletList, '8', 'Shift')
@@ -30,5 +31,6 @@ export function editorShortcuts(doc: Document, t: OphxLocale['toolbar']) {
   add('pre', t.technicalText ?? 'pre', 'C', 'Alt')
   add('undo', t.undo, 'Z')
   add('redo', t.redo, 'Z', 'Shift')
+  add('search', t.searchLabel, 'F')
   return shortcuts
 }

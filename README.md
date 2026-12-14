@@ -482,6 +482,12 @@ Drag across a rectangle of cells and choose **Merge cells** on the floating tabl
 
 A merge must stay within the header or body group. Custom toolbars can use `editor.editor.can().mergeCells()`, `editor.editor.commands.mergeCells()` and the corresponding `splitCell()` methods. After reopening, the editor uses unmerged rows to recover column widths. If no individual widths remain, it divides the merged width evenly.
 
+## Keyboard shortcuts and search
+
+Use Ctrl+B/I/U for bold, italic and underline. Ctrl+D toggles the deletion mark (`<del>`). Type `--` in an empty paragraph and press Space or Enter to insert a horizontal rule.
+
+Ctrl+F focuses the built-in toolbar search in the current editor. Enter jumps to the next match, Shift+Enter to the previous one, and Esc clears the highlights and returns focus to the document. Without the toolbar, the host handles Ctrl+F. On macOS use ⌘ instead of Ctrl.
+
 ## Technical text and inline formatting
 
 Hover over a toolbar button or a text style to see its keyboard shortcut, where available. The **Keys** tab lists the same shortcuts. macOS uses ⌘, ⇧ and ⌥. Windows and Linux use Ctrl, Shift and Alt.

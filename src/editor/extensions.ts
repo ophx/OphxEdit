@@ -515,6 +515,13 @@ export const OphxHgroup = Node.create({
 /** <ins> semantic "inserted" inline mark. */
 export const OphxIns = Mark.create({
   name: 'ins',
+  addKeyboardShortcuts() {
+    // Match the toolbar when reopening an OPHX 0.4.7 underline.
+    return {
+      'Mod-u': () => canEditStructure(this.editor) && this.editor.isActive('ins') &&
+        this.editor.commands.unsetMark('ins'),
+    }
+  },
   parseHTML() {
     return [{ tag: 'ins' }]
   },
@@ -553,6 +560,15 @@ export const OphxStrike = Mark.create({
 /** Semantic <del> "deleted" mark, serialized as <del> (separate from <s>). */
 export const OphxDelete = Mark.create({
   name: 'del',
+  addKeyboardShortcuts() {
+    return {
+      'Mod-d': () => {
+        if (!canEditStructure(this.editor) || this.editor.isActive('codeBlock')) return false
+        if (this.editor.isActive('strike')) return this.editor.commands.unsetMark('strike')
+        return this.editor.commands.toggleMark('del')
+      },
+    }
+  },
   parseHTML() {
     return [{ tag: 'del' }]
   },
@@ -749,13 +765,15 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
   },
 })
 
-const searchKey = new PluginKey<DecorationSet>('ophxTextSearch')
+type SearchResult = { decorations: DecorationSet; matches: Decoration[]; active: number }
+const searchKey = new PluginKey<SearchResult>('ophxTextSearch')
 type SearchStorage = { query: string }
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     ophxSearch: {
       setSearchQuery: (query: string) => ReturnType
+      stepSearch: (direction: 1 | -1) => ReturnType
     }
   }
 }
@@ -767,10 +785,14 @@ export const TextSearch = Extension.create< SearchStorage >({
   },
   addCommands() {
     return {
+      stepSearch: direction => ({ state, tr, dispatch }) => {
+        if (!searchKey.getState(state)?.matches.length) return false
+        if (dispatch) tr.setMeta(searchKey, direction)
+        return true
+      },
       setSearchQuery:
         (query: string) =>
         ({ tr, dispatch }) => {
-          this.storage.query = query
           dispatch?.(tr.setMeta(searchKey, query))
           return true
         },
@@ -779,59 +801,87 @@ export const TextSearch = Extension.create< SearchStorage >({
   addProseMirrorPlugins() {
     const extension = this
     return [
-      new Plugin<DecorationSet>({
+      new Plugin<SearchResult>({
         key: searchKey,
         state: {
-          init: (_, state) => createSearchDecorations(state.doc, extension.storage.query),
-          apply: (transaction, decorations, _oldState, newState) => {
-            const query = transaction.getMeta(searchKey) as string | undefined
-            if (query !== undefined) extension.storage.query = query
-            if (!transaction.docChanged && query === undefined) return decorations
-            return createSearchDecorations(newState.doc, extension.storage.query)
+          init: (_, state) => searchDocument(state.doc, extension.storage.query),
+          apply: (transaction, result, _oldState, newState) => {
+            const action = transaction.getMeta(searchKey) as string | number | undefined
+            if (typeof action === 'string') extension.storage.query = action
+            if (transaction.docChanged || typeof action === 'string') {
+              return searchDocument(newState.doc, extension.storage.query)
+            }
+            if (!action || !result.matches.length) return result
+            const { matches, active, decorations } = result
+            const next = ((active < 0 && action < 0 ? 0 : active) + action + matches.length) % matches.length
+            const { from, to } = matches[next]
+            const highlight = Decoration.inline(from, to, { class: 'ophx-search-current' }, { current: true })
+            const clean = decorations.remove(decorations.find(undefined, undefined, spec => spec.current))
+            return { matches, active: next, decorations: clean.add(newState.doc, [highlight]) }
           },
         },
         props: {
-          decorations(state) {
-            return searchKey.getState(state)
-          },
+          decorations: state => searchKey.getState(state)?.decorations,
         },
       }),
     ]
   },
 })
 
-function createSearchDecorations(doc: Parameters<typeof DecorationSet.create>[0], query: string) {
-  if (!query.trim()) return DecorationSet.empty
-  const decorations: Decoration[] = []
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const matcher = new RegExp(escaped, 'gi')
-  doc.descendants((node, position) => {
-    if (!node.isText || !node.text) return
-    matcher.lastIndex = 0
-    for (const match of node.text.matchAll(matcher)) {
-      if (match.index === undefined) continue
-      decorations.push(
-        Decoration.inline(position + match.index, position + match.index + match[0].length, {
-          class: 'ophx-search-match',
-        }),
-      )
+function searchDocument(doc: ProseMirrorNode, query: string): SearchResult {
+  const matches: Decoration[] = []
+  if (!query.trim()) return { matches, active: -1, decorations: DecorationSet.empty }
+  const matcher = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  // Adjacent text nodes can carry different marks within a single word.
+  let start = 0
+  let text = ''
+  function flush() {
+    for (const match of text.matchAll(matcher)) {
+      const from = start + match.index
+      matches.push(Decoration.inline(from, from + match[0].length, { class: 'ophx-search-match' }))
     }
+    text = ''
+  }
+  doc.descendants((node, pos) => {
+    if (!node.isText) return
+    if (pos !== start + text.length) flush()
+    if (!text) start = pos
+    text += node.text
   })
-  return DecorationSet.create(doc, decorations)
+  flush()
+  return { matches, active: -1, decorations: DecorationSet.create(doc, matches.slice()) }
+}
+
+function insertSeparator(view: EditorView) {
+  const { selection, schema, tr } = view.state
+  const { $from } = selection
+  if (!schema.nodes.horizontalRule || !selection.empty || $from.parent.type !== schema.nodes.paragraph ||
+      $from.parent.textContent !== '--' || $from.parentOffset !== 2 || $from.parent.content.size !== 2) return false
+  const parent = $from.node(-1)
+  const index = $from.index(-1)
+  if (!parent.canReplaceWith(index, index + 1, schema.nodes.horizontalRule)) return false
+  const pos = $from.before()
+  tr.replaceWith(pos, $from.after(), [schema.nodes.horizontalRule.create(), schema.nodes.paragraph.create()])
+  tr.setSelection(TextSelection.create(tr.doc, pos + 2))
+  view.dispatch(tr.scrollIntoView())
+  return true
 }
 
 export const WysiwymRules = Extension.create({
   name: 'ophxWysiwymRules',
   addProseMirrorPlugins() {
+    const editor = this.editor
     return [
       new Plugin({
         props: {
           handleTextInput(view, from, _to, text) {
             if (text !== ' ') return false
+            if (canEditStructure(editor) && insertSeparator(view)) return true
             return /\s/.test(view.state.doc.textBetween(Math.max(0, from - 1), from))
           },
           handleKeyDown(view, event) {
-            if (event.key !== 'Enter' || event.shiftKey) return false
+            if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return false
+            if (!event.altKey && !event.ctrlKey && !event.metaKey && canEditStructure(editor) && insertSeparator(view)) return true
             const { $from } = view.state.selection
             if (!$from.parent.isTextblock || $from.parent.content.size !== 0 || $from.depth === 0) return false
             const index = $from.index($from.depth - 1)

@@ -41,6 +41,8 @@ export interface OphxLocale {
     styleHeading: string
     history: string
     search: string
+    deletedText?: string
+    separator?: string
     searchLabel: string
     tablePopover: string
     rows: string
@@ -210,6 +212,8 @@ export const ophxEnLocale: OphxLocale = {
     styleHeading: 'Heading {level}',
     history: 'Edit history',
     search: 'Search…',
+    deletedText: 'Mark as deleted',
+    separator: 'Separator',
     searchLabel: 'Search text',
     tablePopover: 'Create table',
     rows: 'Rows',
@@ -374,6 +378,8 @@ export const ophxRuLocale: OphxLocale = {
     styleHeading: 'Заголовок {level}',
     history: 'История изменений',
     search: 'Поиск…',
+    deletedText: 'Пометить как удалённое',
+    separator: 'Разделитель',
     searchLabel: 'Поиск по тексту',
     tablePopover: 'Создать таблицу',
     rows: 'Строки',

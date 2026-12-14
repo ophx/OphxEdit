@@ -370,6 +370,11 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     li.append(label, kbd)
     keysList.append(li)
   }
+  const separator = ownerDocument.createElement('li')
+  const sequence = ownerDocument.createElement('kbd')
+  sequence.textContent = '-- ↵'
+  separator.append(locale.toolbar.separator!, sequence)
+  keysList.append(separator)
   keysPane.append(keysList)
 
   let activeTab: PanelTab = 'structure'

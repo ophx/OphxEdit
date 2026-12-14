@@ -78,7 +78,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   // Popovers must live in the same tree as the toolbar, otherwise they stay unstyled inside a shadow root.
   const ownerDocument = host.ownerDocument
   const shortcuts = editorShortcuts(ownerDocument, locale.toolbar)
-  function describe(button: HTMLButtonElement, action: string, fallback: string) {
+  function describe(button: HTMLElement, action: string, fallback: string) {
     const shortcut = shortcuts.get(action)
     button.title = shortcut ? `${shortcut.label} (${shortcut.keys})` : fallback
     button.setAttribute('aria-label', shortcut?.label ?? fallback)
@@ -243,13 +243,29 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   search.type = 'search'
   search.className = 'ophx-toolbar__search'
   search.placeholder = locale.toolbar.search
-  search.setAttribute('aria-label', locale.toolbar.searchLabel)
+  describe(search, 'search', locale.toolbar.searchLabel)
+  const focusSearch = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey ||
+        !(event.ctrlKey || event.metaKey) || (event.code !== 'KeyF' && event.key.toLowerCase() !== 'f')) return
+    event.preventDefault()
+    search.focus()
+    search.select()
+  }
+  editor.view.dom.addEventListener('keydown', focusSearch, true)
+  host.addEventListener('keydown', focusSearch)
   search.addEventListener('input', () => editor.commands.setSearchQuery(search.value))
   search.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
+    if (event.isComposing) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (editor.commands.stepSearch(event.shiftKey ? -1 : 1)) {
+        editor.view.dom.querySelector('.ophx-search-current')?.scrollIntoView?.({ block: 'center', inline: 'nearest' })
+      }
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
       search.value = ''
       editor.commands.setSearchQuery('')
-      editor.commands.focus()
+      editor.view.focus()
     }
   })
   tools.prepend(search)
@@ -1064,6 +1080,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   editor.view.dom.addEventListener('ophx:editablechange', refresh)
   refresh()
   return () => {
+    editor.view.dom.removeEventListener('keydown', focusSearch, true)
+    host.removeEventListener('keydown', focusSearch)
     editor.off('transaction', handleTransaction)
     editor.off('selectionUpdate', handleSelectionUpdate)
     editor.view.dom.removeEventListener('ophx:editablechange', refresh)
