@@ -24,3 +24,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local development notes
+/docs/ROADMAP.md
+/docs/PARITY.md
+/docs/ARCHITECTURE.md

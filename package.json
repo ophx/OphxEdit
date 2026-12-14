@@ -36,6 +36,8 @@
   "unpkg": "./dist/ophx-editor.iife.js",
   "jsdelivr": "./dist/ophx-editor.iife.js",
   "sideEffects": [
+    "./src/demo.ts",
+    "./src/index.ts",
     "**/*.css"
   ],
   "publishConfig": {
