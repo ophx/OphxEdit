@@ -372,6 +372,7 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 | `element` | `HTMLElement \| string` | — | Document container (required). |
 | `toolbar` | `HTMLElement \| string` | — | Container for the built-in toolbar. |
 | `toolbarOptions` | `ToolbarOptions` | — | Toolbar options (e.g. `onInsertImage`). |
+| `contextMenu` | `boolean` | `true` | Enable the table context menu in edit mode. |
 | `content` | `string \| JSON` | `'<p></p>'` | Initial content. |
 | `placeholder` | `string` | locale default | Placeholder for an empty document. |
 | `mode` | `'edit' \| 'fill' \| 'view'` | `'edit'` | Initial mode when none is stored. |
@@ -428,6 +429,12 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 Place the caret in any cell and select **Header row** in the floating toolbar. The first row becomes the table header and is saved in `thead`. Clear the checkbox to move the row back to `tbody`. Custom toolbars can call `editor.editor.commands.toggleHeaderRow()`.
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
+
+## Table context menu
+
+Right-click a cell or press Shift+F10 to edit rows, columns and headers, merge or split cells, or use the clipboard. Right-clicking inside a selected range keeps the selection. Use the arrow keys to navigate and Esc to close. The menu works without a toolbar. Set `contextMenu: false` to keep the native menu.
+
+Clipboard access depends on browser or WebView permissions. Text-only clipboard access loses formatting. A failed clipboard write leaves the selection intact.
 
 ## Merge and split cells
 

@@ -1,3 +1,4 @@
+import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
 import { OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
 import { VideoPreview } from './video-preview.js'
@@ -57,6 +58,8 @@ export interface OphxEditorOptions {
    * automatically and removed by destroy().
    */
   toolbar?: HTMLElement | string
+  /** Set to false to retain the host context menu inside editable tables. */
+  contextMenu?: boolean
   /** Options for the built-in toolbar, e.g. a custom image upload handler. */
   toolbarOptions?: ToolbarOptions
   /**
@@ -138,7 +141,8 @@ function resolveElement(target: HTMLElement | string, option: string): HTMLEleme
 /** Shadow root when the container lives inside one, otherwise the document body. */
 function defaultPopoverContainer(element: HTMLElement): ShadowRoot | HTMLElement {
   const root = element.getRootNode()
-  return root instanceof ShadowRoot ? root : element.ownerDocument.body
+  const Shadow = element.ownerDocument.defaultView?.ShadowRoot
+  return Shadow && root instanceof Shadow ? root : element.ownerDocument.body
 }
 
 const DEFAULT_EDITABLE_STORAGE_KEY = 'ophx-editor-editable'
@@ -150,6 +154,7 @@ export class OphxEditor {
   private archiveDefaults: OphxExportOptions | null = null
   private readonly editableStorageKey: string | null
   private readonly unmountTablePrinting: () => void
+  private readonly unmountTableMenu?: () => void
   private unmountToolbar: (() => void) | null = null
   private unmountPanel: (() => void) | null = null
   private readonly locale: OphxLocale
@@ -273,8 +278,12 @@ export class OphxEditor {
     })
     this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
+    const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
+    if (options.contextMenu !== false) {
+      this.unmountTableMenu = mountTableMenu(this.editor, popoverContainer, this.locale,
+        message => this.emitError('runtime', 'CLIPBOARD_UNAVAILABLE', message))
+    }
     if (options.toolbar) {
-      const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
       this.unmountToolbar = mountToolbar(
         resolveElement(options.toolbar, 'toolbar'),
         this.editor,
@@ -649,6 +658,7 @@ export class OphxEditor {
 
   destroy(): void {
     if (this.destroyed) return
+    this.unmountTableMenu?.()
     this.unmountTablePrinting()
     this.unmountToolbar?.()
     this.unmountToolbar = null

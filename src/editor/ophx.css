@@ -866,3 +866,45 @@
   .ophx-editor-surface thead { display: table-header-group; break-inside: avoid; }
   .ophx-editor-surface tr { break-inside: avoid; }
 }
+
+.ophx-table-menu {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  width: min(250px, calc(100vw - 12px));
+  max-height: calc(100vh - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid #dfe3ed;
+  border-radius: 10px;
+  background: #fff;
+  color: #24262d;
+  box-shadow: 0 8px 26px rgb(23 39 63 / 17%);
+  font: 13px/1.35 system-ui, sans-serif;
+}
+.ophx-table-menu__group {
+  padding: 6px 10px 4px;
+  color: #667187;
+  font-size: 11px;
+  font-weight: 650;
+}
+.ophx-table-menu__group:not(:first-child) { border-top: 1px solid #e6eaf0; margin-top: 4px; }
+.ophx-table-menu button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px 6px 28px;
+  position: relative;
+  text-align: left;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ophx-table-menu button[aria-checked="true"]::before { content: "✓"; position: absolute; left: 10px; }
+.ophx-table-menu button[data-command="deleteTable"] { color: #ad3636; }
+.ophx-table-menu button:disabled { color: #a0a9b8; cursor: default; }
+.ophx-table-menu button:enabled:hover, .ophx-table-menu button:focus-visible { background: #eaf3ff; outline: none; }
+@media print { .ophx-table-menu { display: none; } }

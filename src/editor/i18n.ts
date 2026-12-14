@@ -48,6 +48,16 @@ export interface OphxLocale {
     repeatHeader?: string
     insertTable: string
     tableActions: string
+    editGroup?: string
+    tableGroup?: string
+    cellsGroup?: string
+    cut?: string
+    copy?: string
+    paste?: string
+    addRowBefore?: string
+    addColumnBefore?: string
+    deleteTable?: string
+    clipboardUnavailable?: string
     addRow: string
     deleteRow: string
     addColumn: string
@@ -160,6 +170,16 @@ export const ophxEnLocale: OphxLocale = {
     repeatHeader: 'Repeat the first row on each printed page',
     insertTable: 'Insert table',
     tableActions: 'Table actions',
+    editGroup: 'Edit',
+    tableGroup: 'Table',
+    cellsGroup: 'Cells',
+    cut: 'Cut',
+    copy: 'Copy',
+    paste: 'Paste',
+    addRowBefore: 'Add row above',
+    addColumnBefore: 'Add column to the left',
+    deleteTable: 'Delete table',
+    clipboardUnavailable: 'Clipboard access failed. Try the keyboard shortcut.',
     addRow: 'Add row below',
     deleteRow: 'Delete row',
     addColumn: 'Add column to the right',
@@ -267,6 +287,16 @@ export const ophxRuLocale: OphxLocale = {
     repeatHeader: 'Повторять первую строку на каждой странице при печати',
     insertTable: 'Вставить таблицу',
     tableActions: 'Действия с таблицей',
+    editGroup: 'Правка',
+    tableGroup: 'Таблица',
+    cellsGroup: 'Ячейки',
+    cut: 'Вырезать',
+    copy: 'Копировать',
+    paste: 'Вставить',
+    addRowBefore: 'Добавить строку выше',
+    addColumnBefore: 'Добавить столбец слева',
+    deleteTable: 'Удалить таблицу',
+    clipboardUnavailable: 'Нет доступа к буферу обмена. Попробуйте сочетание клавиш.',
     addRow: 'Добавить строку ниже',
     deleteRow: 'Удалить строку',
     addColumn: 'Добавить столбец справа',
