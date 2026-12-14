@@ -17,6 +17,7 @@ export {
   type OphxErrorOperation,
 } from './editor/ophx-editor.js'
 export { mountToolbar, type ToolbarOptions } from './editor/toolbar.js'
+export { mountPanel, type PanelOptions } from './editor/panel.js'
 export { installOphxStyles, ophxStyles, type InstallOphxStylesOptions } from './editor/styles.js'
 export { ophxEnLocale, ophxRuLocale, resolveLocale, format, type DeepPartial, type OphxLocale, type OphxLocaleCode } from './editor/i18n.js'
 export {

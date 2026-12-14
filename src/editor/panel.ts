@@ -1,0 +1,251 @@
+import type { Editor } from '@tiptap/core'
+import { resolveLocale, type DeepPartial, type OphxLocale, type OphxLocaleCode } from './i18n.js'
+
+export interface PanelOptions {
+  /** Built-in locale ('ru' | 'en') or a resolved `OphxLocale` object. Defaults to 'en'. */
+  locale?: OphxLocaleCode | OphxLocale
+  /** Override individual strings or supply a full custom locale. */
+  translations?: DeepPartial<OphxLocale>
+}
+
+type PanelTab = 'structure' | 'props' | 'glossary' | 'keys'
+
+const ICONS: Record<PanelTab, string> = {
+  structure:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/></svg>',
+  props:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>',
+  glossary:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-1.8-1.3-4-2-6.5-2C4.7 4 4 4.6 4 5.4v12.2c0 .8.7 1.2 1.5 1 2.2-.6 4.4.1 6.5 1.4"/><path d="M12 6c1.8-1.3 4-2 6.5-2 .8 0 1.5.6 1.5 1.4v12.2c0 .8-.7 1.2-1.5 1-2.2-.6-4.4.1-6.5 1.4V6z"/></svg>',
+  keys:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6" y2="10.01"/><line x1="10" y1="10" x2="10" y2="10.01"/><line x1="14" y1="10" x2="14" y2="10.01"/><line x1="18" y1="10" x2="18" y2="10.01"/><line x1="8" y1="14" x2="16" y2="14"/></svg>',
+}
+
+const CHEVRON_RIGHT =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>'
+const CHEVRON_LEFT =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>'
+
+/**
+ * Mounts an optional side panel (document structure, properties, glossary and editing-keys
+ * reference) next to the editor. Collapsible: when collapsed only the icon rail stays visible,
+ * and clicking an icon expands the panel and activates the tab. Consumers can provide their own
+ * UI instead.
+ */
+export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOptions = {}): () => void {
+  const locale = resolveLocale(options.locale, options.translations)
+  const ownerDocument = host.ownerDocument
+
+  host.classList.add('ophx-panel')
+  host.replaceChildren()
+
+  const TABS: { id: PanelTab; title: string; icon: string }[] = [
+    { id: 'structure', title: locale.panel.contents, icon: ICONS.structure },
+    { id: 'props', title: locale.panel.properties, icon: ICONS.props },
+    { id: 'glossary', title: locale.panel.glossary, icon: ICONS.glossary },
+    { id: 'keys', title: locale.panel.keys, icon: ICONS.keys },
+  ]
+
+  const header = ownerDocument.createElement('div')
+  header.className = 'ophx-panel__header'
+
+  const toggle = ownerDocument.createElement('button')
+  toggle.type = 'button'
+  toggle.className = 'ophx-panel__toggle'
+  toggle.title = locale.panel.collapse
+  toggle.setAttribute('aria-label', locale.panel.collapse)
+  toggle.setAttribute('aria-expanded', 'true')
+  toggle.innerHTML = CHEVRON_RIGHT
+  header.append(toggle)
+
+  const tabButtons = new Map<PanelTab, HTMLButtonElement>()
+  for (const tab of TABS) {
+    const button = ownerDocument.createElement('button')
+    button.type = 'button'
+    button.className = 'ophx-panel__tab'
+    button.dataset.tab = tab.id
+    button.title = tab.title
+    button.setAttribute('aria-label', tab.title)
+    button.setAttribute('role', 'tab')
+    button.setAttribute('aria-selected', 'false')
+    button.innerHTML = tab.icon
+    header.append(button)
+    tabButtons.set(tab.id, button)
+  }
+
+  host.append(header)
+
+  const body = ownerDocument.createElement('div')
+  body.className = 'ophx-panel__body'
+  host.append(body)
+
+  const structurePane = ownerDocument.createElement('div')
+  structurePane.className = 'ophx-panel__pane'
+  structurePane.dataset.pane = 'structure'
+  body.append(structurePane)
+
+  const propsPane = ownerDocument.createElement('div')
+  propsPane.className = 'ophx-panel__pane'
+  propsPane.dataset.pane = 'props'
+  body.append(propsPane)
+
+  const glossaryPane = ownerDocument.createElement('div')
+  glossaryPane.className = 'ophx-panel__pane'
+  glossaryPane.dataset.pane = 'glossary'
+  body.append(glossaryPane)
+
+  const keysPane = ownerDocument.createElement('div')
+  keysPane.className = 'ophx-panel__pane'
+  keysPane.dataset.pane = 'keys'
+  body.append(keysPane)
+
+  const panes = new Map<PanelTab, HTMLElement>([
+    ['structure', structurePane],
+    ['props', propsPane],
+    ['glossary', glossaryPane],
+    ['keys', keysPane],
+  ])
+
+  // Structure: table of contents built from headings, click jumps to the section.
+  function renderStructure(): void {
+    const items: { level: number; text: string; pos: number }[] = []
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'heading') {
+        const text = node.textContent.trim()
+        if (text) items.push({ level: Number(node.attrs.level) || 2, text, pos })
+      }
+    })
+    structurePane.replaceChildren()
+    if (!items.length) {
+      const empty = ownerDocument.createElement('p')
+      empty.className = 'ophx-panel__empty'
+      empty.textContent = locale.panel.noHeadings
+      structurePane.append(empty)
+      return
+    }
+    for (const item of items) {
+      const button = ownerDocument.createElement('button')
+      button.type = 'button'
+      button.className = 'ophx-panel__heading'
+      button.style.paddingLeft = `${(item.level - 1) * 10 + 8}px`
+      button.textContent = item.text
+      button.addEventListener('click', () => {
+        editor.chain().focus().setTextSelection(item.pos).scrollIntoView().run()
+      })
+      structurePane.append(button)
+    }
+  }
+
+  // Properties: document structure stats (always derivable from the editor).
+  function renderProps(): void {
+    let headings = 0
+    let tables = 0
+    let images = 0
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'heading') headings += 1
+      else if (node.type.name === 'table') tables += 1
+      else if (node.type.name === 'image') images += 1
+    })
+    const words = editor.getText().trim().split(/\s+/).filter(Boolean).length
+
+    propsPane.replaceChildren()
+    const dl = ownerDocument.createElement('dl')
+    dl.className = 'ophx-panel__stats'
+    const rows: [string, number][] = [
+      [locale.panel.statsWords, words],
+      [locale.panel.statsHeadings, headings],
+      [locale.panel.statsTables, tables],
+      [locale.panel.statsImages, images],
+    ]
+    for (const [label, value] of rows) {
+      const row = ownerDocument.createElement('div')
+      row.className = 'ophx-panel__stat'
+      const dt = ownerDocument.createElement('dt')
+      dt.textContent = label
+      const dd = ownerDocument.createElement('dd')
+      dd.textContent = String(value)
+      row.append(dt, dd)
+      dl.append(row)
+    }
+    propsPane.append(dl)
+  }
+
+  // Glossary: placeholder until the glossary feature lands.
+  const glossaryEmpty = ownerDocument.createElement('p')
+  glossaryEmpty.className = 'ophx-panel__empty'
+  glossaryEmpty.textContent = locale.panel.emptyGlossary
+  glossaryPane.append(glossaryEmpty)
+
+  // Keys: reference of the active shortcuts (reuses toolbar strings that already carry hotkeys).
+  const keysList = ownerDocument.createElement('ul')
+  keysList.className = 'ophx-panel__keys'
+  for (const text of [
+    locale.toolbar.bold,
+    locale.toolbar.italic,
+    locale.toolbar.underline,
+    locale.toolbar.strike,
+    locale.toolbar.bulletList,
+    locale.toolbar.orderedList,
+    locale.toolbar.undo,
+    locale.toolbar.redo,
+  ]) {
+    const li = ownerDocument.createElement('li')
+    li.textContent = text
+    keysList.append(li)
+  }
+  keysPane.append(keysList)
+
+  let activeTab: PanelTab = 'structure'
+  let collapsed = false
+
+  function activate(tab: PanelTab): void {
+    activeTab = tab
+    collapsed = false
+    host.dataset.collapsed = 'false'
+    toggle.title = locale.panel.collapse
+    toggle.setAttribute('aria-label', locale.panel.collapse)
+    toggle.setAttribute('aria-expanded', 'true')
+    toggle.innerHTML = CHEVRON_RIGHT
+    for (const [id, button] of tabButtons) {
+      const active = id === tab
+      button.classList.toggle('is-active', active)
+      button.setAttribute('aria-selected', String(active))
+    }
+    for (const [id, pane] of panes) pane.hidden = id !== tab
+    if (tab === 'structure') renderStructure()
+    else if (tab === 'props') renderProps()
+  }
+
+  function collapsePanel(): void {
+    collapsed = true
+    host.dataset.collapsed = 'true'
+    toggle.title = locale.panel.expand
+    toggle.setAttribute('aria-label', locale.panel.expand)
+    toggle.setAttribute('aria-expanded', 'false')
+    toggle.innerHTML = CHEVRON_LEFT
+    for (const pane of panes.values()) pane.hidden = true
+  }
+
+  toggle.addEventListener('click', () => {
+    if (collapsed) activate(activeTab)
+    else collapsePanel()
+  })
+  for (const [id, button] of tabButtons) {
+    button.addEventListener('click', () => activate(id))
+  }
+
+  const refresh = () => {
+    if (collapsed) return
+    if (activeTab === 'structure') renderStructure()
+    else if (activeTab === 'props') renderProps()
+  }
+  editor.on('transaction', refresh)
+
+  activate('structure')
+
+  return () => {
+    editor.off('transaction', refresh)
+    host.classList.remove('ophx-panel')
+    host.replaceChildren()
+  }
+}

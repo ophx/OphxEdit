@@ -82,6 +82,22 @@ export interface OphxLocale {
     expandSection: string
     collapseSection: string
   }
+  panel: {
+    contents: string
+    properties: string
+    glossary: string
+    keys: string
+    expand: string
+    collapse: string
+    noHeadings: string
+    emptyGlossary: string
+    statsWords: string
+    statsHeadings: string
+    statsTables: string
+    statsImages: string
+    keysMarkdown: string
+    keysShortcuts: string
+  }
 }
 
 /** Substitutes `{placeholder}` tokens in a localized string. */
@@ -169,6 +185,22 @@ export const ophxEnLocale: OphxLocale = {
     expandSection: 'Expand section',
     collapseSection: 'Collapse section',
   },
+  panel: {
+    contents: 'Contents',
+    properties: 'Properties',
+    glossary: 'Glossary',
+    keys: 'Keys',
+    expand: 'Expand panel',
+    collapse: 'Collapse panel',
+    noHeadings: 'No headings yet',
+    emptyGlossary: 'The glossary will appear here after the feature is implemented.',
+    statsWords: 'Words',
+    statsHeadings: 'Headings',
+    statsTables: 'Tables',
+    statsImages: 'Images',
+    keysMarkdown: 'Typing',
+    keysShortcuts: 'Shortcuts',
+  },
 }
 
 export const ophxRuLocale: OphxLocale = {
@@ -251,6 +283,22 @@ export const ophxRuLocale: OphxLocale = {
     expandSection: 'Развернуть раздел',
     collapseSection: 'Свернуть раздел',
   },
+  panel: {
+    contents: 'Содержание',
+    properties: 'Свойства',
+    glossary: 'Глоссарий',
+    keys: 'Клавиши',
+    expand: 'Развернуть панель',
+    collapse: 'Свернуть панель',
+    noHeadings: 'Заголовков пока нет',
+    emptyGlossary: 'Глоссарий появится здесь после реализации функции.',
+    statsWords: 'Слов',
+    statsHeadings: 'Заголовков',
+    statsTables: 'Таблиц',
+    statsImages: 'Изображений',
+    keysMarkdown: 'Ввод при печати',
+    keysShortcuts: 'Горячие клавиши',
+  },
 }
 
 /** Deep partial: makes nested object properties optional recursively. */
@@ -266,6 +314,7 @@ export function resolveLocale(
     editor: { ...base.editor, ...translations.editor },
     toolbar: { ...base.toolbar, ...translations.toolbar },
     extensions: { ...base.extensions, ...translations.extensions },
+    panel: { ...base.panel, ...translations.panel },
   }
 }
 

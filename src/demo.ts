@@ -95,7 +95,10 @@ function renderShell(s: DemoStrings): string {
     <main class="main-layout">
       <section class="document-panel" aria-label="${s.document}">
         <div class="document-meta"><span>${s.workArea}</span><span id="word-count"></span></div>
-        <div class="editor-card"><div id="toolbar"></div><div id="editor"></div></div>
+        <div class="editor-card editor-shell">
+          <div class="editor-main"><div id="toolbar"></div><div id="editor"></div></div>
+          <div id="panel"></div>
+        </div>
         <div class="hint-row"><span>${s.hint}</span><span>${s.autosave}</span></div>
       </section>
       <aside class="right-rail">
@@ -178,6 +181,7 @@ function initDemo(): void {
 
   const editor = new OphxEditor({
     element: '#editor',
+    panel: '#panel',
     locale: lang,
     content: activeTemplate?.html ?? (isUntouched ? WELCOME[lang] : savedContent ?? WELCOME[lang]),
     onUpdate: ({ editor: current }) => {

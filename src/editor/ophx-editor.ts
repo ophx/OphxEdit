@@ -5,6 +5,7 @@ import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
 import { TableRow } from '@tiptap/extension-table-row'
 import { mountToolbar, type ToolbarOptions } from './toolbar.js'
+import { mountPanel, type PanelOptions } from './panel.js'
 import { downloadBlob, exportOphx, importOphx, type OphxDocument, type OphxExportOptions } from './ophx-archive.js'
 import {
   CollapsibleHeading,
@@ -57,6 +58,14 @@ export interface OphxEditorOptions {
   toolbar?: HTMLElement | string
   /** Options for the built-in toolbar, e.g. a custom image upload handler. */
   toolbarOptions?: ToolbarOptions
+  /**
+   * Built-in side panel container (element or CSS selector). When set, the panel (document
+   * structure, properties, glossary, keys reference) is mounted automatically and removed by
+   * destroy().
+   */
+  panel?: HTMLElement | string
+  /** Options for the built-in side panel, e.g. a custom locale. */
+  panelOptions?: PanelOptions
   content?: Content
   placeholder?: string
   /**
@@ -139,6 +148,7 @@ export class OphxEditor {
   private archiveDefaults: Pick<OphxExportOptions, 'filename' | 'title' | 'styles' | 'activeStylesheet' | 'bodyContentEditable' | 'assets'> | null = null
   private readonly editableStorageKey: string | null
   private unmountToolbar: (() => void) | null = null
+  private unmountPanel: (() => void) | null = null
   private readonly locale: OphxLocale
   private readonly handlers = new Map<string, Set<(payload: any) => void>>()
   private revision = 0
@@ -260,6 +270,13 @@ export class OphxEditor {
         resolveElement(options.toolbar, 'toolbar'),
         this.editor,
         { ...options.toolbarOptions, popoverContainer, locale: this.locale },
+      )
+    }
+    if (options.panel) {
+      this.unmountPanel = mountPanel(
+        resolveElement(options.panel, 'panel'),
+        this.editor,
+        { ...options.panelOptions, locale: this.locale },
       )
     }
     this.editor.on('update', this.handleUpdate)
@@ -623,6 +640,8 @@ export class OphxEditor {
     if (this.destroyed) return
     this.unmountToolbar?.()
     this.unmountToolbar = null
+    this.unmountPanel?.()
+    this.unmountPanel = null
     this.editor.view.dom.removeEventListener('keydown', this.handleKeydown)
     this.editor.destroy()
     this.emit('destroyed', undefined)
