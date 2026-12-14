@@ -430,6 +430,12 @@ Place the caret in any cell and select **Header row** in the floating toolbar. T
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
+## Element attributes
+
+Place the cursor in a heading, section, table or figure and open **Attributes**. The tab includes enclosing sections. Hover over the element to inspect its attributes. Use **Save** to apply all visible changes in one undo step. Switching elements discards unapplied changes. View and fill modes allow inspection only.
+
+Edit section numbering, inclusion in the contents, page orientation and section type. Headings support level and indentation, tables accept whole pixels or 1–100%, and figures support alignment. Assign a unique ID to an H2–H6 heading, table or figure. Renaming it updates internal links. Remove incoming links before clearing the ID.
+
 ## Document properties
 
 The **Properties** tab shows the title, file name, OPHX version, custom properties and statistics. In edit mode, changes to the title and existing text properties take effect immediately. Use **Add property** to commit a new name and value. Repeated names are allowed. Removing a property also removes its associated multilingual labels. Structured XML values are read-only.

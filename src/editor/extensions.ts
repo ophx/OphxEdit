@@ -679,9 +679,11 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
         heading.dataset.collapsed = String(collapsed)
       }
 
-      const applyId = () => {
+      const applyHeadingAttributes = () => {
         if (currentNode.attrs.id != null) heading.id = currentNode.attrs.id
         else heading.removeAttribute('id')
+        if (currentNode.attrs.indent) heading.dataset.indent = String(currentNode.attrs.indent)
+        else delete heading.dataset.indent
       }
 
       const toggleCollapsed = (event: MouseEvent) => {
@@ -701,7 +703,7 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
       toggle.addEventListener('mousedown', (event) => event.preventDefault())
       toggle.addEventListener('click', toggleCollapsed)
       updateToggle()
-      applyId()
+      applyHeadingAttributes()
 
       return {
         dom: heading,
@@ -710,7 +712,7 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
           if (updatedNode.type !== currentNode.type || updatedNode.attrs.level !== currentNode.attrs.level) return false
           currentNode = updatedNode
           updateToggle()
-          applyId()
+          applyHeadingAttributes()
           return true
         },
         stopEvent(event) {

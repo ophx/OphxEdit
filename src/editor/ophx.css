@@ -1099,3 +1099,36 @@
 .ophx-panel__properties button:hover { background: #fff0ef; }
 .ophx-panel__properties button[type="submit"] { background: #126da1; color: white; }
 .ophx-panel__properties button[type="submit"]:hover { background: #0e5680; }
+
+.ophx-panel [data-pane="attributes"] section {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0 14px;
+}
+.ophx-panel [data-pane="attributes"] section + section { border-top: 1px solid #e6eaf0; padding-top: 14px; }
+.ophx-panel [data-pane="attributes"] label { display: grid; gap: 4px; color: #515463; font-size: 12px; }
+.ophx-panel [data-pane="attributes"] :is(select, input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #dfe3ed;
+  border-radius: 5px;
+  font: inherit;
+  background: white;
+  color: #242733;
+}
+.ophx-panel [data-pane="attributes"] :disabled { background: #f5f7fa; }
+.ophx-panel [data-pane="attributes"] [role="alert"] { color: #a42e38; font-size: 12px; }
+.ophx-panel [data-pane="attributes"] [role="alert"]:empty { display: none; }
+.ophx-panel [data-pane="attributes"] button {
+  justify-self: start;
+  border: 0;
+  border-radius: 5px;
+  padding: 6px 10px;
+  background: #126da1;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.ophx-panel [data-pane="attributes"] button:hover { background: #0e5680; }

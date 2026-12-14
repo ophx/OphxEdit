@@ -134,6 +134,28 @@ export interface OphxLocale {
     legacy?: string
     filename?: string
     documentTitle?: string
+    attributes?: string
+    section?: string
+    heading?: string
+    figure?: string
+    level?: string
+    alignment?: string
+    inherit?: string
+    enabled?: string
+    disabled?: string
+    headingIndent?: string
+    sectionType?: string
+    includeToc?: string
+    autonumbers?: string
+    orientation?: string
+    portrait?: string
+    landscape?: string
+    tableWidth?: string
+    invalidWidth?: string
+    headingId?: string
+    invalidId?: string
+    linkedId?: string
+    noElement?: string
     statsWords: string
     statsHeadings: string
     statsTables: string
@@ -280,6 +302,28 @@ export const ophxEnLocale: OphxLocale = {
     legacy: 'Unversioned',
     filename: 'File',
     documentTitle: 'Document title',
+    attributes: 'Attributes',
+    section: 'Section',
+    heading: 'Heading',
+    figure: 'Figure',
+    level: 'Level',
+    alignment: 'Alignment',
+    inherit: 'Default',
+    enabled: 'On',
+    disabled: 'Off',
+    headingIndent: 'Indent',
+    sectionType: 'Section type',
+    includeToc: 'Show in contents',
+    autonumbers: 'Automatic numbering',
+    orientation: 'Page orientation',
+    portrait: 'Portrait',
+    landscape: 'Landscape',
+    tableWidth: 'Width (px or %)',
+    invalidWidth: 'Enter whole pixels or 1–100%.',
+    headingId: 'Use heading level 2–6 for an ID.',
+    invalidId: 'Use a unique ID without spaces.',
+    linkedId: 'Remove incoming links before clearing the ID.',
+    noElement: 'Select a heading, section, table or figure in the document.',
     statsWords: 'Words',
     statsHeadings: 'Headings',
     statsTables: 'Tables',
@@ -421,6 +465,28 @@ export const ophxRuLocale: OphxLocale = {
     legacy: 'Без версии',
     filename: 'Файл',
     documentTitle: 'Название документа',
+    attributes: 'Атрибуты',
+    section: 'Раздел',
+    heading: 'Заголовок',
+    figure: 'Рисунок',
+    level: 'Уровень',
+    alignment: 'Выравнивание',
+    inherit: 'По умолчанию',
+    enabled: 'Включено',
+    disabled: 'Выключено',
+    headingIndent: 'Отступ',
+    sectionType: 'Тип раздела',
+    includeToc: 'Включить в содержание',
+    autonumbers: 'Автонумерация',
+    orientation: 'Ориентация страницы',
+    portrait: 'Книжная',
+    landscape: 'Альбомная',
+    tableWidth: 'Ширина (пиксели или %)',
+    invalidWidth: 'Введите целое число пикселей или от 1 до 100%.',
+    headingId: 'Для заголовка с ID выберите уровень 2–6.',
+    invalidId: 'Укажите уникальный ID без пробелов.',
+    linkedId: 'Перед удалением ID уберите ссылки на этот элемент.',
+    noElement: 'Выберите в документе заголовок, раздел, таблицу или рисунок.',
     statsWords: 'Слов',
     statsHeadings: 'Заголовков',
     statsTables: 'Таблиц',
