@@ -432,6 +432,8 @@ The switch is disabled for one-row tables, existing multi-row headers and cells 
 
 ## Glossary
 
+Type `#` at the start of a word to search completed terms across all glossaries. Type part of a term to narrow the list. Click a suggestion or use ↑/↓ and Enter. Esc keeps the literal text. The editor inserts `<abbr title="Definition">Term</abbr>` followed by a space. Hover over the underlined term to see the definition captured at insertion time.
+
 Open **Glossary** in the side panel to create a section at the cursor or navigate to existing entries. Press Enter in a term to edit its definition, then Enter to add another pair. Enter on an empty pair removes it and returns to a paragraph. The panel lists terms across all definition lists. This version supports simple `dl` lists with alternating `dt` and `dd` elements. Glossary captions and group headings are unsupported.
 
 ## Link captions

@@ -1,0 +1,106 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { OphxEditor } from '../src/editor/ophx-editor.js'
+
+const terms = '<dl><dt>АБ</dt><dd>Первая</dd><dt>Пусто</dt><dd></dd></dl>' +
+  '<dl><dt>АВ</dt><dd>Вторая &amp; третья</dd></dl>'
+let instance: OphxEditor
+
+function create(html = '<p></p>', container?: HTMLElement) {
+  const element = document.body.appendChild(document.createElement('div'))
+  instance = new OphxEditor({ element, content: html + terms, editableStorageKey: null, popoverContainer: container })
+  const editor = instance.editor
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(30, 50, 1, 16))
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  editor.commands.setTextSelection(1)
+  return editor
+}
+
+function options() {
+  return document.querySelectorAll<HTMLButtonElement>('.ophx-glossary-suggestions [role="option"]')
+}
+
+function key(key: string) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  instance.editor.view.dom.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+afterEach(() => {
+  instance.destroy()
+  document.body.replaceChildren()
+})
+
+it('filters completed entries from all lists and inserts an abbreviation and a plain space', async () => {
+  const editor = create()
+  editor.commands.insertContent('#')
+  expect(options()).toHaveLength(2)
+  editor.commands.insertContent('в')
+  expect(options()).toHaveLength(1)
+  options()[0].click()
+  expect(options()).toHaveLength(0)
+  editor.commands.insertContent('далее')
+  expect(editor.getHTML()).toContain('<p><abbr title="Вторая &amp; третья">АВ</abbr> далее</p>')
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  expect(editor.view.dom.querySelector('abbr')?.title).toBe('Вторая & третья')
+})
+
+it('uses arrows and Enter, reuses an existing space and undoes the replacement in one step', () => {
+  const editor = create('<p>До после</p>')
+  editor.commands.setTextSelection(3)
+  editor.commands.insertContent(' #')
+  expect(key('ArrowUp')).toBe(true)
+  expect(options()[1].getAttribute('aria-selected')).toBe('true')
+  expect(key('Enter')).toBe(true)
+  expect(editor.view.dom.querySelector('p')?.textContent).toBe('До АВ после')
+  editor.commands.undo()
+  expect(editor.view.dom.querySelector('p')?.textContent).toBe('До # после')
+  expect(options()).toHaveLength(0)
+})
+
+it('dismisses the menu with Escape without eating later input', () => {
+  const editor = create()
+  editor.commands.insertContent('#')
+  expect(key('Escape')).toBe(true)
+  editor.commands.insertContent('А')
+  expect(options()).toHaveLength(0)
+  expect(editor.view.dom.querySelector('p')?.textContent).toBe('#А')
+})
+
+it('does not open inside a URL, a definition or code', () => {
+  const editor = create()
+  editor.commands.insertContent('https://example.org/#')
+  expect(options()).toHaveLength(0)
+  editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize + 2)
+  editor.commands.insertContent('#')
+  expect(options()).toHaveLength(0)
+  editor.commands.setTextSelection(1)
+  editor.commands.setCode()
+  editor.commands.insertContent('#')
+  expect(options()).toHaveLength(0)
+})
+
+it('uses the host container and removes the list on mode changes and destroy', () => {
+  const host = document.body.appendChild(document.createElement('aside'))
+  const editor = create('<p></p>', host)
+  editor.commands.insertContent('#')
+  expect(host.querySelector('[role=listbox]')).not.toBeNull()
+  instance.setMode('fill')
+  expect(options()).toHaveLength(0)
+  instance.setMode('edit')
+  editor.commands.insertContent(' #')
+  expect(options()).toHaveLength(2)
+  instance.destroy()
+  expect(host.childElementCount).toBe(0)
+})
+
+it('restores matches on backspace and closes when the cursor moves away', () => {
+  const editor = create()
+  editor.commands.insertContent('#А')
+  expect(options()).toHaveLength(2)
+  editor.commands.insertContent('я')
+  expect(options()).toHaveLength(0)
+  editor.commands.deleteRange({ from: 3, to: 4 })
+  expect(options()).toHaveLength(2)
+  editor.commands.setTextSelection(1)
+  expect(options()).toHaveLength(0)
+})

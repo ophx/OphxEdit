@@ -1,3 +1,4 @@
+import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryNodes } from './glossary.js'
 import { CaptionNumbering, readCaptionStyle, withCaptionStyle } from './caption-numbering.js'
 import { mountTableResize } from './table-resize.js'
@@ -156,6 +157,7 @@ export class OphxEditor {
   private readonly videoPreview = new VideoPreview()
   private archiveDefaults: OphxExportOptions | null = null
   private readonly editableStorageKey: string | null
+  private readonly unmountGlossarySuggestions: () => void
   private readonly unmountTableResize: () => void
   private readonly unmountTablePrinting: () => void
   private readonly unmountTableMenu?: () => void
@@ -287,6 +289,7 @@ export class OphxEditor {
     this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
     const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
+    this.unmountGlossarySuggestions = mountGlossarySuggestions(this.editor, popoverContainer, this.locale.panel.glossary)
     if (options.contextMenu !== false) {
       this.unmountTableMenu = mountTableMenu(this.editor, popoverContainer, this.locale,
         message => this.emitError('runtime', 'CLIPBOARD_UNAVAILABLE', message))
@@ -675,6 +678,7 @@ export class OphxEditor {
 
   destroy(): void {
     if (this.destroyed) return
+    this.unmountGlossarySuggestions()
     this.unmountTableMenu?.()
     this.unmountTableResize()
     this.unmountTablePrinting()

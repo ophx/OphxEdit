@@ -980,3 +980,35 @@
   overflow-wrap: anywhere;
 }
 .ophx-editor-surface dt { font-weight: 600; }
+
+.ophx-glossary-suggestions {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 12px));
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dfe3ed;
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 8px 26px rgb(23 39 63 / 17%);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.ophx-glossary-suggestions button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 5px;
+  padding: 7px 10px;
+  background: transparent;
+  color: #555b69;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ophx-glossary-suggestions strong { display: block; color: #242733; }
+.ophx-glossary-suggestions button:hover { background: #f0f4f8; }
+.ophx-glossary-suggestions button[aria-selected="true"] { background: #e2f1fc; }
+@media print { .ophx-glossary-suggestions { display: none; } }
