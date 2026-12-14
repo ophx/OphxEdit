@@ -1,3 +1,4 @@
+import { CaptionNumbering, readCaptionStyle, withCaptionStyle } from './caption-numbering.js'
 import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
@@ -207,6 +208,7 @@ export class OphxEditor {
       content: options.content ?? '<p></p>',
       editable: initialMode !== 'view',
       extensions: [
+        CaptionNumbering,
         StarterKit.configure({ code: false, codeBlock: false, heading: false, underline: false, link: false, strike: false, bulletList: false }),
         CollapsibleHeading.configure({ levels: [1, 2, 3, 4, 5, 6], labels: this.locale.extensions }),
         OphxBulletList,
@@ -248,12 +250,13 @@ export class OphxEditor {
         ...(options.extensions ?? []),
       ],
       editorProps: {
-        attributes: {
+        attributes: state => ({
+          'data-caption-style': state.doc.attrs.captionStyle ?? 'none',
           class: 'ophx-editor-surface',
           spellcheck: 'true',
           lang: options.locale ?? 'en',
           'aria-label': this.locale.editor.ariaLabel,
-        },
+        }),
         handleDOMEvents: {
           mousedown: (view, event) => {
             if (view.editable) return false
@@ -519,11 +522,18 @@ export class OphxEditor {
   }
 
   /** Replace the whole document, even in fill mode where user edits outside fields are blocked. */
-  private replaceDocument(content: Content, emitUpdate: boolean, assets: OphxDocument['assets'] = {}): void {
+  private replaceDocument(content: Content, emitUpdate: boolean, assets: OphxDocument['assets'] = {},
+    captionStyle: string | null = content && typeof content === 'object' && !Array.isArray(content)
+      ? content.attrs?.captionStyle ?? null : null): void {
     const storage = this.editor.storage.ophxTemplateFill
     storage.bypass = true
     try {
-      this.videoPreview.replace(assets, () => this.editor.commands.setContent(content, { emitUpdate }))
+      this.videoPreview.replace(assets, () => this.editor.chain()
+        .setContent(content, { emitUpdate })
+        .command(({ tr }) => {
+          if (tr.doc.attrs.captionStyle !== captionStyle) tr.setDocAttribute('captionStyle', captionStyle)
+          return true
+        }).run())
     } finally {
       storage.bypass = false
     }
@@ -585,7 +595,8 @@ export class OphxEditor {
   async loadOphx(file: Blob): Promise<OphxDocument> {
     try {
       const document = await importOphx(file)
-      this.replaceDocument(document.html, false, document.assets)
+      const css = document.activeStylesheet ? document.styles[document.activeStylesheet] : ''
+      this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css))
       if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
       this.archiveDefaults = {
         specVersion: document.specVersion,
@@ -615,7 +626,8 @@ export class OphxEditor {
 
   /** Create an .ophx archive Blob; callers can persist it or pass it to downloadBlob(). */
   saveOphx(options: OphxExportOptions = {}): Promise<Blob> {
-    return exportOphx(this.getHTML(), mergeArchiveDefaults(this.archiveDefaults, options)).catch((error: unknown) => {
+    const merged = mergeArchiveDefaults(this.archiveDefaults, options)
+    return exportOphx(this.getHTML(), withCaptionStyle(merged, this.editor.state.doc.attrs.captionStyle)).catch((error: unknown) => {
       this.emitError('export', 'EXPORT_FAILED', error instanceof Error ? error.message : String(error))
       throw error
     })

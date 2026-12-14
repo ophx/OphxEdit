@@ -50,6 +50,12 @@ export interface OphxLocale {
     tableActions: string
     editGroup?: string
     tableGroup?: string
+    noNumbers?: string
+    numbering?: string
+    styleTab?: string
+    removeCaption?: string
+    saveCaption?: string
+    tableCaption?: string
     cellsGroup?: string
     cut?: string
     copy?: string
@@ -172,6 +178,12 @@ export const ophxEnLocale: OphxLocale = {
     tableActions: 'Table actions',
     editGroup: 'Edit',
     tableGroup: 'Table',
+    noNumbers: 'Off',
+    numbering: 'Table and figure numbering',
+    styleTab: 'Style',
+    removeCaption: 'Remove caption',
+    saveCaption: 'Save',
+    tableCaption: 'Table caption',
     cellsGroup: 'Cells',
     cut: 'Cut',
     copy: 'Copy',
@@ -289,6 +301,12 @@ export const ophxRuLocale: OphxLocale = {
     tableActions: 'Действия с таблицей',
     editGroup: 'Правка',
     tableGroup: 'Таблица',
+    noNumbers: 'Без нумерации',
+    numbering: 'Нумерация таблиц и рисунков',
+    styleTab: 'Стиль',
+    removeCaption: 'Удалить подпись',
+    saveCaption: 'Сохранить',
+    tableCaption: 'Подпись таблицы',
     cellsGroup: 'Ячейки',
     cut: 'Вырезать',
     copy: 'Копировать',

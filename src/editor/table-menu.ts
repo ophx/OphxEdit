@@ -1,3 +1,4 @@
+import { closeHistory } from '@tiptap/pm/history'
 import type { Editor } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables'
@@ -62,7 +63,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     menu.append(title)
   }
 
-  function item(action: TableAction | ClipboardAction, label: string, enabled: boolean, checked?: boolean) {
+  function item(action: TableAction | ClipboardAction | 'tableCaption', label: string, enabled: boolean, checked?: boolean) {
     const button = doc.createElement('button')
     button.type = 'button'
     button.tabIndex = -1
@@ -74,6 +75,10 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     button.addEventListener('mousedown', event => event.preventDefault())
     button.addEventListener('click', () => {
       if (!menu.isConnected || button.disabled || !canEditStructure(editor)) return
+      if (action === 'tableCaption') {
+        editCaption()
+        return
+      }
       close()
       editor.view.focus()
       if (action === 'copy' || action === 'cut' || action === 'paste') {
@@ -88,8 +93,50 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     return button
   }
 
+  function editCaption() {
+    const { table, tableStart } = selectedRect(editor.state)
+    const form = doc.createElement('form')
+    const label = doc.createElement('label')
+    label.textContent = t.tableCaption!
+    const input = doc.createElement('input')
+    input.value = table.attrs.caption ?? ''
+    label.append(input)
+    const save = doc.createElement('button')
+    save.type = 'submit'
+    save.textContent = t.saveCaption!
+    form.append(label, save)
+    const apply = (value: string | null) => {
+      const state = editor.state
+      if (canEditStructure(editor) && state.doc.nodeAt(tableStart - 1) === table &&
+          value !== table.attrs.caption) {
+        const tr = closeHistory(state.tr)
+        tr.setNodeAttribute(tableStart - 1, 'caption', value)
+        tr.setNodeAttribute(tableStart - 1, 'captionContent', null)
+        editor.view.dispatch(tr)
+      }
+      dismiss()
+    }
+    form.onsubmit = event => {
+      event.preventDefault()
+      if (input.value === table.attrs.caption) dismiss()
+      else apply(input.value.trim() || null)
+    }
+    if (table.attrs.caption != null) {
+      const remove = doc.createElement('button')
+      remove.type = 'button'
+      remove.textContent = t.removeCaption!
+      remove.onclick = () => apply(null)
+      form.append(remove)
+    }
+    menu.setAttribute('role', 'dialog')
+    menu.replaceChildren(form)
+    input.focus()
+    input.select()
+  }
+
   function open(x: number, y: number, keyboard: boolean) {
     close()
+    menu.setAttribute('role', 'menu')
     menu.replaceChildren()
     const { state } = editor
     const rect = selectedRect(state)
@@ -105,6 +152,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       if (hasText === false) paste.disabled = true
     })
     group(t.tableGroup!)
+    item('tableCaption', t.tableCaption!, true)
     item('addRowBefore', t.addRowBefore!, true)
     item('addRowAfter', t.addRow, true)
     item('addColumnBefore', t.addColumnBefore!, true)
@@ -137,6 +185,8 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       if (event.key === 'Escape') {
         event.preventDefault()
         dismiss()
+      } else if (menu.querySelector('form')) {
+        return
       } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
         event.preventDefault()
         const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:enabled'))

@@ -909,3 +909,31 @@
 .ophx-table-menu button:enabled:hover, .ophx-table-menu button:focus-visible { background: #eaf3ff; outline: none; }
 @media print { .ophx-table-menu { display: none; } }
 .ophx-editor-surface.ophx-column-resize, .ophx-editor-surface.ophx-column-resize * { cursor: col-resize; }
+
+.ophx-table-menu form { padding: 6px; }
+.ophx-table-menu input, .ophx-panel [data-pane="style"] select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0;
+  padding: 6px;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #dfe3ed;
+  border-radius: 5px;
+}
+.ophx-editor-surface[data-caption-style^="ru-"] { --ophx-table-prefix: "Таблица "; --ophx-figure-prefix: "Рисунок "; }
+.ophx-editor-surface[data-caption-style^="en-"] { --ophx-table-prefix: "Table "; --ophx-figure-prefix: "Figure "; }
+.ophx-editor-surface[data-caption-style$="-roman"] { --ophx-number-style: upper-roman; }
+.ophx-editor-surface[data-caption-style]:not([data-caption-style="none"]) {
+  counter-reset: ophx-table ophx-figure;
+}
+.ophx-editor-surface table > caption::before {
+  counter-increment: ophx-table;
+  content: var(--ophx-table-prefix) counter(ophx-table, var(--ophx-number-style, decimal)) ". ";
+}
+.ophx-editor-surface figure > figcaption::before {
+  counter-increment: ophx-figure;
+  content: var(--ophx-figure-prefix) counter(ophx-figure, var(--ophx-number-style, decimal)) ". ";
+}

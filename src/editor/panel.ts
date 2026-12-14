@@ -1,3 +1,5 @@
+import { closeHistory } from '@tiptap/pm/history'
+import { canEditStructure } from './extensions.js'
 import { sectionSettings } from './section-attributes.js'
 import type { Editor } from '@tiptap/core'
 import { resolveLocale, type DeepPartial, type OphxLocale, type OphxLocaleCode } from './i18n.js'
@@ -9,9 +11,10 @@ export interface PanelOptions {
   translations?: DeepPartial<OphxLocale>
 }
 
-type PanelTab = 'structure' | 'props' | 'glossary' | 'keys'
+type PanelTab = 'style' | 'structure' | 'props' | 'glossary' | 'keys'
 
 const ICONS: Record<PanelTab, string> = {
+  style: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20 12 4l8 16M7 14h10"/></svg>',
   structure:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/></svg>',
   props:
@@ -43,6 +46,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   const TABS: { id: PanelTab; title: string; icon: string }[] = [
     { id: 'structure', title: locale.panel.contents, icon: ICONS.structure },
     { id: 'props', title: locale.panel.properties, icon: ICONS.props },
+    { id: 'style', title: locale.toolbar.styleTab!, icon: ICONS.style },
     { id: 'glossary', title: locale.panel.glossary, icon: ICONS.glossary },
     { id: 'keys', title: locale.panel.keys, icon: ICONS.keys },
   ]
@@ -100,7 +104,35 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   keysPane.dataset.pane = 'keys'
   body.append(keysPane)
 
+  const stylePane = ownerDocument.createElement('div')
+  stylePane.className = 'ophx-panel__pane'
+  stylePane.dataset.pane = 'style'
+  const label = ownerDocument.createElement('label')
+  label.textContent = locale.toolbar.numbering!
+  const select = ownerDocument.createElement('select')
+  for (const [value, text] of [['', locale.toolbar.noNumbers!], ['decimal', '1, 2, 3'], ['upper-roman', 'I, II, III']]) {
+    const option = ownerDocument.createElement('option')
+    option.value = value
+    option.textContent = text
+    select.append(option)
+  }
+  function syncStyle() {
+    select.value = editor.state.doc.attrs.captionStyle?.slice(3) ?? ''
+    select.disabled = !canEditStructure(editor)
+  }
+  select.onchange = () => {
+    if (!canEditStructure(editor)) return
+    const lang = editor.view.dom.lang === 'ru' ? 'ru' : 'en'
+    const style = select.value ? lang + '-' + select.value : null
+    editor.view.dispatch(closeHistory(editor.state.tr).setDocAttribute('captionStyle', style))
+  }
+  syncStyle()
+  label.append(select)
+  stylePane.append(label)
+  body.append(stylePane)
+
   const panes = new Map<PanelTab, HTMLElement>([
+    ['style', stylePane],
     ['structure', structurePane],
     ['props', propsPane],
     ['glossary', glossaryPane],
@@ -241,11 +273,13 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     if (activeTab === 'structure') renderStructure()
     else if (activeTab === 'props') renderProps()
   }
+  editor.on('transaction', syncStyle)
   editor.on('transaction', refresh)
 
   activate('structure')
 
   return () => {
+    editor.off('transaction', syncStyle)
     editor.off('transaction', refresh)
     host.classList.remove('ophx-panel')
     host.replaceChildren()
