@@ -632,7 +632,8 @@ export class OphxEditor {
   /** Create an .ophx archive Blob; callers can persist it or pass it to downloadBlob(). */
   saveOphx(options: OphxExportOptions = {}): Promise<Blob> {
     const merged = mergeArchiveDefaults(this.archiveDefaults, options)
-    return exportOphx(this.getHTML(), withCaptionStyle(merged, this.editor.state.doc.attrs.captionStyle)).catch((error: unknown) => {
+    const styled = withCaptionStyle(merged, this.editor.state.doc, this.editor.view.dom.lang)
+    return exportOphx(this.getHTML(), styled).catch((error: unknown) => {
       this.emitError('export', 'EXPORT_FAILED', error instanceof Error ? error.message : String(error))
       throw error
     })

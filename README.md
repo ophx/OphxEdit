@@ -432,6 +432,8 @@ The switch is disabled for one-row tables, existing multi-row headers and cells 
 
 ## Collapsible contents
 
+The **Tables** and **Figures** lists show nonempty captions in document order. Click an entry to scroll to the object. Sections with `data-include-toc="false"` are omitted without renumbering later entries. The nearest explicit `data-autonumbers` setting overrides the document style. Enabling numbering in a section uses decimal numbers if the document style is off.
+
 In the side panel, click the arrow beside a heading to hide or show its subheadings. Click the title to jump to the heading. Folding affects only the panel and is preserved across edits and tab switches. The fold state is local to the panel and is not saved in OPHX.
 
 ## Glossary

@@ -924,17 +924,24 @@
   border: 1px solid #dfe3ed;
   border-radius: 5px;
 }
+.ophx-editor-surface[lang="ru"][data-caption-style="none"],
 .ophx-editor-surface[data-caption-style^="ru-"] { --ophx-table-prefix: "Таблица "; --ophx-figure-prefix: "Рисунок "; }
+.ophx-editor-surface[lang="en"][data-caption-style="none"],
 .ophx-editor-surface[data-caption-style^="en-"] { --ophx-table-prefix: "Table "; --ophx-figure-prefix: "Figure "; }
 .ophx-editor-surface[data-caption-style$="-roman"] { --ophx-number-style: upper-roman; }
-.ophx-editor-surface[data-caption-style]:not([data-caption-style="none"]) {
+.ophx-editor-surface[data-caption-style="none"],
+.ophx-editor-surface section:is([data-autonumbers="false"], [autonumbers="false"]) { --ophx-caption-display: none; }
+.ophx-editor-surface section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { --ophx-caption-display: inline; }
+.ophx-editor-surface[data-caption-style] {
   counter-reset: ophx-table ophx-figure;
 }
 .ophx-editor-surface table > caption::before {
+  display: var(--ophx-caption-display, inline);
   counter-increment: ophx-table;
   content: var(--ophx-table-prefix) counter(ophx-table, var(--ophx-number-style, decimal)) ". ";
 }
 .ophx-editor-surface figure > figcaption::before {
+  display: var(--ophx-caption-display, inline);
   counter-increment: ophx-figure;
   content: var(--ophx-figure-prefix) counter(ophx-figure, var(--ophx-number-style, decimal)) ". ";
 }
@@ -1037,3 +1044,13 @@
 .ophx-panel__branch:hover { background: #e8f1f9; color: #1e88c4; }
 .ophx-panel__branch svg { width: 16px; height: 16px; }
 .ophx-panel__branch[aria-expanded="true"] svg { transform: rotate(90deg); }
+
+.ophx-panel__captions { border-top: 1px solid #e6eaf0; margin-top: 10px; padding-top: 6px; }
+.ophx-panel__captions:first-child { border: 0; margin-top: 0; padding-top: 0; }
+.ophx-panel__captions summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #384354;
+  padding: 6px 8px;
+}
+.ophx-panel__captions .ophx-panel__heading { padding-inline-start: 29px; }

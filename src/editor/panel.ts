@@ -1,3 +1,5 @@
+import { numberedCaption } from './caption-numbering.js'
+import { targetTitle } from './link-targets.js'
 import { glossaryEntries, openGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
@@ -191,13 +193,65 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     return list
   }
 
+  type CaptionItem = { pos: number; text: string }
+  const closedLists = new Set<string>()
+
+  function captionList(kind: 'table' | 'figure', items: CaptionItem[]) {
+    const group = ownerDocument.createElement('details')
+    group.className = 'ophx-panel__captions'
+    group.dataset.kind = kind
+    group.open = !closedLists.has(kind)
+    group.ontoggle = () => {
+      if (!structurePane.contains(group)) return
+      if (group.open) closedLists.delete(kind)
+      else closedLists.add(kind)
+    }
+    const summary = ownerDocument.createElement('summary')
+    summary.textContent = kind === 'table' ? locale.toolbar.linkTables! : locale.toolbar.linkFigures!
+    group.append(summary)
+    for (const item of items) {
+      const button = ownerDocument.createElement('button')
+      button.type = 'button'
+      button.className = 'ophx-panel__heading'
+      button.textContent = button.title = item.text
+      button.onclick = () => {
+        const target = editor.view.nodeDOM(item.pos)
+        if (target instanceof ownerDocument.defaultView!.HTMLElement) {
+          target.scrollIntoView({ block: 'center', inline: 'nearest' })
+        }
+      }
+      group.append(button)
+    }
+    return group
+  }
+
   function renderStructure(): void {
     const doc = editor.state.doc
     if (structureDoc === doc) return
     structureDoc = doc
     const items: HeadingItem[] = []
     const parents: HeadingItem[] = []
+    const captions: Record<'table' | 'figure', CaptionItem[]> = { table: [], figure: [] }
+    const counts = { table: 0, figure: 0 }
+    const style = doc.attrs.captionStyle
+    const fallback = editor.view.dom.lang === 'ru' ? 'ru-decimal' : 'en-decimal'
     doc.descendants((node, pos) => {
+      if (node.type.name === 'table' || node.type.name === 'ophxFigure') {
+        const kind = node.type.name === 'table' ? 'table' : 'figure'
+        const title = targetTitle(node)
+        const hasCaption = kind === 'table' ? node.attrs.caption != null :
+          node.content.content.some(child => child.type.name === 'ophxFigcaption')
+        if (!hasCaption) return
+        const { includeToc, autonumbers } = sectionSettings(doc.resolve(pos))
+        const numbered = autonumbers ?? !!style
+        // Excluding an item from the outline doesn't change its number on the page.
+        if (numbered) counts[kind]++
+        if (title && includeToc !== false) {
+          const text = numbered ? numberedCaption(kind, title, counts[kind], style || fallback) : title
+          captions[kind].push({ pos, text })
+        }
+        return
+      }
       if (node.type.name !== 'heading') return
       const level = Number(node.attrs.level) || 2
       while (parents.length && parents[parents.length - 1].level >= level) parents.pop()
@@ -208,9 +262,12 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       siblings.push(item)
       parents.push(item)
     })
-    if (items.length) {
-      structurePane.replaceChildren(headingList(items))
-    } else {
+    structurePane.replaceChildren()
+    if (items.length) structurePane.append(headingList(items))
+    for (const kind of ['table', 'figure'] as const) {
+      if (captions[kind].length) structurePane.append(captionList(kind, captions[kind]))
+    }
+    if (!structurePane.childElementCount) {
       const empty = ownerDocument.createElement('p')
       empty.className = 'ophx-panel__empty'
       empty.textContent = locale.panel.noHeadings
