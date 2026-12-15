@@ -28,7 +28,7 @@ export function editorShortcuts(doc: Document, t: OphxLocale['toolbar']) {
   add('1', t.styleHeading1, '1', 'Alt')
   add('2', t.styleHeading2, '2', 'Alt')
   add('3', t.styleHeading3, '3', 'Alt')
-  add('pre', t.technicalText ?? 'pre', 'C', 'Alt')
+  add('pre', t.codeBlock ?? t.technicalText ?? 'pre', 'C', 'Alt')
   add('undo', t.undo, 'Z')
   add('redo', t.redo, 'Z', 'Shift')
   add('search', t.searchLabel, 'F')

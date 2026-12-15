@@ -257,7 +257,11 @@ export class OphxEditor {
         OphxBulletList,
         Underline,
         OphxCode,
-        OphxCodeBlock,
+        OphxCodeBlock.configure({
+          exitOnTripleEnter: false,
+          languageLabel: this.locale.toolbar.codeLanguage,
+          unsetLabel: this.locale.toolbar.codeLanguageUnset,
+        }),
         OphxAbbreviation,
         glossaryList.configure({
           placeholders: {

@@ -35,7 +35,7 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
     { action: 'highlight', title: t.highlight!, label: icon('M4 16 15 5l4 4L8 20H4zM3 22h18M11 9l4 4') },
     { action: 'checklist', title: t.checklist!, label: icon('M3 3h6v6H3zM3 15h6v6H3zM4 5l2 2 4-5M13 6h8m-8 12h8') },
     { action: 'blockquote', title: t.blockquote!, label: icon('M4 3v18M9 7h12M9 16h8') },
-    { action: 'pre', title: t.technicalText!, label: icon('M3 4h18v16H3zM10 9l-3 3 3 3m4-6 3 3-3 3') },
+    { action: 'pre', title: t.codeBlock ?? t.technicalText!, label: icon('M3 4h18v16H3zM10 9l-3 3 3 3m4-6 3 3-3 3') },
     { action: 'glossary', title: locale.panel.glossary, label: icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14') },
     { action: 'toc', title: t.toc, label: icon('M4 5h16M8 12h12M8 19h12M4 12h.1M4 19h.1') },
     { action: 'bold', label: t.boldLabel, title: t.bold },
@@ -122,8 +122,7 @@ export function insertionActions(editor: Editor, locale: OphxLocale) {
         default: runAction(action, editor, locale)
       }
     }
-    const title = action === 'pre' ? locale.toolbar.codeBlock ?? button.title : button.title
-    return { ...button, title, run }
+    return { ...button, run }
   })
 }
 
@@ -169,7 +168,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   formatMenu.className = 'ophx-toolbar__style-menu'
   setPopupVisible(formatMenu, false)
 
-  const technicalText = locale.toolbar.technicalText ?? 'pre'
+  const codeBlockLabel = locale.toolbar.codeBlock ?? 'pre'
   const formatOptions = [
     { value: 'p', label: locale.toolbar.styleParagraph, className: 'ophx-toolbar__style-preview--p' },
     { value: '1', label: locale.toolbar.styleHeading1, className: 'ophx-toolbar__style-preview--h1' },
@@ -177,7 +176,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     { value: '3', label: locale.toolbar.styleHeading3, className: 'ophx-toolbar__style-preview--h3' },
     ...[4, 5, 6].map(level => ({ value: String(level), label: format(locale.toolbar.styleHeading, { level }),
       className: 'ophx-toolbar__style-preview--h3' })),
-    { value: 'pre', label: technicalText, className: 'ophx-toolbar__style-preview--pre' },
+    { value: 'pre', label: codeBlockLabel, className: 'ophx-toolbar__style-preview--pre' },
   ]
 
   const applySelectedStyle = (value: string) => {
@@ -929,7 +928,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const heading = editor.getAttributes('heading').level as number | undefined
     const styleValue = heading ? String(heading) : editor.isActive('codeBlock') ? 'pre' : 'p'
     const styleLabel = heading ? format(locale.toolbar.styleHeading, { level: heading }) : locale.toolbar.styleParagraph
-    formatLabel.textContent = styleValue === 'pre' ? technicalText : styleLabel
+    formatLabel.textContent = styleValue === 'pre' ? codeBlockLabel : styleLabel
 
     for (const option of formatMenu.querySelectorAll<HTMLButtonElement>('.ophx-toolbar__style-option')) {
       const selected = option.dataset.value === styleValue
@@ -1044,7 +1043,20 @@ function runAction(action: string, editor: Editor, locale: OphxLocale): void {
     case 'glossary': insertGlossary(editor); break
     case 'highlight': chain.toggleMark('label').run(); break
     case 'blockquote': chain.toggleBlockquote().run(); break
-    case 'pre': chain.toggleCodeBlock().run(); break
+    case 'pre':
+      chain.insertContent({ type: 'codeBlock' }).command(({ tr }) => {
+        // Splitting a paragraph can leave the selection in the trailing text.
+        // Limit the search to the inserted range so existing blocks are skipped.
+        tr.mapping.maps.at(-1)?.forEach((_from, _to, start, end) => {
+          tr.doc.nodesBetween(start, end, (node, pos) => {
+            if (node.type.name === 'codeBlock' && pos >= start && pos + node.nodeSize <= end) {
+              tr.setSelection(TextSelection.create(tr.doc, pos + 1))
+            }
+          })
+        })
+        return true
+      }).run()
+      break
     case 'checklist': toggleListMode(editor, 'ophxChecklist'); break
     case 'bold': chain.toggleBold().run(); break
     case 'italic': chain.toggleItalic().run(); break

@@ -87,7 +87,7 @@ it('switches script position and changes paragraph style from the toolbar', () =
   expect(instance.getHTML()).not.toContain('<sub>')
   click('[data-value="pre"]')
   expect(instance.getHTML()).toContain('<pre>Text</pre>')
-  expect(toolbar.querySelector('.ophx-toolbar__style-label')?.textContent).toBe('Технический текст')
+  expect(toolbar.querySelector('.ophx-toolbar__style-label')?.textContent).toBe('Блок кода')
   expect(toolbar.querySelector<HTMLButtonElement>('[data-action="code"]')?.disabled).toBe(true)
   click('[data-value="p"]')
   expect(instance.getHTML()).toContain('<p>Text</p>')
@@ -149,4 +149,43 @@ it('skips clearing formatting for a cursor, plain text, view and fill modes', ()
   instance.setMode('fill')
   expect(instance.clearFormatting()).toBe(false)
   instance.setMode('edit')
+})
+
+it('inserts an empty code block at the caret and keeps newlines inside it', () => {
+  const editor = create('<p>BeforeAfter</p>')
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  editor.commands.setTextSelection(7)
+  const button = toolbar.querySelector<HTMLButtonElement>('[data-action="pre"]')!
+  expect(button.getAttribute('aria-label')).toContain('Блок кода')
+  button.click()
+  expect(editor.getHTML()).toContain('<p>Before</p><pre></pre><p>After</p>')
+  expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock')
+  editor.commands.insertContent('let n = 1')
+  for (let i = 0; i < 3; i++) {
+    editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  }
+  expect(editor.state.selection.$from.parent.textContent).toBe('let n = 1\n\n\n')
+})
+
+it('edits the code language independently of the text and restores it from OPHX', async () => {
+  const editor = create('<pre>  SELECT  1</pre>')
+  const badge = editor.view.dom.querySelector<HTMLButtonElement>('.ophx-code-language button')!
+  const input = editor.view.dom.querySelector<HTMLInputElement>('.ophx-code-language input')!
+  expect(badge.textContent).toBe('Атрибут не задан')
+  const edit = (value: string, key: string) => {
+    badge.click()
+    input.value = value
+    input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  }
+  edit('sql', 'Enter')
+  expect(badge.textContent).toBe('sql')
+  edit('js', 'Escape')
+  expect(badge.textContent).toBe('sql')
+  badge.click()
+  input.value = 'sqlite'
+  input.blur()
+  expect(instance.getHTML()).toContain('<pre><code class="language-sqlite">  SELECT  1</code></pre>')
+  expect(instance.getHTML()).not.toContain('ophx-code-language')
+  await instance.loadOphx(await instance.saveOphx(options))
+  expect(editor.view.dom.querySelector('.ophx-code-language button')?.textContent).toBe('sqlite')
 })

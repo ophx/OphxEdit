@@ -867,11 +867,55 @@
 .ophx-editor-surface code,
 .ophx-toolbar__style-preview--pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .ophx-editor-surface pre {
+  position: relative;
   padding: .85em 1em;
   border-radius: 6px;
   background: #f3f5f8;
   white-space: pre-wrap;
   tab-size: 4;
+}
+.ophx-code-language { display: none; }
+@media screen {
+  .ophx-editor-surface:not([data-ophx-mode="fill"]) pre:has(> .ophx-code-language) {
+    padding-top: 34px;
+  }
+  .ophx-editor-surface:not([data-ophx-mode="fill"]) pre > .ophx-code-language {
+    display: block;
+    position: absolute;
+    top: 6px;
+    inset-inline-end: 8px;
+    max-width: calc(100% - 16px);
+    line-height: 1;
+    user-select: none;
+  }
+  .ophx-editor-surface[contenteditable="false"] .ophx-code-language > :is(button, input) { display: none; }
+  .ophx-editor-surface[contenteditable="false"] .ophx-code-language::before {
+    content: attr(data-label);
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ophx-code-language::before,
+  .ophx-code-language > :is(button, input) {
+    box-sizing: border-box;
+    max-width: 100%;
+    font: 12px/1.5 ui-monospace, monospace;
+    padding: 1px 8px;
+    color: #536071;
+    border: 1px solid #dce0e3;
+    border-radius: 10px;
+    background: white;
+  }
+  .ophx-code-language button {
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ophx-code-language button:hover { border-color: #1e88c4; color: #0e5680; }
+  .ophx-code-language input { width: 110px; }
+  .ophx-code-language input[aria-invalid] { outline: 2px solid #c33; }
 }
 .ophx-editor-surface :not(pre) > code { background: #edf1f5; padding: .08em .25em; border-radius: 3px; }
 .ophx-editor-surface abbr[title] { text-decoration: underline dotted; text-underline-offset: .18em; cursor: help; }
