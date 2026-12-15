@@ -132,6 +132,8 @@ export interface OphxLocale {
     labelSet: string
     labelTitle: string
     tocHeading?: string
+    tocTables?: string
+    tocFigures?: string
     toc: string
     untitled: string
   }
@@ -329,6 +331,8 @@ export const ophxEnLocale: OphxLocale = {
     labelAria: 'Label “{name}”',
     labelSet: 'Set label',
     labelTitle: 'Label: {label}',
+    tocTables: 'List of tables',
+    tocFigures: 'List of figures',
     tocHeading: 'Table of contents',
     toc: 'Table of contents',
     untitled: 'Untitled',
@@ -522,6 +526,8 @@ export const ophxRuLocale: OphxLocale = {
     labelAria: 'Метка «{name}»',
     labelSet: 'Установить метку',
     labelTitle: 'Метка: {label}',
+    tocTables: 'Перечень таблиц',
+    tocFigures: 'Перечень рисунков',
     tocHeading: 'Оглавление',
     toc: 'Содержание документа',
     untitled: 'Без названия',

@@ -95,3 +95,29 @@ it('inserts a nested outline after the current block and undoes generated ids wi
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   expect(editor.getHTML()).toBe(generated)
 })
+
+it('links captioned tables and glossaries in document order and lists figures separately', async () => {
+  create(`<p>Intro</p>
+    <table id="data"><caption>Данные</caption><tr><td>A</td></tr></table>
+    <figure><figcaption>Схема <em>сети</em></figcaption><img src="https://example.org/diagram.png"></figure>
+    <dl><caption>Термины</caption><dt>A</dt><dd>B</dd></dl>
+    <section data-include-toc="false">
+      <dl><caption>Скрыто</caption><dt>X</dt><dd>Y</dd></dl>
+      <section data-include-toc="true"><table><caption>Итоги</caption><tr><td>B</td></tr></table></section>
+    </section>
+    <figure><img src="https://example.org/other.png"><figcaption>Детали</figcaption></figure>
+    <figure><figcaption> </figcaption></figure>
+    <table><tr><td>Без подписи</td></tr></table>`)
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  const { html } = await importOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const toc = doc.querySelector('section[data-type="toc"]')!
+  expect(Array.from(toc.querySelectorAll('h3'), h => h.textContent)).toEqual(['Перечень таблиц', 'Перечень рисунков'])
+  const tables = Array.from(toc.querySelectorAll<HTMLAnchorElement>('ul[data-type="list-of-tables"] a'))
+  const figures = Array.from(toc.querySelectorAll<HTMLAnchorElement>('ul[data-type="list-of-figures"] a'))
+  expect(tables.map(a => a.textContent)).toEqual(['Данные', 'Термины', 'Итоги'])
+  expect(tables[0].hash).toBe('#data')
+  expect(figures.map(a => a.textContent)).toEqual(['Схема сети', 'Детали'])
+  expect([...tables, ...figures].map(a => doc.querySelector(a.hash)?.localName))
+    .toEqual(['table', 'dl', 'table', 'figure', 'figure'])
+})
