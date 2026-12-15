@@ -1,3 +1,4 @@
+import { glossaryView } from './glossary-resize.js'
 import { Fragment } from '@tiptap/pm/model'
 import { Node, type Editor } from '@tiptap/core'
 import type { Node as ModelNode } from '@tiptap/pm/model'
@@ -166,6 +167,7 @@ function field(name: string, tag: string) {
 
 export const glossaryList = Node.create({
   name: 'ophxGlossary',
+  addNodeView: () => glossaryView,
   addOptions: () => ({ placeholders: {} as Record<string, string> }),
   addProseMirrorPlugins() {
     const { placeholders } = this.options

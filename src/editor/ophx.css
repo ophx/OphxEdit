@@ -1052,9 +1052,40 @@
 
 .ophx-editor-surface dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  position: relative;
+  grid-template-columns: var(--ophx-term-width, 20%) minmax(0, 1fr);
   margin: 1em 0;
 }
+@media screen {
+  .ophx-editor-surface dl[data-resize-edge] { --ophx-edge: 100%; }
+  .ophx-editor-surface dl[data-resize-edge="column"] { --ophx-edge: var(--ophx-term-width); }
+  .ophx-editor-surface dl[data-resize-edge],
+  .ophx-editor-surface dl[data-resize-edge] * { cursor: col-resize; }
+  .ophx-editor-surface dl[data-resize-edge]::after,
+  .ophx-editor-surface dl[data-resize-width]::before {
+    position: absolute;
+    left: var(--ophx-edge);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .ophx-editor-surface dl[data-resize-edge]::after {
+    content: "";
+    inset-block: 0;
+    width: 2px;
+    transform: translateX(-50%);
+    background: #1e88c4;
+  }
+  .ophx-editor-surface dl[data-resize-width]::before {
+    content: attr(data-resize-width);
+    top: 0;
+    transform: translate(-50%, -100%);
+    padding: 2px 6px;
+    background: #1e88c4;
+    color: #fff;
+    font: 12px/1.5 system-ui, sans-serif;
+  }
+}
+.ophx-editor-surface dl > :is(dt, dthd) { border-right: 1px solid #dfe1e8; }
 .ophx-editor-surface dl > caption { display: block; grid-column: 1 / -1; text-align: right; }
 .ophx-editor-surface dl > :is(dthd, ddhd) { font-weight: 700; }
 .ophx-editor-surface :is(dt, dd, dthd, ddhd) {
