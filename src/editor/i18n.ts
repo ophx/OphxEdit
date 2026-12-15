@@ -31,6 +31,7 @@ export interface OphxLocale {
     stylesheet?: string
     noStyle?: string
     styleParagraph: string
+    codeBlock?: string
     technicalText?: string
     inlineCode?: string
     subscript?: string
@@ -219,6 +220,7 @@ export const ophxEnLocale: OphxLocale = {
     stylesheet: 'Document stylesheet',
     noStyle: 'No style',
     styleParagraph: 'Paragraph',
+    codeBlock: 'Code block',
     technicalText: 'Technical text',
     inlineCode: 'Inline code (⌘/Ctrl+E)',
     subscript: 'Subscript',
@@ -402,6 +404,7 @@ export const ophxRuLocale: OphxLocale = {
     stylesheet: 'Стиль документа',
     noStyle: 'Без стиля',
     styleParagraph: 'Обычный текст',
+    codeBlock: 'Блок кода',
     technicalText: 'Технический текст',
     inlineCode: 'Код в строке (⌘/Ctrl+E)',
     subscript: 'Нижний индекс',

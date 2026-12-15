@@ -258,3 +258,57 @@ it('offers only clipboard actions for selected text and preserves the range', as
   button('cut').click()
   await vi.waitFor(() => expect(editor.getText()).toBe('rld'))
 })
+
+function openEmptyLine() {
+  const paragraph = instance.editor.view.dom.querySelectorAll('p')[1]
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+  ;(paragraph.querySelector('br') ?? paragraph).dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+const emptyLine = '<p>Before</p><p></p><p>After</p>'
+
+it('targets the clicked blank paragraph and inserts code without replacing the old selection', () => {
+  const editor = create({ content: emptyLine })
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  expect(openEmptyLine()).toBe(true)
+  expect(menu()!.dataset.kind).toBe('insert')
+  expect(button('copy')).toBeNull()
+  expect(button('paste')).not.toBeNull()
+  button('pre').click()
+  expect(menu()).toBeNull()
+  expect(editor.state.doc.child(1).type.name).toBe('codeBlock')
+  expect(editor.state.doc.firstChild!.textContent).toBe('Before')
+  expect(editor.state.doc.lastChild!.textContent).toBe('After')
+})
+
+it('opens insertion dialogs at the empty line and reuses the configured image picker', () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const onInsertImage = vi.fn()
+  const editor = create({ content: emptyLine, toolbar, toolbarOptions: { onInsertImage } })
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(45, 80, 1, 18))
+  expect(openEmptyLine()).toBe(true)
+  expect(Array.from(menu()!.querySelectorAll('button'), b => b.dataset.command)).toEqual([
+    'table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist', 'paste',
+  ])
+  button('image').click()
+  const input = toolbar.querySelector<HTMLInputElement>('input[type=file]')!
+  const file = new File(['image'], 'example.png', { type: 'image/png' })
+  Object.defineProperty(input, 'files', { value: [file] })
+  input.dispatchEvent(new Event('change'))
+  expect(onInsertImage).toHaveBeenCalledWith(file)
+  openEmptyLine()
+  button('table').click()
+  const form = document.querySelector<HTMLFormElement>('.ophx-table-popover')!
+  expect(form.hidden).toBe(false)
+  expect(form.style.left).toBe('45px')
+  form.requestSubmit()
+  expect(editor.state.doc.child(1).type.name).toBe('table')
+  expect(rows()).toHaveLength(3)
+})
+
+it('keeps the native menu on a blank line when context menus are disabled', () => {
+  create({ content: emptyLine, contextMenu: false })
+  expect(openEmptyLine()).toBe(false)
+  expect(menu()).toBeNull()
+})

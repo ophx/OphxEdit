@@ -67,7 +67,7 @@ export interface OphxEditorOptions {
    * automatically and removed by destroy().
    */
   toolbar?: HTMLElement | string
-  /** Set to false to retain the host context menu for selected text and editable tables. */
+  /** Set to false to retain the host context menu for empty paragraphs, selected text and tables. */
   contextMenu?: boolean
   /** Options for the built-in toolbar, e.g. a custom image upload handler. */
   toolbarOptions?: ToolbarOptions

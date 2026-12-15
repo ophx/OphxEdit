@@ -463,7 +463,7 @@
 .ophx-toolbar__button[data-action="underline"] { text-decoration: underline; text-underline-offset: 3px; }
 .ophx-toolbar__button[data-action="strike"] { text-decoration: line-through; }
 .ophx-toolbar__button sub { font-size: 9px; align-self: flex-end; margin-bottom: 5px; }
-.ophx-toolbar__button svg {
+.ophx-toolbar__button svg, .ophx-table-menu[data-kind="insert"] svg {
   width: 16px;
   height: 16px;
   stroke: currentColor;
@@ -907,6 +907,13 @@
   font: inherit;
   cursor: pointer;
 }
+.ophx-table-menu[data-kind="insert"] {
+  width: min(212px, calc(100vw - 12px));
+  font-size: 13px;
+}
+.ophx-table-menu[data-kind="insert"] button { min-height: 28px; padding: 4px 8px; }
+.ophx-table-menu[data-kind="insert"] svg { flex: none; color: #536176; }
+.ophx-table-menu[data-kind="insert"] button[data-command="paste"] { padding-left: 32px; }
 .ophx-table-menu button[aria-haspopup]::after { content: "›"; margin-left: auto; color: #586574; font-weight: 600; }
 .ophx-table-menu button[aria-checked]::before {
   content: "";

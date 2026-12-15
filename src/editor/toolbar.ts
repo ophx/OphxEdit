@@ -69,6 +69,60 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
   ]
 }
 
+function createImageInput(editor: Editor, onInsertImage?: ToolbarOptions['onInsertImage']) {
+  const imageInput = editor.view.dom.ownerDocument.createElement('input')
+  imageInput.type = 'file'
+  imageInput.accept = 'image/*'
+  imageInput.hidden = true
+  imageInput.addEventListener('change', () => {
+    const file = imageInput.files?.[0]
+    if (file && !editor.isDestroyed && canEditStructure(editor)) {
+      if (onInsertImage) onInsertImage(file)
+      else {
+        const reader = new FileReader()
+        reader.addEventListener('load', () => {
+          if (!editor.isDestroyed && canEditStructure(editor) && typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
+        })
+        reader.readAsDataURL(file)
+      }
+    }
+    imageInput.value = ''
+  })
+  return imageInput
+}
+
+const insertDialogs = new WeakMap<Editor, {
+  table: () => void
+  image: () => void
+  link: () => void
+}>()
+
+/** Reuse the toolbar icons, dialogs and commands even when buttons are in overflow. */
+export function insertionActions(editor: Editor, locale: OphxLocale) {
+  const dialogs = insertDialogs.get(editor)
+  const buttons = getButtons(locale)
+  const actions = ['table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist']
+  return actions.filter(action => action !== 'link' || dialogs).map(action => {
+    const button = buttons.find(item => item.action === action)!
+    const run = () => {
+      switch (action) {
+        case 'table':
+          if (dialogs) dialogs.table()
+          else editor.commands.insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+          break
+        case 'image':
+          if (dialogs) dialogs.image()
+          else createImageInput(editor).click()
+          break
+        case 'link': dialogs?.link(); break
+        default: runAction(action, editor)
+      }
+    }
+    const title = action === 'pre' ? locale.toolbar.codeBlock ?? button.title : button.title
+    return { ...button, title, run }
+  })
+}
+
 /** Mounts an optional accessible toolbar; consumers can provide their own UI instead. */
 export function mountToolbar(host: HTMLElement, editor: Editor, options: ToolbarOptions = {}): () => void {
   host.classList.add('ophx-toolbar')
@@ -258,30 +312,14 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
         return
       }
       if (!canEditStructure(editor)) return
-      runAction(item.action, editor, imageInput, toc)
+      if (item.action === 'image') imageInput.click()
+      else runAction(item.action, editor)
     })
     buttons.set(item.action, button)
   }
   const layout = mountToolbarLayout(host, tools, buttons, editor, locale.toolbar, closeAllPopups)
 
-  const imageInput = ownerDocument.createElement('input')
-  imageInput.type = 'file'
-  imageInput.accept = 'image/*'
-  imageInput.hidden = true
-  imageInput.addEventListener('change', () => {
-    const file = imageInput.files?.[0]
-    if (file) {
-      if (options.onInsertImage) options.onInsertImage(file)
-      else {
-        const reader = new FileReader()
-        reader.addEventListener('load', () => {
-          if (typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
-        })
-        reader.readAsDataURL(file)
-      }
-    }
-    imageInput.value = ''
-  })
+  const imageInput = createImageInput(editor, options.onInsertImage)
   host.append(imageInput)
 
   const tablePopover = ownerDocument.createElement('form')
@@ -304,9 +342,12 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     tableHeaderInput.disabled = Number(tableRowsInput.value) < 2
   })
 
+  let tableAtCaret = false
   const positionTablePopover = () => {
     if (tablePopover.hidden) return
-    const rect = layout.anchor(tableButton).getBoundingClientRect()
+    const rect = tableAtCaret
+      ? editor.view.coordsAtPos(editor.state.selection.from)
+      : layout.anchor(tableButton).getBoundingClientRect()
     const width = tablePopover.offsetWidth
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
     tablePopover.style.left = `${left}px`
@@ -320,12 +361,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     document.removeEventListener('scroll', positionTablePopover, true)
   }
 
-  function openTablePopover(): void {
+  function openTablePopover(atCaret = false): void {
     if (!canEditStructure(editor)) return
-    if (!tablePopover.hidden) {
+    if (!tablePopover.hidden && !atCaret) {
       closeTablePopover()
       return
     }
+    tableAtCaret = atCaret
     tablePopover.hidden = false
     tableButton.setAttribute('aria-expanded', 'true')
     positionTablePopover()
@@ -949,12 +991,18 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const insertedImagePosition = findInsertedImagePosition(transaction.before, transaction.doc)
     if (insertedImagePosition !== null) editor.commands.setNodeSelection(insertedImagePosition)
   }
+  insertDialogs.set(editor, {
+    table: () => openTablePopover(true),
+    image: () => imageInput.click(),
+    link: () => openLinkPopover(false),
+  })
   const handleSelectionUpdate = () => refresh()
   editor.on('transaction', handleTransaction)
   editor.on('selectionUpdate', handleSelectionUpdate)
   editor.view.dom.addEventListener('ophx:editablechange', refresh)
   refresh()
   return () => {
+    insertDialogs.delete(editor)
     ownerDocument.removeEventListener('click', outsideMenus)
     editor.view.dom.removeEventListener('ophx:propertieschange', refreshStyles)
     layout.destroy()
@@ -1035,7 +1083,7 @@ function findInsertedImagePosition(previousDoc: Transaction['before'], currentDo
   return insertedPosition
 }
 
-function runAction(action: string, editor: Editor, imageInput: HTMLInputElement, toc: HTMLElement): void {
+function runAction(action: string, editor: Editor): void {
   const chain = editor.chain().focus()
   switch (action) {
     case 'highlight': chain.toggleMark('label').run(); break
@@ -1057,14 +1105,6 @@ function runAction(action: string, editor: Editor, imageInput: HTMLInputElement,
     case 'ordered': chain.toggleOrderedList().run(); break
     case 'indent': hierarchyAction(editor, 1)?.(); break
     case 'outdent': hierarchyAction(editor, -1)?.(); break
-    case 'image': {
-      imageInput.click()
-      break
-    }
-    case 'toc': {
-      toc.hidden = !toc.hidden
-      break
-    }
   }
 }
 
