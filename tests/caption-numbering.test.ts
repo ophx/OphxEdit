@@ -27,30 +27,56 @@ function edit(index = 0) {
   const cell = instance.editor.view.dom.querySelectorAll('td')[index]
   cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
   document.querySelector<HTMLButtonElement>('[data-command="tableCaption"]')!.click()
-  return document.querySelector<HTMLInputElement>('.ophx-table-menu input')!
+  expect(document.querySelector('.ophx-table-menu')).toBeNull()
+  const field = instance.editor.view.dom.querySelectorAll('td')[index].closest('table')!.caption!
+    .querySelector<HTMLElement>('.ophx-caption-text')!
+  expect(document.activeElement).toBe(field)
+  const range = document.getSelection()!.getRangeAt(0)
+  expect(range.collapsed).toBe(true)
+  expect(range.startContainer).toBe(field)
+  expect(range.startOffset).toBe(field.childNodes.length)
+  return field
 }
 
-it('adds plain text to the targeted table and removes it', () => {
+it('creates an inline caption on the targeted table and updates it while typing', async () => {
   create(table + table)
-  const input = edit(1)
-  input.value = '  <A> & B  '
-  input.form!.requestSubmit()
-  expect(instance.editor.view.dom.querySelectorAll('table')[1].caption?.textContent).toBe('<A> & B')
-  expect(instance.getHTML()).toContain('<caption>&lt;A&gt; &amp; B</caption>')
-  edit(1).form!.querySelector<HTMLButtonElement>('button[type=button]')!.click()
+  const field = edit(1)
+  expect(field.textContent).toBe('Таблица.')
+  expect(instance.editor.view.dom.querySelector('table')!.caption).toBeNull()
+  field.textContent += ' <A> & B'
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(document.activeElement).toBe(field)
+  expect(instance.getHTML()).toContain('<caption>Таблица. &lt;A&gt; &amp; B</caption>')
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.html).toContain('<caption>Таблица. &lt;A&gt; &amp; B</caption>')
+  expect(saved.styles['default.css']).toContain('body table > caption { text-align: right')
+  field.textContent = ''
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  field.blur()
   expect(instance.getHTML()).not.toContain('caption')
 })
 
-it('preserves rich content on unchanged submission and restores it on undo', () => {
+it('preserves rich content when appending text and restores it on undo', () => {
   create(table.replace('<tbody>', '<caption><strong>Title</strong></caption><tbody>'))
-  edit().form!.requestSubmit()
+  const field = edit()
   expect(instance.getHTML()).toContain('<strong>Title</strong>')
-  const input = edit()
-  input.value = 'New'
-  input.form!.requestSubmit()
-  expect(instance.getHTML()).toContain('<caption>New</caption>')
+  field.append(' more')
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(instance.getHTML()).toContain('<caption><strong>Title</strong> more</caption>')
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  expect(instance.editor.view.hasFocus()).toBe(true)
   instance.editor.commands.undo()
-  expect(instance.getHTML()).toContain('<strong>Title</strong>')
+  expect(instance.getHTML()).toContain('<caption><strong>Title</strong></caption>')
+})
+
+it('disables direct caption editing outside edit mode', () => {
+  create()
+  edit()
+  for (const mode of ['view', 'fill', 'edit'] as const) {
+    instance.setMode(mode)
+    expect(instance.editor.view.dom.querySelector<HTMLElement>('.ophx-caption-text')!.contentEditable)
+      .toBe(String(mode === 'edit'))
+  }
 })
 
 it('round trips the selected style without duplicating prefixes or changing other CSS', async () => {

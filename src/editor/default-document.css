@@ -17,6 +17,7 @@ body :is(th, td) { border: 1px solid #cbd3dc; padding: .4em .65em; vertical-alig
 body th { background: #f4f6f8; }
 body :is(img, video) { max-width: 100%; height: auto; }
 body :is(caption, figcaption) { text-align: center; padding: .5em; }
+body table > caption { text-align: right; padding-inline: 0; }
 @media print {
   body { padding: 0; }
   body thead { display: table-header-group; break-inside: avoid; }

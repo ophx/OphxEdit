@@ -602,6 +602,8 @@ export class OphxEditor {
     this.editor.view.dom
       .querySelectorAll<HTMLButtonElement>('.ophx-image-node__resize-handle')
       .forEach((button) => { button.disabled = !structureEditable })
+    this.editor.view.dom.querySelectorAll<HTMLElement>('.ophx-caption-text')
+      .forEach(field => { field.contentEditable = String(structureEditable) })
     this.editor.view.dom.dispatchEvent(new Event('ophx:editablechange'))
   }
 

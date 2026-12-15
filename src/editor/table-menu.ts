@@ -133,44 +133,26 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   }
 
   function editCaption() {
-    const { table, tableStart } = selectedRect(editor.state)
-    const form = doc.createElement('form')
-    const label = doc.createElement('label')
-    label.textContent = t.tableCaption!
-    const input = doc.createElement('input')
-    input.value = table.attrs.caption ?? ''
-    label.append(input)
-    const save = doc.createElement('button')
-    save.type = 'submit'
-    save.textContent = t.saveCaption!
-    form.append(label, save)
-    const apply = (value: string | null) => {
-      const state = editor.state
-      if (canEditStructure(editor) && state.doc.nodeAt(tableStart - 1) === table &&
-          value !== table.attrs.caption) {
-        const tr = closeHistory(state.tr)
-        tr.setNodeAttribute(tableStart - 1, 'caption', value)
-        tr.setNodeAttribute(tableStart - 1, 'captionContent', null)
-        editor.view.dispatch(tr)
-      }
-      dismiss()
+    close()
+    const { state, view } = editor
+    const { table, tableStart } = selectedRect(state)
+    const pos = tableStart - 1
+    if (table.attrs.caption == null) {
+      const prefix = view.dom.lang === 'ru' ? 'Таблица.' : 'Table.'
+      view.dispatch(closeHistory(state.tr).setNodeAttribute(pos, 'caption', prefix))
     }
-    form.onsubmit = event => {
-      event.preventDefault()
-      if (input.value === table.attrs.caption) dismiss()
-      else apply(input.value.trim() || null)
-    }
-    if (table.attrs.caption != null) {
-      const remove = doc.createElement('button')
-      remove.type = 'button'
-      remove.textContent = t.removeCaption!
-      remove.onclick = () => apply(null)
-      form.append(remove)
-    }
-    menu.setAttribute('role', 'dialog')
-    menu.replaceChildren(form)
-    input.focus()
-    input.select()
+    const wrapper = view.nodeDOM(pos)
+    if (!(wrapper instanceof HTMLElement)) return
+    const field = wrapper.querySelector<HTMLElement>(':scope > table > caption > .ophx-caption-text')
+    if (!field) return
+    field.focus()
+    const range = doc.createRange()
+    range.selectNodeContents(field)
+    range.collapse(false)
+    const selection = doc.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    field.scrollIntoView?.({ block: 'nearest' })
   }
 
   function open(x: number, y: number, keyboard: boolean) {
@@ -235,8 +217,6 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       } else if (event.key === 'Escape') {
         event.preventDefault()
         dismiss()
-      } else if (menu.querySelector('form')) {
-        return
       } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
         event.preventDefault()
         const scope = active && focused instanceof Element && active.panel.contains(focused) ? active.panel : menu

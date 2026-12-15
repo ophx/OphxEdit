@@ -1,4 +1,5 @@
-import { Plugin } from '@tiptap/pm/state'
+import { closeHistory } from '@tiptap/pm/history'
+import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { CellSelection, selectedRect } from '@tiptap/pm/tables'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { renderColumns } from './table-resize.js'
@@ -37,17 +38,72 @@ function appendCaption(table: HTMLTableElement, node: ModelNode) {
 }
 
 export class OphxTableView extends TableView {
+  private writingCaption = false
+
   update(node: ModelNode) {
+    // Rebuilding the table on each caption transaction would discard the native caret.
+    if (this.writingCaption && node.type === this.node.type) {
+      this.node = node
+      return true
+    }
     if (!super.update(node)) return false
     renderColumns(this.table, node)
     return true
+  }
+
+  stopEvent(event: Event) {
+    return event.target instanceof Node && !!this.table.caption?.contains(event.target)
+  }
+
+  ignoreMutation(mutation: Parameters<TableView['ignoreMutation']>[0]) {
+    return !!this.table.caption?.contains(mutation.target) || super.ignoreMutation(mutation)
   }
 
   constructor(...args: ConstructorParameters<typeof TableView>) {
     super(...args)
     renderColumns(this.table, this.node)
     appendCaption(this.table, this.node)
-    if (this.table.caption) this.table.caption.contentEditable = 'false'
+    const caption = this.table.caption
+    const view = args[2]
+    if (!caption || !view) return
+    caption.contentEditable = 'false'
+    const field = caption.ownerDocument.createElement('span')
+    field.className = 'ophx-caption-text'
+    field.tabIndex = -1
+    field.setAttribute('role', 'textbox')
+    field.setAttribute('aria-label', view.dom.lang === 'ru' ? 'Подпись таблицы' : 'Table caption')
+    field.contentEditable = String(view.editable && view.dom.dataset.ophxMode !== 'fill')
+    field.append(...Array.from(caption.childNodes))
+    caption.append(field)
+    let first = true
+    field.onfocus = () => { first = true }
+    field.oninput = () => {
+      if (!view.editable || view.dom.dataset.ophxMode === 'fill') return
+      const pos = view.posAtDOM(this.table, 0) - 1
+      if (view.state.doc.nodeAt(pos) !== this.node) return
+      const schema = view.state.schema
+      const parsed = ModelParser.fromSchema(schema).parse(field, {
+        topNode: schema.nodes.paragraph.create(), preserveWhitespace: true,
+      })
+      const text = parsed.textContent
+      const tr = view.state.tr
+      if (first) closeHistory(tr)
+      first = false
+      tr.setNodeAttribute(pos, 'caption', text || null)
+      tr.setNodeAttribute(pos, 'captionContent', text && field.childElementCount ? parsed.content.toJSON() : null)
+      this.writingCaption = true
+      try { view.dispatch(tr) } finally { this.writingCaption = false }
+    }
+    field.onblur = () => {
+      if (this.node.attrs.caption == null) caption.remove()
+    }
+    field.onkeydown = event => {
+      if (event.key !== 'Enter' && event.key !== 'Escape' || event.isComposing) return
+      event.preventDefault()
+      const start = view.posAtDOM(this.table, 0)
+      view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(start))))
+      view.focus()
+    }
   }
 }
 

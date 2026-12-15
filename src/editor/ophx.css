@@ -832,8 +832,10 @@
   padding: .5em 0;
   color: inherit;
   font-weight: 600;
-  text-align: center;
+  text-align: right;
 }
+.ophx-caption-text[contenteditable="true"] { cursor: text; outline: none; white-space: pre-wrap; }
+.ophx-caption-text[contenteditable="true"]:empty::before { content: "\200b"; }
 
 .ophx-editor-surface .ophx-print-table { display: none; }
 @media print {
@@ -900,8 +902,7 @@
 @media print { .ophx-table-menu { display: none; } }
 .ophx-editor-surface.ophx-column-resize, .ophx-editor-surface.ophx-column-resize * { cursor: col-resize; }
 
-.ophx-table-menu form { padding: 6px; }
-.ophx-table-menu input, .ophx-panel [data-pane="style"] select {
+.ophx-panel [data-pane="style"] select {
   display: block;
   box-sizing: border-box;
   width: 100%;
