@@ -121,3 +121,34 @@ it('links captioned tables and glossaries in document order and lists figures se
   expect([...tables, ...figures].map(a => doc.querySelector(a.hash)?.localName))
     .toEqual(['table', 'dl', 'table', 'figure', 'figure'])
 })
+
+it('refreshes imported contents in place, retaining titles and link attributes in one undo step', () => {
+  const root = create(contents.replace('Оглавление', 'Путеводитель').replace('Содержание', 'Главы') +
+    '<h2 id="intro">Обзор</h2><h3>Новое</h3><table id="data"><caption>Цены</caption><tr><td>A</td></tr></table>')
+  const editor = instance.editor
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(0, 0, 1, 18))
+  const before = editor.getHTML()
+  const button = document.querySelector<HTMLButtonElement>('[data-action="toc"]')!
+  button.click()
+  expect(Array.from(root.querySelectorAll('section h2, section h3'), h => h.textContent))
+    .toEqual(['Путеводитель', 'Главы', 'Таблицы'])
+  expect(Array.from(root.querySelectorAll('section a'), a => a.textContent)).toEqual(['Обзор', 'Новое', 'Цены'])
+  expect(root.querySelector('a[href="#intro"]')?.getAttribute('title')).toBe('Переход')
+  expect(editor.state.selection.$from.parent.textContent).toBe('Путеводитель')
+  const updated = editor.state.doc
+  button.click()
+  expect(editor.state.doc).toBe(updated)
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it.each(['', '<p>Дальше</p>'])('exits the contents heading on Enter with following block %s', suffix => {
+  const root = create(contents + suffix)
+  const editor = instance.editor
+  editor.commands.setTextSelection(4)
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  expect(editor.state.selection.$from.parentOffset).toBe(0)
+  expect(root.querySelector('section h2')?.textContent).toBe('Оглавление')
+  expect(root.querySelectorAll(':scope > p')).toHaveLength(1)
+})

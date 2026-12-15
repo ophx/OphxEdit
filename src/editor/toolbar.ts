@@ -1,4 +1,4 @@
-import { focusOrCreateToc } from './toc-command.js'
+import { insertOrUpdateToc } from './toc-command.js'
 import { navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
@@ -115,7 +115,7 @@ export function insertionActions(editor: Editor, locale: OphxLocale) {
           if (dialogs) dialogs.image()
           else createImageInput(editor).click()
           break
-        case 'toc': focusOrCreateToc(editor, locale); break
+        case 'toc': insertOrUpdateToc(editor, locale); break
         case 'link': dialogs?.link(); break
         default: runAction(action, editor)
       }
@@ -283,7 +283,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', (event) => {
       if (item.action === 'toc') {
-        focusOrCreateToc(editor, locale)
+        insertOrUpdateToc(editor, locale)
         return
       }
       if (item.action === 'link') {

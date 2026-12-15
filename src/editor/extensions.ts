@@ -1,3 +1,4 @@
+import { isTocSection } from './toc.js'
 import { navigationKey } from './navigation.js'
 import { headingNumbers } from './heading-numbering.js'
 import { sectionFlagAttribute } from './section-attributes.js'
@@ -474,6 +475,20 @@ export const OphxSection = Node.create({
   content: 'block*',
   defining: true,
   isolating: true,
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => {
+        const { selection, schema, tr } = this.editor.state
+        const { $from } = selection
+        if (!selection.empty || $from.parent.type !== schema.nodes.heading ||
+            !isTocSection($from.node(-1)) || !canEditStructure(this.editor)) return false
+        const after = $from.after(-1)
+        if (tr.doc.nodeAt(after)?.type !== schema.nodes.paragraph) tr.insert(after, schema.nodes.paragraph.create())
+        this.editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView())
+        return true
+      },
+    }
+  },
   addAttributes() {
     return {
       autonumbers: sectionFlagAttribute('autonumbers', 'autonumbers'),

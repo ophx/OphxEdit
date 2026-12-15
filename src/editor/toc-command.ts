@@ -14,20 +14,21 @@ interface Entry {
   children: Entry[]
 }
 
-export function focusOrCreateToc(editor: Editor, locale: OphxLocale) {
+export function insertOrUpdateToc(editor: Editor, locale: OphxLocale) {
   const { doc, selection, schema } = editor.state
   const ids = new Map<string, number>()
   let existing: number | undefined
   doc.descendants((node, pos) => {
-    if (existing !== undefined) return false
-    if (isTocSection(node)) existing = pos
+    if (isTocSection(node)) existing ??= pos
     if (node.attrs.id && !ids.has(node.attrs.id)) ids.set(node.attrs.id, pos)
   })
-  if (existing !== undefined) {
-    navigateTo(editor, existing + 1)
-    return
-  }
   if (!canEditStructure(editor)) return
+
+  const current = existing === undefined ? null : doc.nodeAt(existing)
+  const links = new Map<string, ModelNode>()
+  current?.descendants(node => {
+    if (node.type === schema.nodes.ophxTocLink) links.set(node.attrs.href, node)
+  })
 
   const tr = closeHistory(editor.state.tr)
   const root: Entry[] = []
@@ -36,6 +37,7 @@ export function focusOrCreateToc(editor: Editor, locale: OphxLocale) {
   const stack: Entry[] = []
   let serial = 1
   doc.descendants((node, pos) => {
+    if (isTocSection(node)) return false
     const { level } = node.attrs
     const caption = captionInfo(node)
     if (caption ? !caption.title : node.type !== schema.nodes.heading || level < 2) return
@@ -47,7 +49,8 @@ export function focusOrCreateToc(editor: Editor, locale: OphxLocale) {
       tr.setNodeAttribute(pos, 'id', id)
     }
     const label = caption?.title || node.textContent.trim() || locale.toolbar.untitled
-    const link = schema.nodes.ophxTocLink.createChecked({ href: '#' + id }, schema.text(label))
+    const href = '#' + id
+    const link = schema.nodes.ophxTocLink.createChecked(links.get(href)?.attrs ?? { href }, schema.text(label))
     const entry: Entry = { level, link, children: [] }
     if (caption) {
       const entries = caption.kind === 'table' ? tables : figures
@@ -67,12 +70,34 @@ export function focusOrCreateToc(editor: Editor, locale: OphxLocale) {
   }
 
   const heading = (level: number, title: string) => schema.nodes.heading.createChecked({ level }, schema.text(title))
-  const blocks = [heading(2, locale.toolbar.tocHeading ?? locale.toolbar.toc)]
-  if (root.length) blocks.push(heading(3, locale.panel.contents), list(root, 'table-of-contents'))
-  if (tables.length) blocks.push(heading(3, locale.toolbar.tocTables ?? 'List of tables'), list(tables, 'list-of-tables'))
-  if (figures.length) blocks.push(heading(3, locale.toolbar.tocFigures ?? 'List of figures'), list(figures, 'list-of-figures'))
-  const section = schema.nodes.ophxSection.createChecked({ dataType: 'toc' }, blocks)
-  const at = selection.$from.depth ? selection.$from.after(1) : doc.content.size
-  editor.view.dispatch(tr.insert(at, section))
+  const groups = [
+    { type: 'table-of-contents', title: locale.panel.contents, entries: root },
+    { type: 'list-of-tables', title: locale.toolbar.tocTables ?? 'List of tables', entries: tables },
+    { type: 'list-of-figures', title: locale.toolbar.tocFigures ?? 'List of figures', entries: figures },
+  ]
+  const first = current?.firstChild
+  const hasTitle = first?.type === schema.nodes.heading && first.attrs.level === 2
+  const blocks = [hasTitle ? first : heading(2, locale.toolbar.tocHeading ?? locale.toolbar.toc)]
+  const titles = new Map<string, ModelNode>()
+  // Identify renamed subheadings by their following list, even if a group is absent.
+  current?.forEach((node, _, index) => {
+    if (index === 0 && hasTitle) return
+    if (node.type === schema.nodes.ophxTocList) return
+    const next = current.maybeChild(index + 1)
+    if (node.type === schema.nodes.heading && next?.type === schema.nodes.ophxTocList) {
+      titles.set(next.attrs.dataType, node)
+    } else {
+      blocks.push(node)
+    }
+  })
+  for (const { type, title, entries } of groups) {
+    if (entries.length) blocks.push(titles.get(type) ?? heading(3, title), list(entries, type))
+  }
+
+  const section = schema.nodes.ophxSection.createChecked(current?.attrs ?? { dataType: 'toc' }, blocks)
+  const at = existing ?? (selection.$from.depth ? selection.$from.after(1) : doc.content.size)
+  if (!current) tr.insert(at, section)
+  else if (!current.eq(section)) tr.replaceWith(at + 1, at + current.nodeSize - 1, blocks)
+  if (tr.docChanged) editor.view.dispatch(tr)
   navigateTo(editor, at + 1)
 }
