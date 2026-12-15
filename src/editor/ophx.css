@@ -115,7 +115,30 @@
 .ophx-editor-surface [data-indent="6"] { margin-left: 12em; }
 .ophx-editor-surface [data-indent="7"] { margin-left: 14em; }
 .ophx-editor-surface [data-indent="8"] { margin-left: 16em; }
-.ophx-editor-surface ul, .ophx-editor-surface ol { padding-left: 1.6em; }
+.ophx-editor-surface :is(ul, ol) {
+  --ophx-marker-gap: 0.65em;
+  padding-inline-start: 1.6em;
+}
+/* Native markers already include a trailing space. */
+.ophx-editor-surface :is(ol, ul:not([data-type]), ul[data-type="checklist"]) > li:where(:not(section[data-type="toc"] li)) {
+  padding-inline-start: calc(var(--ophx-marker-gap) - 0.25em);
+}
+.ophx-editor-surface ul[data-type="checklist"] > li {
+  list-style: none;
+}
+.ophx-editor-surface ul[data-type="checklist"] > li > p:first-child { position: relative; }
+/* ProseMirror may insert an img.ProseMirror-separator before the checkbox. */
+.ophx-editor-surface ul[data-type="checklist"] > li > p:first-child > input[type="checkbox"]:first-of-type {
+  position: absolute;
+  inset-inline-end: calc(100% + var(--ophx-marker-gap));
+  top: 0.5lh;
+  transform: translateY(-50%);
+  font: inherit;
+  margin: 0;
+  width: 1em;
+  height: 1em;
+  cursor: pointer;
+}
 .ophx-editor-surface a {
   border-radius: 2px;
   color: #4359d6;

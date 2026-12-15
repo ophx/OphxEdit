@@ -913,11 +913,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       syncImagePopover()
       positionImagePopover()
     }
+    const list = currentList(editor)
     for (const [action, type] of Object.entries({ highlight: 'label', blockquote: 'blockquote', pre: 'codeBlock',
       checklist: 'ophxChecklist', ordered: 'orderedList', bullet: 'bulletList' })) {
       const button = buttons.get(action)!
-      button.classList.toggle('is-active', editor.isActive(type))
-      button.setAttribute('aria-pressed', String(editor.isActive(type)))
+      const active = listTypes.has(type) ? list?.node.type.name === type : editor.isActive(type)
+      button.classList.toggle('is-active', active)
+      button.setAttribute('aria-pressed', String(active))
     }
     if (!editable) closeLinkPopover()
     if (!editable && labelMode === 'edit') closeLabelPopover()
@@ -1041,7 +1043,7 @@ function runAction(action: string, editor: Editor): void {
     case 'highlight': chain.toggleMark('label').run(); break
     case 'blockquote': chain.toggleBlockquote().run(); break
     case 'pre': chain.toggleCodeBlock().run(); break
-    case 'checklist': toggleChecklist(editor); break
+    case 'checklist': toggleListMode(editor, 'ophxChecklist'); break
     case 'bold': chain.toggleBold().run(); break
     case 'italic': chain.toggleItalic().run(); break
     case 'underline':
@@ -1053,15 +1055,57 @@ function runAction(action: string, editor: Editor): void {
     case 'sup':
     case 'small': chain.toggleMark(action).run(); break
     case 'strike': chain.toggleStrike().run(); break
-    case 'bullet': chain.toggleBulletList().run(); break
-    case 'ordered': chain.toggleOrderedList().run(); break
+    case 'bullet': toggleListMode(editor, 'bulletList'); break
+    case 'ordered': toggleListMode(editor, 'orderedList'); break
     case 'indent': hierarchyAction(editor, 1)?.(); break
     case 'outdent': hierarchyAction(editor, -1)?.(); break
   }
 }
 
-function toggleChecklist(editor: Editor) {
-  const removing = editor.isActive('ophxChecklist')
+const listTypes = new Set(['orderedList', 'bulletList', 'ophxChecklist'])
+
+function currentList(editor: Editor) {
+  const { $from, $to } = editor.state.selection
+  for (let depth = $from.sharedDepth($to.pos); depth > 0; depth--) {
+    const node = $from.node(depth)
+    if (listTypes.has(node.type.name)) return { node, pos: $from.before(depth) }
+  }
+}
+
+function toggleListMode(editor: Editor, type: string) {
+  const list = currentList(editor)
+  const removing = list?.node.type.name === 'ophxChecklist'
+  if (list && list.node.type.name !== type) {
+    // Replace both list and item types together. Their boundaries stay at the
+    // same positions until we add or remove the leading checkbox in each row.
+    const { schema, selection } = editor.state
+    const item = type === 'ophxChecklist' ? schema.nodes.ophxChecklistItem : schema.nodes.listItem
+    const markers: number[] = []
+    const children = list.node.content.content
+    if (!children.every(row => item.validContent(row.content))) return
+    const rows = children.map(row => item === row.type ? row : item.create(null, row.content))
+    list.node.forEach((row, offset) => {
+      const first = row.firstChild
+      if (!first?.isTextblock) return
+      const checkedItem = first.firstChild?.type.name === 'ophxCheckbox'
+      if ((removing && checkedItem) || (type === 'ophxChecklist' && !checkedItem)) {
+        // Skip the opening boundaries of the list, item and paragraph.
+        markers.push(list.pos + offset + 3)
+      }
+    })
+    const replacement = schema.nodes[type].createChecked(null, rows)
+    const tr = closeHistory(editor.state.tr).replaceWith(list.pos, list.pos + list.node.nodeSize, replacement)
+    tr.setSelection(selection.getBookmark().resolve(tr.doc))
+    for (const pos of markers.reverse()) {
+      if (removing) tr.delete(pos, pos + 1)
+      else tr.insert(pos, schema.nodes.ophxCheckbox.create())
+    }
+    editor.view.dispatch(tr)
+    editor.view.focus()
+    return
+  }
+  if (type === 'bulletList') return editor.chain().focus().toggleBulletList().run()
+  if (type === 'orderedList') return editor.chain().focus().toggleOrderedList().run()
   editor.chain().focus().command(({ commands, tr, state }) => {
     if (!removing && !commands.wrapInList('ophxChecklist')) return false
     const positions: number[] = []

@@ -164,3 +164,63 @@ it('moves whole toolbar groups to More and restores the same controls on expansi
   expect(tools.querySelector('[data-action="code"]')).toBe(code)
   expect(overflow.childElementCount).toBe(0)
 })
+
+it('continues a checklist on Enter and exits an empty item on the next Enter', () => {
+  const { root, editor } = create('<ul data-type="checklist"><li><p><input type="checkbox" checked>Text</p></li></ul>')
+  editor.commands.setTextSelection(8)
+  expect(press(root, 'Enter')).toBe(true)
+  expect(Array.from(root.querySelectorAll('li input'), el => (el as HTMLInputElement).checked)).toEqual([true, false])
+  expect(editor.state.selection.$from.parentOffset).toBe(1)
+  expect(press(root, 'Enter')).toBe(true)
+  expect(root.querySelectorAll('li')).toHaveLength(1)
+  expect(root.querySelectorAll(':scope > p')).toHaveLength(1)
+  expect(editor.state.selection.$from.depth).toBe(1)
+  expect(editor.state.selection.$from.parent.textContent).toBe('')
+})
+
+it('switches list modes in place, preserving formatting and nested items', () => {
+  const { editor, root } = create('<ol><li><p>First</p><ul><li><p>Child</p></li></ul></li><li><p><strong>Second</strong></p></li></ol>')
+  const button = (action: string) => document.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!
+  editor.commands.setTextSelection(5)
+  for (const mode of ['checklist', 'bullet', 'ordered', 'bullet', 'checklist', 'ordered']) {
+    button(mode).click()
+    expect(button(mode).getAttribute('aria-pressed')).toBe('true')
+    expect(root.querySelectorAll('li')).toHaveLength(3)
+    expect(root.querySelectorAll('input')).toHaveLength(mode === 'checklist' ? 2 : 0)
+    expect(root.querySelector('li > ul > li')?.textContent).toBe('Child')
+    expect(root.querySelector('strong')?.textContent).toBe('Second')
+    expect(editor.state.selection.$from.parentOffset).toBe(mode === 'checklist' ? 3 : 2)
+  }
+})
+
+it('saves checkbox changes and splits the text at the cursor with a fresh checkbox', () => {
+  const { editor, root } = create('<p>abcd</p>')
+  editor.commands.setTextSelection(3)
+  document.querySelector<HTMLButtonElement>('[data-action="checklist"]')!.click()
+  root.querySelector('input')!.click()
+  expect(editor.getHTML()).toContain('checked')
+  expect(press(root, 'Enter')).toBe(true)
+  expect(Array.from(root.querySelectorAll('li'), el => el.textContent)).toEqual(['ab', 'cd'])
+  expect(Array.from(root.querySelectorAll('input'), el => el.checked)).toEqual([true, false])
+})
+
+it('creates one checkbox per selected paragraph and keeps the new item editable', () => {
+  const { editor, root } = create('<p>One</p><p>Two</p>')
+  editor.commands.setTextSelection({ from: 1, to: 9 })
+  document.querySelector<HTMLButtonElement>('[data-action="checklist"]')!.click()
+  expect(root.querySelectorAll('li > p > input')).toHaveLength(2)
+  editor.commands.setTextSelection(editor.state.selection.to)
+  press(root, 'Enter')
+  editor.commands.insertContent('Three')
+  expect(Array.from(root.querySelectorAll('li'), el => el.textContent)).toEqual(['One', 'Two', 'Three'])
+  expect(root.querySelectorAll('input')).toHaveLength(3)
+})
+
+it('keeps the check with the text when inserting a task above it', () => {
+  const { root, editor } = create('<ul data-type="checklist"><li><p><input type="checkbox" checked>Done</p></li></ul>')
+  editor.commands.setTextSelection(4)
+  press(root, 'Enter')
+  expect(Array.from(root.querySelectorAll('input'), el => el.checked)).toEqual([false, true])
+  expect(editor.state.selection.$from.parent.textContent).toBe('Done')
+  expect(editor.state.selection.$from.parentOffset).toBe(1)
+})

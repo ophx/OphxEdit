@@ -618,6 +618,24 @@ export const OphxCheckbox = Node.create({
   inline: true,
   group: 'inline',
   atom: true,
+  selectable: false,
+  addNodeView() {
+    return ({ editor, node, getPos, view }) => {
+      const input = view.dom.ownerDocument.createElement('input')
+      input.type = 'checkbox'
+      input.checked = node.attrs.checked
+      input.addEventListener('mousedown', event => event.preventDefault())
+      input.addEventListener('change', () => {
+        const pos = getPos()
+        if (typeof pos !== 'number' || !canEditStructure(editor)) {
+          input.checked = node.attrs.checked
+          return
+        }
+        editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'checked', input.checked))
+      })
+      return { dom: input, stopEvent: () => true }
+    }
+  },
   addAttributes() {
     return {
       checked: {
@@ -654,6 +672,52 @@ export const OphxChecklistItem = Node.create({
   name: 'ophxChecklistItem',
   content: 'block+',
   defining: true,
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => {
+        const editor = this.editor
+        const { $from, $to } = editor.state.selection
+        if (!canEditStructure(editor) || !$from.sameParent($to) || $from.depth < 2 ||
+            $from.node(-1).type !== this.type || $from.index(-1) !== 0) return false
+        const box = editor.schema.nodes.ophxCheckbox
+        const hasBox = $from.parent.firstChild?.type === box
+        const empty = $from.parent.content.size === (hasBox ? 1 : 0)
+        if (empty && $from.node(-1).childCount === 1) {
+          const nested = $from.depth >= 3 && $from.node(-3).type === this.type
+          const list = $from.node(-2)
+          const after = $from.after(-2)
+          const next = editor.state.doc.nodeAt(after)
+          if (!nested && $from.index(-2) === list.childCount - 1 &&
+              next?.type === editor.schema.nodes.paragraph && !next.content.size) {
+            const start = list.childCount === 1 ? $from.before(-2) : $from.before(-1)
+            const tr = editor.state.tr.delete(start, list.childCount === 1 ? after : $from.after(-1))
+            editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(after) + 1)).scrollIntoView())
+            return true
+          }
+          const chain = editor.chain()
+          if (hasBox && !nested) chain.deleteRange({ from: $from.start(), to: $from.start() + 1 })
+          return chain.liftListItem(this.type).run()
+        }
+        // At the start of a task keep its checked state with the original text.
+        if (hasBox && $from.pos === $to.pos && $from.parentOffset <= 1) {
+          const paragraph = editor.schema.nodes.paragraph.create(null, box.create())
+          const item = this.type.create(null, paragraph)
+          const tr = editor.state.tr.insert($from.before(-1), item)
+          editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.start() + item.nodeSize + 1)).scrollIntoView())
+          return true
+        }
+        const chain = editor.chain()
+        if (hasBox && !$from.parentOffset) chain.setTextSelection({ from: $from.start() + 1, to: $to.pos })
+        return chain.splitListItem(this.type).command(({ tr }) => {
+          const start = tr.selection.$from.start()
+          if (start === $from.start()) return false
+          tr.insert(start, box.create())
+          tr.setSelection(TextSelection.create(tr.doc, start + 1))
+          return true
+        }).run()
+      },
+    }
+  },
   parseHTML() {
     return [{ tag: 'li', context: 'ophxChecklist/', priority: 1000 }]
   },
