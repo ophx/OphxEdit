@@ -194,7 +194,7 @@
 .ophx-editor-surface .selectedCell[data-ophx-selection~="right"] { --ophx-edge-right: #1e88c4; }
 .ophx-editor-surface .selectedCell[data-ophx-selection~="bottom"] { --ophx-edge-bottom: #1e88c4; }
 .ophx-editor-surface .selectedCell[data-ophx-selection~="left"] { --ophx-edge-left: #1e88c4; }
-.ophx-editor-surface th { background: #f5f6fa; font-weight: 650; }
+.ophx-editor-surface th, .ophx-editor-surface dl > :is(dthd, ddhd) { background: #f5f6fa; font-weight: 650; }
 .ophx-editor-surface mark { border-radius: 3px; background: #fff1a8; padding: 0 2px; }
 .ophx-editor-surface mark[data-label="важно"] { background: #ffd9d9; }
 .ophx-editor-surface mark[data-label="идея"] { background: #d9f4e3; }
@@ -1085,15 +1085,17 @@
     font: 12px/1.5 system-ui, sans-serif;
   }
 }
-.ophx-editor-surface dl > :is(dt, dthd) { border-right: 1px solid #dfe1e8; }
 .ophx-editor-surface dl > caption { display: block; font-weight: 600; grid-column: 1 / -1; text-align: right; }
-.ophx-editor-surface dl > :is(dthd, ddhd) { font-weight: 700; }
-.ophx-editor-surface :is(dt, dd, dthd, ddhd) {
+/* Each cell draws its top and right edges. Close the grid without framing the caption. */
+.ophx-editor-surface dl > :is(dt, dd, dthd, ddhd) {
   margin: 0;
-  padding: 8px;
-  border-bottom: 1px solid #dfe1e8;
+  padding: 8px 10px;
+  border: solid #dfe1e8;
+  border-width: 1px 1px 0 0;
   overflow-wrap: anywhere;
 }
+.ophx-editor-surface dl > :is(dt, dthd) { border-left-width: 1px; }
+.ophx-editor-surface dl > :is(dt, dd):nth-last-child(-n+2) { border-bottom-width: 1px; }
 .ophx-editor-surface dt { font-weight: 600; }
 @media screen {
   .ophx-editor-surface[contenteditable="true"]:not([data-ophx-mode="fill"]) dl > [data-glossary-hint]::before {

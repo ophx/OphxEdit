@@ -18,7 +18,12 @@ body th { background: #f4f6f8; }
 body :is(img, video) { max-width: 100%; height: auto; }
 body :is(caption, figcaption) { text-align: center; padding: .5em; }
 body table > caption { text-align: right; padding-inline: 0; }
-body dl > caption { display: block; text-align: right; padding-inline: 0; }
+body dl { display: grid; grid-template-columns: 20% minmax(0, 1fr); }
+body dl > caption { grid-column: 1 / -1; display: block; text-align: right; padding-inline: 0; }
+body dl > :is(dt, dd, dthd, ddhd) { margin: 0; padding: .4em .65em; border: solid #cbd3dc; border-width: 1px 1px 0 0; }
+body dl > :is(dt, dthd) { border-left-width: 1px; }
+body dl > :is(dt, dd):nth-last-child(-n+2) { border-bottom-width: 1px; }
+body dl > :is(dthd, ddhd) { background: #f4f6f8; font-weight: 650; }
 @media print {
   body { padding: 0; }
   body thead { display: table-header-group; break-inside: avoid; }
