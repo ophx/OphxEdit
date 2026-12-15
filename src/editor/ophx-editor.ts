@@ -1,3 +1,5 @@
+import { navigateToId } from './navigation.js'
+import { anchorId } from './link-caption.js'
 import { tocNodes } from './toc.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { protectGlossaryCaptions } from './glossary-markup.js'
@@ -226,6 +228,21 @@ export class OphxEditor {
       ?? options.mode
       ?? (options.editable === false ? 'view' : 'edit')
     const editorElement = resolveElement(options.element, 'element')
+    // A native mouse press can select the atomic list before a click reaches the link.
+    // Handle the press early and keep click for keyboard and assistive activation.
+    let pressedLink: HTMLAnchorElement | null = null
+    const followContentsLink = (event: MouseEvent) => {
+      const pressed = pressedLink
+      pressedLink = null
+      if (event.button !== 0 || !(event.target instanceof Element)) return false
+      const link = event.target.closest<HTMLAnchorElement>('section[data-type="toc"] a[href^="#"]')
+      if (!link || !this.editor.view.dom.contains(link)) return false
+      event.preventDefault()
+      if (event.type === 'mousedown') pressedLink = link
+      else if (pressed === link && event.detail > 0) return true
+      navigateToId(this.editor, anchorId(link.getAttribute('href')!))
+      return true
+    }
     this.editor = new Editor({
       element: editorElement,
       content: typeof options.content === 'string' ? protectGlossaryCaptions(options.content) : options.content ?? '<p></p>',
@@ -291,7 +308,9 @@ export class OphxEditor {
           'aria-label': this.locale.editor.ariaLabel,
         }),
         handleDOMEvents: {
+          click: (_, event) => followContentsLink(event),
           mousedown: (view, event) => {
+            if (followContentsLink(event)) return true
             if (view.editable) return false
             const target = event.target instanceof Element ? event.target : null
             if (!target) return false

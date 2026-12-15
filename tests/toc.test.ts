@@ -152,3 +152,35 @@ it.each(['', '<p>Дальше</p>'])('exits the contents heading on Enter with f
   expect(root.querySelector('section h2')?.textContent).toBe('Оглавление')
   expect(root.querySelectorAll(':scope > p')).toHaveLength(1)
 })
+
+it('navigates on the first mouse press in contents without a toolbar and does not jump twice', () => {
+  const element = document.body.appendChild(document.createElement('div'))
+  instance = new OphxEditor({ element, content: contents + '<h3 id="nested">Детали</h3>', editableStorageKey: null })
+  const target = element.querySelector<HTMLElement>('#nested')!
+  target.scrollIntoView = vi.fn()
+  const link = element.querySelector<HTMLAnchorElement>('a[href="#nested"]')!
+  const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+  link.dispatchEvent(press)
+  expect(press.defaultPrevented).toBe(true)
+  expect(instance.editor.state.selection.$from.parent.textContent).toBe('Детали')
+  expect(target.scrollIntoView).toHaveBeenCalledTimes(1)
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+  expect(target.scrollIntoView).toHaveBeenCalledTimes(1)
+  instance.setMode('view')
+  link.click()
+  expect(target.scrollIntoView).toHaveBeenCalledTimes(2)
+})
+
+it('keeps contents links stable on hover before a mouse press', async () => {
+  const root = create(contents + '<h3 id="nested">Детали</h3>')
+  for (const link of root.querySelectorAll('section a')) {
+    const title = link.getAttribute('title')
+    link.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
+    await Promise.resolve()
+    expect(link.getAttribute('title')).toBe(title)
+    expect(link.isConnected).toBe(true)
+  }
+  const link = root.querySelector('a[href="#nested"]')!
+  link.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  expect(instance.editor.state.selection.$from.parent.textContent).toBe('Детали')
+})

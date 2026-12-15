@@ -617,7 +617,10 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const handleLinkPointerOver = (event: PointerEvent) => {
     const target = event.target as HTMLElement
     const anchor = target.closest<HTMLAnchorElement>('a[href]')
-    if (anchor && editor.view.dom.contains(anchor)) anchor.title = locale.toolbar.linkHelp
+    // TOC links are nodes. Mutating their title causes ProseMirror to redraw
+    // the link under the pointer, repeatedly firing pointerover before the click.
+    if (!anchor || anchor.closest('section[data-type="toc"]') || !editor.view.dom.contains(anchor)) return
+    if (anchor.title !== locale.toolbar.linkHelp) anchor.title = locale.toolbar.linkHelp
   }
   function followLink(value: string) {
     const href = value.trim()
@@ -626,6 +629,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     navigateToId(editor, anchorId(href))
   }
   const handleEditorLinkClick = (event: MouseEvent) => {
+    if (event.type === 'click' && event.defaultPrevented) return
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
     if (!anchor || !editor.view.dom.contains(anchor)) return
 
