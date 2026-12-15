@@ -1,3 +1,4 @@
+import { tocNumbering } from './toc-numbering.js'
 import { navigateToId } from './navigation.js'
 import { anchorId } from './link-caption.js'
 import { tocNodes } from './toc.js'
@@ -300,6 +301,7 @@ export class OphxEditor {
         ...(options.extensions ?? []),
       ],
       editorProps: {
+        decorations: tocNumbering(options.locale ?? 'en'),
         attributes: state => ({
           'data-caption-style': state.doc.attrs.captionStyle ?? 'none',
           class: 'ophx-editor-surface',

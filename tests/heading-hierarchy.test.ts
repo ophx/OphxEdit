@@ -136,3 +136,29 @@ it.each([true, false])('reads the old boolean JSON numbering setting %s', enable
   instance.setContent(json)
   expect(numbers()).toEqual([enabled ? '1.' : undefined])
 })
+
+it('updates contents link numbers from destination styles without changing the saved links', async () => {
+  const editor = create('<p>Start</p><section data-include-toc="false"><h2>Hidden</h2></section>' +
+    '<h2>A</h2><h3>B</h3><section data-autonumbers="false"><h2>C</h2></section>' +
+    '<table><caption>Data</caption><tr><td>X</td></tr></table>' +
+    '<dl><caption>Terms</caption><dt>A</dt><dd>B</dd></dl><figure><figcaption>Map</figcaption></figure>')
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  const labels = () => Array.from(editor.view.dom.querySelectorAll<HTMLElement>('section[data-type="toc"] a'),
+    link => link.dataset.tocNumber)
+  const set = (name: string, value: string) => {
+    const select = document.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!
+    select.value = value
+    select.dispatchEvent(new Event('change'))
+  }
+  expect(labels()).toEqual(['2.', '2.1', undefined, undefined, undefined, undefined])
+  set('headingNumbering', 'upper-roman')
+  set('captionStyle', 'upper-roman')
+  const roman = ['II.', 'II.I', undefined, 'Таблица I.', 'Таблица II.', 'Рисунок I.']
+  expect(labels()).toEqual(roman)
+  expect(editor.getHTML()).not.toContain('data-toc-number')
+  await instance.loadOphx(await instance.saveOphx())
+  expect(labels()).toEqual(roman)
+  set('headingNumbering', '')
+  set('captionStyle', '')
+  expect(labels()).toEqual(Array(6).fill(undefined))
+})
