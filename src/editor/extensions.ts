@@ -469,12 +469,30 @@ export const OphxFigcaption = Node.create({
 })
 
 /** <section> block container. */
-export const OphxSection = Node.create({
+export const OphxSection = Node.create<{ placeholder: string }>({
   name: 'ophxSection',
   group: 'block',
   content: 'block*',
   defining: true,
   isolating: true,
+  addOptions: () => ({ placeholder: '' }),
+  addProseMirrorPlugins() {
+    const { editor, options } = this
+    return [new Plugin({
+      props: {
+        decorations({ doc, selection }) {
+          const { $from } = selection
+          if ($from.depth < 2 || $from.parent.type !== doc.type.schema.nodes.paragraph ||
+              $from.parent.content.size || !selection.empty) return null
+          const section = $from.node(-1)
+          if (section.type.name !== 'ophxSection' || section.childCount !== 1 || !canEditStructure(editor)) return null
+          return DecorationSet.create(doc, [Decoration.node($from.before(), $from.after(), {
+            class: 'is-empty', 'data-placeholder': options.placeholder,
+          })])
+        },
+      },
+    })]
+  },
   addKeyboardShortcuts() {
     return {
       Enter: () => {

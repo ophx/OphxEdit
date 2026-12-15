@@ -92,3 +92,47 @@ it('focuses a nested heading in a folded section without editing the document', 
   expect(editor.getHTML()).toBe(before)
   expect(instance.isDirty).toBe(false)
 })
+
+it('focuses the first block without scrolling when clicking the section itself', () => {
+  const editor = create('<p>До</p><section><h2>Аннотация</h2><p>Описание</p>' +
+    '<section><p>Вложенный текст</p><p>Конец</p></section></section><p>После</p>')
+  const scroll = editor.view.dom.parentElement!
+  scroll.classList.add('ophx-document-scroll')
+  scroll.scrollTop = 137
+  scroll.scrollLeft = 12
+  const sections = editor.view.dom.querySelectorAll('section')
+  for (const [index, title] of ['Аннотация', 'Вложенный текст'].entries()) {
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: 750 })
+    sections[index].dispatchEvent(press)
+    expect(press.defaultPrevented).toBe(true)
+    expect(scroll.scrollTop).toBe(137)
+    expect(scroll.scrollLeft).toBe(12)
+    expect(editor.view.hasFocus()).toBe(true)
+    expect(editor.state.selection.empty).toBe(true)
+    expect(editor.state.selection.$from.parent.textContent).toBe(title)
+    expect(editor.state.selection.$from.parentOffset).toBe(0)
+  }
+  expect(instance.isDirty).toBe(false)
+})
+
+it('places a text caret inside the section when pressing just above the border', () => {
+  const editor = create('<p>До</p><section><h2>Аннотация</h2></section>')
+  const section = editor.view.dom.querySelector('section')!
+  section.style.marginTop = '16px'
+  section.getBoundingClientRect = () => new DOMRect(0, 100, 500, 140)
+  editor.view.dom.dispatchEvent(new MouseEvent('mousedown', { clientY: 94, bubbles: true, cancelable: true }))
+  expect(editor.state.selection.$from.parent.textContent).toBe('Аннотация')
+  expect(editor.state.selection.$from.parentOffset).toBe(0)
+})
+
+it('provides a writable placeholder in an empty section without inserting hint text', () => {
+  const editor = create('<p>До</p><section></section><p>После</p>')
+  const section = editor.view.dom.querySelector('section')!
+  section.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  expect(section.querySelector('p')?.dataset.placeholder).toBe('Начните вводить текст…')
+  expect(editor.getHTML()).not.toContain('Начните')
+  editor.commands.insertContent('Текст')
+  expect(section.textContent).toBe('Текст')
+  expect(section.querySelector('[data-placeholder]')).toBeNull()
+})
