@@ -316,7 +316,7 @@ export class OphxEditor {
     this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
     const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
-    this.unmountGlossarySuggestions = mountGlossarySuggestions(this.editor, popoverContainer, this.locale.panel.glossary)
+    this.unmountGlossarySuggestions = mountGlossarySuggestions(this.editor, popoverContainer, this.locale.panel)
     if (options.contextMenu !== false) {
       this.unmountTableMenu = mountTableMenu(this.editor, popoverContainer, this.locale,
         message => this.emitError('runtime', 'CLIPBOARD_UNAVAILABLE', message))

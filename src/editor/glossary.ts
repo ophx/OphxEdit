@@ -1,3 +1,4 @@
+import { tableCaptionSeed } from './caption-numbering.js'
 import { glossaryView } from './glossary-resize.js'
 import { Fragment } from '@tiptap/pm/model'
 import { Node, type Editor } from '@tiptap/core'
@@ -90,8 +91,8 @@ export function glossaryActions(editor: Editor) {
       const tr = editor.state.tr
       const at = listPos + 1
       if (first) return move(editor, tr, at + list.firstChild!.nodeSize - 1)
-      const seed = editor.view.dom.lang === 'ru' ? 'Таблица.' : 'Table.'
-      const caption = nodes.ophxGlossaryCaption.create(null, schema.text(seed))
+      const seed = tableCaptionSeed(tr.doc, listPos, editor.view.dom.lang)
+      const caption = nodes.ophxGlossaryCaption.create(null, seed ? schema.text(seed) : null)
       return move(editor, closeHistory(tr).insert(at, caption), at + caption.nodeSize - 1)
     },
     before: () => insertRow(editor, start, term),

@@ -1,3 +1,4 @@
+import type { OphxLocale } from './i18n.js'
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { TextSelection } from '@tiptap/pm/state'
@@ -29,7 +30,7 @@ function trigger(editor: Editor) {
   return { from, query: before.text.slice(hash + 1).toLowerCase(), marks: before.marks }
 }
 
-export function mountGlossarySuggestions(editor: Editor, container: HTMLElement | ShadowRoot, label: string) {
+export function mountGlossarySuggestions(editor: Editor, container: HTMLElement | ShadowRoot, labels: OphxLocale['panel']) {
   const root = editor.view.dom
   const doc = root.ownerDocument
   const win = doc.defaultView!
@@ -37,7 +38,7 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
   list.className = 'ophx-glossary-suggestions'
   list.id = 'ophx-terms-' + editor.instanceId
   list.setAttribute('role', 'listbox')
-  list.setAttribute('aria-label', label)
+  list.setAttribute('aria-label', labels.glossary)
   let active = 0
   let listeners: AbortController | undefined
   let entries: ReturnType<typeof glossaryEntries> = []
@@ -106,6 +107,7 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
   function keydown(event: KeyboardEvent) {
     if (event.isComposing || editor.view.composing || event.altKey || event.ctrlKey || event.metaKey) return
     if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) return
+    if (!matches.length && event.key !== 'Escape') return close()
     event.preventDefault()
     event.stopPropagation()
     if (event.key === 'Escape') close()
@@ -127,13 +129,18 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
       close()
       const inverse = transaction.mapping.invert()
       if (inverse.map(match.from, -1) !== inverse.map(match.from + 1, 1)) return
-      entries = glossaryEntries(editor.state.doc).filter(entry => entry.term && entry.definition)
-      if (!entries.length) return
+      entries = glossaryEntries(editor.state.doc).filter(entry => entry.term)
       start = match.from
     }
     matches = entries.filter(entry => entry.term.toLowerCase().includes(match.query))
-    if (!matches.length) return hide()
     list.replaceChildren()
+    if (!matches.length) {
+      root.removeAttribute('aria-activedescendant')
+      const empty = doc.createElement('div')
+      empty.setAttribute('role', 'status')
+      empty.textContent = labels.glossaryNoMatches ?? labels.emptyGlossary
+      list.append(empty)
+    }
     matches.forEach(({ term, definition }, index) => {
       const item = doc.createElement('button')
       item.type = 'button'
@@ -143,6 +150,7 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
       item.setAttribute('aria-selected', 'false')
       const title = doc.createElement('strong')
       title.textContent = term
+      item.title = definition
       item.append(title, doc.createTextNode(definition))
       item.onmousedown = event => event.preventDefault()
       item.onclick = () => accept(index)
@@ -163,7 +171,7 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
       }, { capture: true, signal })
     }
     position()
-    highlight(0)
+    if (matches.length) highlight(0)
   }
 
   editor.on('transaction', update)

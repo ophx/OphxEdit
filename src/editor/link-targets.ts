@@ -1,3 +1,4 @@
+import { captionInfo } from './caption-numbering.js'
 import type { Node } from '@tiptap/pm/model'
 import type { OphxLocale } from './i18n.js'
 
@@ -12,14 +13,7 @@ export interface LinkTarget {
 
 export function targetTitle(node: Node): string {
   if (node.type.name === 'heading') return node.textContent.trim()
-  if (node.type.name === 'table') return node.attrs.caption?.trim() ?? ''
-  if (node.type.name === 'ophxFigure') {
-    for (let i = 0; i < node.childCount; i++) {
-      const child = node.child(i)
-      if (child.type.name === 'ophxFigcaption') return child.textContent.trim()
-    }
-  }
-  return ''
+  return captionInfo(node)?.title ?? ''
 }
 
 function collectTargets(doc: Node, t: OphxLocale['toolbar']) {
@@ -32,7 +26,9 @@ function collectTargets(doc: Node, t: OphxLocale['toolbar']) {
   })
   doc.descendants((node, pos) => {
     const name = node.type.name
-    const kind = name === 'heading' ? 'section' : name === 'ophxFigure' ? 'figure' : name === 'table' ? 'table' : null
+    const kind = name === 'heading' ? 'section' : name === 'ophxFigure' ? 'figure'
+      : name === 'table' || name === 'ophxGlossary' ? 'table' : null
+    if (name === 'ophxGlossary' && !captionInfo(node)) return
     if (!kind) return
     const number = ++counts[kind]
     let id = node.attrs.id

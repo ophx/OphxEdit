@@ -4,8 +4,7 @@ import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
-import { numberedCaption } from './caption-numbering.js'
-import { targetTitle } from './link-targets.js'
+import { captionInfo, numberedCaption } from './caption-numbering.js'
 import { glossaryEntries, openGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
@@ -272,12 +271,9 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     const style = doc.attrs.captionStyle
     const fallback = editor.view.dom.lang === 'ru' ? 'ru-decimal' : 'en-decimal'
     doc.descendants((node, pos) => {
-      if (node.type.name === 'table' || node.type.name === 'ophxFigure') {
-        const kind = node.type.name === 'table' ? 'table' : 'figure'
-        const title = targetTitle(node)
-        const hasCaption = kind === 'table' ? node.attrs.caption != null :
-          node.content.content.some(child => child.type.name === 'ophxFigcaption')
-        if (!hasCaption) return
+      const caption = captionInfo(node)
+      if (caption) {
+        const { kind, title } = caption
         const { includeToc, autonumbers } = sectionSettings(doc.resolve(pos))
         const numbered = autonumbers ?? !!style
         // Excluding an item from the outline doesn't change its number on the page.

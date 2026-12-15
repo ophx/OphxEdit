@@ -197,3 +197,21 @@ it('follows a link on left click and edits the entire link on right click inside
   expect(document.querySelector('.ophx-table-menu')).toBeNull()
   expect(target.scrollIntoView).toHaveBeenCalledOnce()
 })
+
+it('links to captioned glossaries in the table tab and navigates to them after reload', async () => {
+  const editor = create('<p></p><dl><dt>A</dt><dd>B</dd></dl><dl><caption>Словарь <em>терминов</em></caption><dt>A</dt><dd>B</dd></dl>')
+  const { tab, results } = picker()
+  tab('table')
+  expect(results().map(item => item.textContent)).toEqual(['Словарь терминов'])
+  results()[0].click()
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  const target = editor.view.dom.querySelectorAll('dl')[1]
+  const link = editor.view.dom.querySelector('a')!
+  expect(target.id).toBeTruthy()
+  expect(link.getAttribute('href')).toBe('#' + target.id)
+  expect(link.textContent).toBe('Словарь терминов')
+  target.scrollIntoView = vi.fn()
+  link.click()
+  expect(target.scrollIntoView).toHaveBeenCalledOnce()
+  expect(editor.state.selection.empty).toBe(true)
+})

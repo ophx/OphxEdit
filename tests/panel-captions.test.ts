@@ -85,3 +85,32 @@ it('leaves custom CSS untouched when a numbered section contains no captions', a
   const file = await instance.saveOphx({ specVersion: '0.4.7', styles })
   expect((await importOphx(file)).styles).toEqual(styles)
 })
+
+const glossary = '<dl><caption>Словарь <em>терминов</em></caption><dt>A</dt><dd>B</dd></dl>'
+
+it('numbers captioned glossaries and tables in document order and keeps figures separate', async () => {
+  const editor = create(table + '<dl><dt>A</dt><dd>B</dd></dl>' + glossary + figure + table)
+  style('upper-roman')
+  const labels = () => items('table').map(item => item.textContent)
+  expect(labels()).toEqual(['Таблица I. Стоимость услуг', 'Таблица II. Словарь терминов', 'Таблица III. Стоимость услуг'])
+  expect(items('figure')[0].textContent).toBe('Рисунок I. Схема сети')
+  const target = editor.view.dom.querySelectorAll('dl')[1]
+  target.scrollIntoView = vi.fn()
+  items('table')[1].click()
+  expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' })
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
+  const file = await instance.saveOphx()
+  const restored = await instance.loadOphx(file)
+  expect(labels()[1]).toBe('Таблица II. Словарь терминов')
+  expect(restored.styles[restored.activeStylesheet!]).toContain('dl > caption::before')
+  expect((await importOphx(await instance.saveOphx())).styles).toEqual(restored.styles)
+})
+
+it('applies section numbering and outline flags to glossaries without a global style', async () => {
+  create('<section data-autonumbers="true"><section data-include-toc="false">' + glossary +
+    '</section>' + glossary + '</section>')
+  expect(items('table').map(item => item.textContent)).toEqual(['Таблица 2. Словарь терминов'])
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.styles[saved.activeStylesheet!]).toContain('dl > caption::before')
+  expect(saved.styles[saved.activeStylesheet!]).toContain('--ophx-caption-display: none')
+})

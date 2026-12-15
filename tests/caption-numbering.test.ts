@@ -120,3 +120,15 @@ it('retains the style in JSON, resets it for plain HTML and honors disabled CSS'
   instance.setContent(json)
   expect(select.value).toBe('decimal')
 })
+
+it('uses the automatic table prefix only once for new table and glossary captions', () => {
+  const select = create(table + '<dl><dt>A</dt><dd>B</dd></dl>')
+  style(select, 'decimal')
+  expect(edit().textContent).toBe('')
+  const editor = instance.editor
+  editor.view.dom.querySelector('dt')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  document.querySelector<HTMLButtonElement>('[data-command="glossaryCaption"]')!.click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
+  editor.commands.insertContent('Словарь')
+  expect(instance.getHTML()).toContain('<dl><caption>Словарь</caption>')
+})

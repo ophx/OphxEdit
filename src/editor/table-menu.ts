@@ -1,3 +1,4 @@
+import { tableCaptionSeed } from './caption-numbering.js'
 import { glossaryActions, glossaryRow } from './glossary.js'
 import { headingSection } from './section-menu.js'
 import { closeHistory } from '@tiptap/pm/history'
@@ -166,7 +167,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const { table, tableStart } = selectedRect(state)
     const pos = tableStart - 1
     if (table.attrs.caption == null) {
-      const prefix = view.dom.lang === 'ru' ? 'Таблица.' : 'Table.'
+      const prefix = tableCaptionSeed(state.doc, pos, view.dom.lang)
       view.dispatch(closeHistory(state.tr).setNodeAttribute(pos, 'caption', prefix))
     }
     const wrapper = view.nodeDOM(pos)
