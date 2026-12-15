@@ -19,7 +19,8 @@ export function renderColumns(table: HTMLTableElement, node: Node) {
       const attrs = node.nodeAt(offset)?.attrs
       if (!attrs) continue
       const index = attrs.colspan === 1 ? 0 : i - map.colCount(offset)
-      const width = attrs.colwidth?.[index] || attrs.splitWidths?.[index] ||
+      const precise = attrs.layoutWidths?.length === attrs.colspan && attrs.layoutWidths[index]
+      const width = attrs.colwidth?.[index] || precise || attrs.splitWidths?.[index] ||
         (attrs.colspan === 1 && attrs.width)
       if (width) {
         col.style.width = String(width).endsWith('%') ? width : width + 'px'
@@ -27,23 +28,35 @@ export function renderColumns(table: HTMLTableElement, node: Node) {
       }
     }
   })
+  table.classList.toggle('ophx-sized-grid', Array.from(cols).every(col => !!col.style.width))
 }
 
 function commit(editor: Editor, table: Node, pos: number, widths: number[]) {
   const tr = closeHistory(editor.state.tr)
   const map = TableMap.get(table)
+  // Keep the measured grid for layout. OPHX stores whole percentages, so
+  // round cumulative edges only when writing the portable cell attributes.
   const sizes = widths.map(value => value + '%')
+  const edges = [0]
+  let sum = 0
+  for (const width of widths) {
+    sum += width
+    edges.push(Math.round(sum))
+  }
+  const portable = widths.map((_, i) => (edges[i + 1] - edges[i]) + '%')
   for (const offset of new Set(map.map)) {
     const cell = table.nodeAt(offset)!
     const left = map.colCount(offset)
     const end = left + cell.attrs.colspan
-    const width = widths.slice(left, end).reduce((a, b) => a + b, 0) + '%'
+    const width = (edges[end] - edges[left]) + '%'
     const at = pos + 1 + offset
     if (cell.attrs.width !== width) tr.setNodeAttribute(at, 'width', width)
     if (cell.attrs.colwidth) tr.setNodeAttribute(at, 'colwidth', null)
-    if (end - left > 1) tr.setNodeAttribute(at, 'splitWidths', sizes.slice(left, end))
+    if (end - left > 1) tr.setNodeAttribute(at, 'splitWidths', portable.slice(left, end))
+    const grid = sizes.slice(left, end)
+    const precise = grid.some((size, i) => size !== portable[left + i])
+    if (precise || cell.attrs.layoutWidths) tr.setNodeAttribute(at, 'layoutWidths', precise ? grid : null)
   }
-  if (table.attrs.width && table.attrs.width !== '100%') tr.setNodeAttribute(pos, 'width', '100%')
   editor.view.dispatch(tr)
 }
 
@@ -82,16 +95,11 @@ export function mountTableResize(editor: Editor) {
     const pixels = cols.map(col => col.getBoundingClientRect().width)
     const total = pixels.reduce((a, b) => a + b, 0)
     if (!total) return
-    // Round cumulative boundaries so all integer percentages add up to 100.
-    let sum = 0
-    const widths = pixels.map(value => {
-      const prev = Math.round(sum * 100 / total)
-      sum += value
-      return Math.round(sum * 100 / total) - prev
-    })
-    const left = widths[index]
-    const pair = left + widths[index + 1]
-    const min = Math.max(1, Math.ceil(25 * 100 / total))
+    const percent = (px: number) => Number((px * 100 / total).toFixed(4))
+    const widths = pixels.map(percent)
+    const left = pixels[index]
+    const pair = left + pixels[index + 1]
+    const min = 25
     if (pair <= min * 2 || widths.includes(0)) return
     event.preventDefault()
     event.stopPropagation()
@@ -105,17 +113,21 @@ export function mountTableResize(editor: Editor) {
       if (editor.state.doc === doc) renderColumns(table, node)
     }
     const move = (e: MouseEvent) => {
-      const delta = Math.round((e.clientX - event.clientX) * 100 / total)
+      const delta = e.clientX - event.clientX
       const next = delta ? Math.max(min, Math.min(pair - min, left + delta)) : left
-      widths[index] = next
-      widths[index + 1] = pair - next
-      cols.forEach((col, i) => { col.style.width = widths[i] + '%' })
+      widths[index] = percent(next)
+      widths[index + 1] = percent(pair - next)
+      table.classList.add('ophx-sized-grid')
+      cols.forEach((col, i) => {
+        const width = widths[i] + '%'
+        if (col.style.width !== width) col.style.width = width
+      })
     }
     win.addEventListener('mousemove', move, { signal })
     win.addEventListener('mouseup', e => {
       move(e)
       cancel?.()
-      if (left !== widths[index] && editor.state.doc === doc && canEditStructure(editor)) {
+      if (percent(left) !== widths[index] && editor.state.doc === doc && canEditStructure(editor)) {
         commit(editor, node, pos, widths)
       }
     }, { signal })

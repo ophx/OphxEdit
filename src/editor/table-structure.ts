@@ -124,7 +124,9 @@ function cellAttributes(parent: Attributes = {}) {
     ...parent.colwidth,
     parseHTML: (cell: HTMLElement) => unitWidth(cell) ? null : parent.colwidth?.parseHTML?.(cell),
   }
-  return { ...parent, colwidth, width, splitWidths }
+  // The live grid retains sub-percent precision without changing OPHX attributes.
+  const layoutWidths = { default: null, rendered: false, parseHTML: () => null }
+  return { ...parent, colwidth, width, splitWidths, layoutWidths }
 }
 
 export const OphxTableCell = TableCell.extend({

@@ -153,6 +153,8 @@
 .ophx-image-node__resize-handle svg { width: 8px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .ophx-editor-surface table:not([width]) { width: 100%; }
 .ophx-editor-surface table { border-collapse: collapse; table-layout: fixed; margin: 1em 0; }
+/* When colgroup defines the grid, first-row width hints must not compete with it. */
+.ophx-editor-surface table.ophx-sized-grid > tbody > tr > :is(td, th)[width] { width: auto !important; }
 .ophx-editor-surface th, .ophx-editor-surface td { border: 1px solid #dfe1e8; padding: 8px 10px; vertical-align: top; }
 .ophx-editor-surface :is(td, th).selectedCell {
   background-image: linear-gradient(#1e88c426, #1e88c426);

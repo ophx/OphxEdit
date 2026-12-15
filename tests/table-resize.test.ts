@@ -4,10 +4,10 @@ import { OphxEditor } from '../src/editor/ophx-editor.js'
 let instance: OphxEditor
 afterEach(() => instance.destroy())
 
-function setup(bounds = [0, 240, 500, 1000]) {
+function setup(bounds = [0, 240, 500, 1000], tableWidth = '') {
   instance = new OphxEditor({
     element: document.createElement('div'), editableStorageKey: null,
-    content: '<table><thead><tr><th colspan="2">AB</th><th>C</th></tr></thead>' +
+    content: '<table' + tableWidth + '><thead><tr><th colspan="2">AB</th><th>C</th></tr></thead>' +
       '<tbody><tr><td colwidth="180pt">A</td><td width="26%">B</td><td width="50%">C</td></tr></tbody></table>',
   })
   const root = instance.editor.view.dom
@@ -69,7 +69,7 @@ it('clamps a drag and cancels with Escape', () => {
   const mouse = setup()
   mouse('mousedown', 240, 1)
   mouse('mousemove', 900)
-  expect(widths()).toEqual(['47%', '3%', '50%'])
+  expect(widths()).toEqual(['47.5%', '2.5%', '50%'])
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   mouse('mouseup', 900)
   expect(widths()).toEqual(['240px', '26%', '50%'])
@@ -79,7 +79,10 @@ it('rounds three equal columns without losing a percentage point', () => {
   const mouse = setup([0, 300, 600, 900])
   mouse('mousedown', 300)
   mouse('mouseup', 390)
-  expect(widths()).toEqual(['43%', '24%', '33%'])
+  expect(widths()).toEqual(['43.3333%', '23.3333%', '33.3333%'])
+  const html = new DOMParser().parseFromString(instance.getHTML(), 'text/html')
+  expect(Array.from(html.querySelectorAll('td'), cell => cell.getAttribute('width')))
+    .toEqual(['43%', '24%', '33%'])
 })
 
 it('discards an unfinished drag when switching to view mode', () => {
@@ -88,5 +91,22 @@ it('discards an unfinished drag when switching to view mode', () => {
   mouse('mousemove', 300)
   instance.setEditable(false)
   mouse('mouseup', 300)
+  expect(widths()).toEqual(['240px', '26%', '50%'])
+})
+
+it('tracks single pixels during a drag without expanding a narrow table on release', () => {
+  const mouse = setup([0, 240, 500, 1000], ' width="75%"')
+  const before = instance.getHTML()
+  mouse('mousedown', 240)
+  mouse('mousemove', 241)
+  expect(widths()).toEqual(['24.1%', '25.9%', '50%'])
+  mouse('mousemove', 243)
+  expect(widths()).toEqual(['24.3%', '25.7%', '50%'])
+  expect(instance.getHTML()).toBe(before)
+  mouse('mouseup', 243)
+  expect(widths()).toEqual(['24.3%', '25.7%', '50%'])
+  expect(instance.getHTML()).toContain('<table width="75%">')
+  expect(instance.getHTML()).not.toContain('24.3%')
+  instance.editor.commands.undo()
   expect(widths()).toEqual(['240px', '26%', '50%'])
 })
