@@ -26,8 +26,7 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
   const format = headingFormat(doc.attrs.headingNumbering)
   const numeral = format === 'upper-roman' ? roman : String
   const counters = [0, 0, 0, 0, 0, 0]
-  // H1 is normally a document title. Only an explicit section flag starts
-  // a numbered H1 hierarchy, leaving ordinary documents rooted at H2.
+  // Without a numbered H1, H2 starts at 1 rather than 0.1.
   let firstLevel = 2
   doc.descendants((node, pos) => {
     if (isTocSection(node)) return false
@@ -36,7 +35,7 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
     const { autonumbers } = sectionSettings(doc.resolve(pos))
     if (level === 1) {
       if (firstLevel === 1) counters.fill(0, 1)
-      firstLevel = (autonumbers ?? (firstLevel === 1 && !!format)) ? 1 : 2
+      firstLevel = (autonumbers ?? !!format) ? 1 : 2
       if (firstLevel === 2) return false
     }
     if (!(autonumbers ?? format)) return false
@@ -53,9 +52,9 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
 }
 
 // Standalone OPHX styles use CSS counters. No generated number enters document.html.
-const levels = [2, 3, 4, 5, 6]
-const names = levels.map(level => 'ophx-h' + level)
-function headingRules(style: string) {
+function headingRules(style: string, includeTitle = false) {
+  const levels = includeTitle ? [1, 2, 3, 4, 5, 6] : [2, 3, 4, 5, 6]
+  const names = levels.map(level => 'ophx-h' + level)
   return `
 body { counter-set: ${names.join(' ')}; }
 body section:is([data-autonumbers="false"], [autonumbers="false"]) {
@@ -75,4 +74,6 @@ body h${level}::before { display: var(--ophx-heading-display, inline); content: 
 
 export const headingCss = headingRules('')
 export const romanHeadings = headingRules(', upper-roman')
+export const titleHeadings = headingRules('', true)
+export const romanTitleHeadings = headingRules(', upper-roman', true)
 export const headingsOff = '\nbody { --ophx-heading-step: 0; --ophx-heading-display: none; --ophx-heading-reset: none; }\n'

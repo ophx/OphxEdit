@@ -192,7 +192,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       close()
       const current = headingSection(editor.state)
       if (!current) return
-      if (action === 'section' ? !current.canToggle : !current.wrapped) return
+      if (action === 'section' ? !current.canToggle : !current.canEditFlags) return
       const tr = action === 'section' ? current.toggle() : current[action].toggle()
       if (action === 'includeToc') updateContents(tr, locale)
       editor.view.dispatch(tr)
@@ -201,8 +201,8 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     menu.append(doc.createElement('hr'))
     submenu(t.section!,
       command('section', t.section!, section.canToggle, () => toggle('section'), section.wrapped),
-      command('autonumbers', t.headingAutonumbers!, section.wrapped, () => toggle('autonumbers'), section.autonumbers.checked),
-      command('includeToc', t.sectionIncludeToc!, section.wrapped, () => toggle('includeToc'), section.includeToc.checked))
+      command('autonumbers', t.headingAutonumbers!, section.canEditFlags, () => toggle('autonumbers'), section.autonumbers.checked),
+      command('includeToc', t.sectionIncludeToc!, section.canEditFlags, () => toggle('includeToc'), section.includeToc.checked))
   }
 
   function appendGlossaryActions() {

@@ -55,7 +55,7 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
     const { includeToc } = sectionSettings(doc.resolve(pos))
     const title = level === 1 && !seenTitle
     if (level === 1) seenTitle = true
-    if (includeToc === false || (title && !includeToc)) return
+    if (includeToc === false) return
     // Only the document title can use #top. Preserve promoted headings' anchors.
     let id = title ? 'top' : node.attrs.id
     if (!title && (!id || ids.get(id) !== pos)) {
@@ -109,7 +109,7 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
     if (entries.length) blocks.push(titles.get(type) ?? heading(3, title), list(entries, type))
   }
 
-  const section = schema.nodes.ophxSection.createChecked(current?.attrs ?? { dataType: 'toc' }, blocks)
+  const section = (current?.type ?? schema.nodes.ophxContents).createChecked(current?.attrs, blocks)
   const at = existing ?? (selection.$from.depth ? selection.$from.after(1) : doc.content.size)
   if (!current) tr.insert(at, section)
   else if (!current.eq(section)) tr.replaceWith(at + 1, at + current.nodeSize - 1, blocks)

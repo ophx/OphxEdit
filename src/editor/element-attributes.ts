@@ -1,3 +1,4 @@
+import { isContentsContainer } from './toc.js'
 import { updateContents } from './toc-command.js'
 import type { Editor } from '@tiptap/core'
 import { Fragment, type Mark, type Node as ModelNode } from '@tiptap/pm/model'
@@ -131,7 +132,8 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
       const value = valueOf(node, field)
       const input = doc.createElement(field.options ? 'select' : 'input')
       input.name = field.key
-      input.disabled = !editable
+      const sectionFlag = field.key === 'autonumbers' || field.key === 'includeToc'
+      input.disabled = !editable || (sectionFlag && isContentsContainer(node))
       if (field.options) {
         const choices = field.options.some(([key]) => key === value) ? field.options : [...field.options, [value, value]]
         for (const [key, text] of choices) {
@@ -168,6 +170,7 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
       for (const { inputs, node, pos, target } of sections) {
         if (editor.state.doc.nodeAt(pos) !== node) return
         for (const [field, input] of inputs) {
+          if (input.disabled) continue
           const value = input.value.trim()
           if (value === valueOf(node, field)) continue
           if (field.key === 'id') status.textContent = renameAnchor(tr, target, value || null, t)

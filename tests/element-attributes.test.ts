@@ -119,3 +119,18 @@ it('rejects new heading IDs at level one', () => {
   expect(editor.getHTML()).toBe(before)
   expect(pane.querySelector('[role=alert]')!.textContent).toContain('2–6')
 })
+
+it.each([
+  '<section><nav data-type="toc"><h2>Contents</h2></nav></section>',
+  '<section data-type="toc" data-autonumbers="false"><h2>Contents</h2></section>',
+])('locks only the numbering and inclusion settings of contents sections: %s', html => {
+  const editor = create(html)
+  expect(field('autonumbers').disabled).toBe(true)
+  expect(field('includeToc').disabled).toBe(true)
+  expect(field('pageOrientation').disabled).toBe(false)
+  const before = editor.getHTML()
+  field('autonumbers').value = 'true'
+  field('includeToc').value = 'true'
+  save()
+  expect(editor.getHTML()).toBe(before)
+})

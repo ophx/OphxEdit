@@ -333,6 +333,7 @@ it('wraps a heading through its subsections, stopping at an existing peer sectio
   expect(editor.state.doc.child(1).textContent).toBe('ABodyBMore')
   openHeading()
   expect(button('section').getAttribute('aria-checked')).toBe('true')
+  expect(button('autonumbers').getAttribute('aria-checked')).toBe('true')
   button('section').click()
   expect(editor.getHTML()).toBe(before)
   editor.commands.undo()
@@ -356,7 +357,7 @@ it('updates numbering and both outlines, preserving nested section flags on relo
   expect(button('autonumbers').getAttribute('aria-checked')).toBe('false')
   button('includeToc').click()
   toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
-  expect(Array.from(editor.view.dom.querySelectorAll('section[data-type="toc"] a'), a => a.textContent)).toEqual(['A', 'B', 'C'])
+  expect(Array.from(editor.view.dom.querySelectorAll('nav[data-type="toc"] a'), a => a.textContent)).toEqual(['A', 'B', 'C'])
 })
 
 it('creates a standalone glossary from the blank line menu without a toolbar', () => {
@@ -367,11 +368,11 @@ it('creates a standalone glossary from the blank line menu without a toolbar', (
   expect(editor.getHTML()).toContain('<p></p><dl><dt></dt><dd></dd></dl><p>After</p>')
 })
 
-it('inserts a contents section from a blank line without a toolbar or headings', () => {
+it('inserts standalone contents from a blank line without a toolbar or headings', () => {
   const editor = create({ content: emptyLine })
   openEmptyLine()
   button('toc').click()
-  expect(editor.view.dom.querySelector('p + p + section[data-type="toc"] > h2')).toBeTruthy()
+  expect(editor.view.dom.querySelector('p + p + nav[data-type="toc"] > h2')).toBeTruthy()
   expect(editor.view.dom.querySelector('ul')).toBeNull()
 })
 
@@ -380,7 +381,7 @@ it('refreshes the existing contents immediately when explicitly including the do
   const panel = document.body.appendChild(document.createElement('div'))
   const editor = create({ toolbar, panel, content: '<section data-include-toc="false"><h1>Title</h1></section>' +
     '<section data-type="toc"><h2>Contents</h2></section><h2>Intro</h2>' })
-  const labels = () => Array.from(editor.view.dom.querySelectorAll('section[data-type="toc"] a'), a => a.textContent)
+  const labels = () => Array.from(editor.view.dom.querySelectorAll('nav[data-type="toc"] a'), a => a.textContent)
   openHeading()
   button('includeToc').click()
   expect(labels()).toEqual(['Title', 'Intro'])
@@ -411,7 +412,11 @@ it('numbers an explicitly enabled H1 and its children in the document and both o
     expect(Array.from(editor.view.dom.querySelectorAll('[data-toc-number]'),
       el => el.getAttribute('data-toc-number'))).toEqual(expected)
   }
-  check(['1.', '1.1', '2.'])
+  check(['1.', '1.1', '1.1.1', '1.2'])
+  openHeading()
+  expect(button('autonumbers').getAttribute('aria-checked')).toBe('true')
+  button('autonumbers').click()
+  check(['1.'])
   openHeading()
   button('autonumbers').click()
   check(['1.', '1.1', '1.1.1', '1.2'])
@@ -424,4 +429,51 @@ it('numbers an explicitly enabled H1 and its children in the document and both o
   openHeading()
   button('autonumbers').click()
   check(['I.'])
+})
+
+it('keeps contents standalone until the user explicitly toggles a section', async () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, content: '<p>Start</p><h2>Intro</h2>' })
+  const insert = toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!
+  insert.click()
+  expect(editor.getHTML()).not.toContain('<section')
+  openHeading()
+  expect(button('section').getAttribute('aria-checked')).toBe('false')
+  button('section').click()
+  expect(editor.view.dom.querySelector('section > nav a')?.textContent).toBe('Intro')
+  expect(editor.view.dom.querySelector('section + h2')?.textContent).toBe('Intro')
+  openHeading()
+  expect(button('section').getAttribute('aria-checked')).toBe('true')
+  expect(button('autonumbers').disabled).toBe(true)
+  expect(button('includeToc').disabled).toBe(true)
+  expect(button('section').disabled).toBe(false)
+  button('section').click()
+  insert.click()
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  expect(editor.view.dom.querySelector('section')).toBeNull()
+  expect(editor.view.dom.querySelectorAll('nav')).toHaveLength(1)
+  expect(editor.view.dom.querySelector('nav a')?.textContent).toBe('Intro')
+})
+
+it('shows effective numbering and contents defaults before creating a section', () => {
+  const panel = document.body.appendChild(document.createElement('div'))
+  const editor = create({ panel, content: '<h1>Title</h1><h2>Part</h2>' })
+  const style = panel.querySelector<HTMLSelectElement>('select[name="headingNumbering"]')!
+  for (const value of ['decimal', '', 'upper-roman']) {
+    style.value = value
+    style.dispatchEvent(new Event('change'))
+    openHeading()
+    expect(button('section').getAttribute('aria-checked')).toBe('false')
+    expect(button('autonumbers').getAttribute('aria-checked')).toBe(String(!!value))
+    expect(button('includeToc').getAttribute('aria-checked')).toBe('true')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  }
+  expect(editor.getHTML()).not.toContain('<section')
+  openHeading()
+  button('section').click()
+  openHeading()
+  expect(button('includeToc').getAttribute('aria-checked')).toBe('true')
+  button('includeToc').click()
+  openHeading()
+  expect(button('includeToc').getAttribute('aria-checked')).toBe('false')
 })

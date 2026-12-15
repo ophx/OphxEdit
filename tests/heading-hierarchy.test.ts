@@ -31,21 +31,21 @@ function numbers() {
     el => el.dataset.headingNumber)
 }
 
-it('numbers H2 through H6, excludes H1 and renumbers after a level change and undo', () => {
+it('numbers H1 through H6 and renumbers after a level change and undo', () => {
   const editor = create('<h1>Title</h1><h2>A</h2><h3>B</h3><h3 id="c">C</h3><h4>D</h4><h2>E</h2>')
-  expect(numbers()).toEqual([undefined, '1.', '1.1', '1.2', '1.2.1', '2.'])
+  expect(numbers()).toEqual(['1.', '1.1', '1.1.1', '1.1.2', '1.1.2.1', '1.2'])
   place('C')
   arrow('outdent').click()
   expect(editor.getHTML()).toContain('<h2 id="c">C</h2>')
   // Changing C to H2 leaves D at H4, so the skipped H3 counter is zero.
-  expect(numbers()).toEqual([undefined, '1.', '1.1', '2.', '2.0.1', '3.'])
-  expect(arrow('outdent').disabled).toBe(true)
+  expect(numbers()).toEqual(['1.', '1.1', '1.1.1', '1.2', '1.2.0.1', '1.3'])
+  expect(arrow('outdent').disabled).toBe(false)
   instance.undo()
-  expect(numbers()[3]).toBe('1.2')
+  expect(numbers()[3]).toBe('1.1.2')
   place('C')
   arrow('indent').click()
   expect(editor.getHTML()).toContain('<h4 id="c">C</h4>')
-  expect(numbers()[3]).toBe('1.1.1')
+  expect(numbers()[3]).toBe('1.1.1.1')
   expect(editor.getHTML()).not.toContain('data-heading-number')
 })
 
@@ -87,15 +87,16 @@ it.each(['ol', 'ul', 'ul data-type="checklist"'])('moves a list item in and out 
 
 it('protects the title, plain paragraphs, level bounds and non-editable modes', () => {
   create('<h1>Title</h1><h2>A</h2><h6>B</h6><p>End</p>')
-  for (const text of ['Title', 'End']) {
-    place(text)
-    expect(arrow('indent').disabled).toBe(true)
-    expect(arrow('outdent').disabled).toBe(true)
-  }
+  place('Title')
+  expect(arrow('indent').disabled).toBe(false)
+  expect(arrow('outdent').disabled).toBe(true)
+  place('End')
+  expect(arrow('indent').disabled).toBe(true)
+  expect(arrow('outdent').disabled).toBe(true)
   place('B')
   expect(arrow('indent').disabled).toBe(true)
   place('A')
-  expect(arrow('outdent').disabled).toBe(true)
+  expect(arrow('outdent').disabled).toBe(false)
   for (const mode of ['view', 'fill'] as const) {
     instance.setMode(mode)
     expect(arrow('indent').disabled).toBe(true)
@@ -143,7 +144,7 @@ it('updates contents link numbers from destination styles without changing the s
     '<table><caption>Data</caption><tr><td>X</td></tr></table>' +
     '<dl><caption>Terms</caption><dt>A</dt><dd>B</dd></dl><figure><figcaption>Map</figcaption></figure>')
   document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
-  const labels = () => Array.from(editor.view.dom.querySelectorAll<HTMLElement>('section[data-type="toc"] a'),
+  const labels = () => Array.from(editor.view.dom.querySelectorAll<HTMLElement>('nav[data-type="toc"] a'),
     link => link.dataset.tocNumber)
   const set = (name: string, value: string) => {
     const select = document.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!
@@ -167,21 +168,21 @@ it('promotes 1.1 to 2 and restores the nested level, caret and contents links', 
   const editor = create('<section data-autonumbers="true" data-include-toc="true"><h1>Root</h1><h2>Child</h2></section>')
   document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   const root = editor.view.dom
-  const links = () => Array.from(root.querySelectorAll('section[data-type="toc"] a'), a => a.getAttribute('data-toc-number'))
+  const links = () => Array.from(root.querySelectorAll('nav[data-type="toc"] a'), a => a.getAttribute('data-toc-number'))
   editor.commands.setTextSelection(9)
   const id = root.querySelector('section:first-child h2')!.id
   expect(links()).toEqual(['1.', '1.1'])
   expect(arrow('outdent').disabled).toBe(false)
   arrow('outdent').click()
   expect(links()).toEqual(['1.', '2.'])
-  expect(root.querySelectorAll('section[data-type="toc"] > ul > li')).toHaveLength(2)
+  expect(root.querySelectorAll('nav[data-type="toc"] > ul > li')).toHaveLength(2)
   expect(editor.state.selection.$from.parent.attrs.level).toBe(1)
   expect(editor.state.selection.$from.parent.attrs.id).toBe(id)
   expect(arrow('outdent').disabled).toBe(true)
   expect(arrow('indent').disabled).toBe(false)
   arrow('indent').click()
   expect(links()).toEqual(['1.', '1.1'])
-  expect(root.querySelector('section[data-type="toc"] li li a')?.textContent).toBe('Child')
+  expect(root.querySelector('nav[data-type="toc"] li li a')?.textContent).toBe('Child')
   instance.undo()
   expect(links()).toEqual(['1.', '2.'])
 })
@@ -197,4 +198,23 @@ it('promotes a Roman-numbered heading following a numbered title section', () =>
   expect(numbers()).toEqual(['I.', 'II.'])
   arrow('indent').click()
   expect(numbers()).toEqual(['I.', 'I.I'])
+})
+
+it('applies the style to a standalone H1 without requiring a section', async () => {
+  const editor = create('<h1>Title</h1><h2>Part</h2><h1>Next</h1>')
+  const style = document.querySelector<HTMLSelectElement>('select[name=headingNumbering]')!
+  const set = (value: string) => {
+    style.value = value
+    style.dispatchEvent(new Event('change'))
+  }
+  expect(numbers()).toEqual(['1.', '1.1', '2.'])
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.styles['default.css']).toContain('counter(ophx-h1) "." counter(ophx-h2)')
+  set('')
+  expect(numbers()).toEqual([undefined, undefined, undefined])
+  set('upper-roman')
+  expect(numbers()).toEqual(['I.', 'I.I', 'II.'])
+  await instance.loadOphx(await instance.saveOphx())
+  expect(numbers()).toEqual(['I.', 'I.I', 'II.'])
+  expect(editor.getHTML()).not.toContain('<section')
 })

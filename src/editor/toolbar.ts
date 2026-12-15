@@ -620,7 +620,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const anchor = target.closest<HTMLAnchorElement>('a[href]')
     // TOC links are nodes. Mutating their title causes ProseMirror to redraw
     // the link under the pointer, repeatedly firing pointerover before the click.
-    if (!anchor || anchor.closest('section[data-type="toc"]') || !editor.view.dom.contains(anchor)) return
+    if (!anchor || anchor.closest(':is(nav, section)[data-type="toc"]') || !editor.view.dom.contains(anchor)) return
     if (anchor.title !== locale.toolbar.linkHelp) anchor.title = locale.toolbar.linkHelp
   }
   function followLink(value: string) {

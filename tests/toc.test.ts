@@ -63,7 +63,7 @@ it('normalizes older paragraph wrappers only inside a contents list', () => {
   const item = '<li><p><a href="#intro">Введение</a></p></li>'
   const root = create('<section data-type="toc"><h2>Разделы</h2><ul data-type="table-of-contents">' +
     item + '</ul></section><ul>' + item + '</ul>')
-  expect(root.querySelector('section li > a')?.textContent).toBe('Введение')
+  expect(root.querySelector('nav li > a')?.textContent).toBe('Введение')
   expect(root.querySelector(':scope > ul li > p > a')?.textContent).toBe('Введение')
 })
 
@@ -77,15 +77,16 @@ it('inserts a nested outline after the current block and undoes generated ids wi
   button.click()
   const generated = editor.getHTML()
   const doc = new DOMParser().parseFromString(generated, 'text/html')
-  const section = doc.querySelector('p + section[data-type="toc"]')!
+  const section = doc.querySelector('p + nav[data-type="toc"]')!
   expect(section.querySelector('h2')?.textContent).toBe('Оглавление')
   expect(section.querySelector('h3')?.textContent).toBe('Содержание')
-  expect(section.querySelector('li > ul > li > a')?.innerHTML).toBe('B')
+  expect(section.querySelector('li > ul > li > ul > li > a')?.innerHTML).toBe('B')
   const links = Array.from(section.querySelectorAll('a'))
-  expect(links.map(a => a.textContent)).toEqual(['A', 'B', 'A'])
-  expect(new Set(links.map(a => a.hash)).size).toBe(3)
-  expect(links[1].hash).toBe('#ophx-section-1')
-  for (const a of links) expect(doc.querySelector(a.hash)?.textContent).toBe(a.textContent)
+  expect(links.map(a => a.textContent)).toEqual(['Title', 'A', 'B', 'A'])
+  expect(new Set(links.map(a => a.hash)).size).toBe(4)
+  expect(links[0].hash).toBe('#top')
+  expect(links[2].hash).toBe('#ophx-section-1')
+  for (const a of links.slice(1)) expect(doc.querySelector(a.hash)?.textContent).toBe(a.textContent)
   button.click()
   expect(editor.getHTML()).toBe(generated)
   editor.commands.undo()
@@ -130,9 +131,9 @@ it('refreshes imported contents in place, retaining titles and link attributes i
   const before = editor.getHTML()
   const button = document.querySelector<HTMLButtonElement>('[data-action="toc"]')!
   button.click()
-  expect(Array.from(root.querySelectorAll('section h2, section h3'), h => h.textContent))
+  expect(Array.from(root.querySelectorAll('nav h2, nav h3'), h => h.textContent))
     .toEqual(['Путеводитель', 'Главы', 'Таблицы'])
-  expect(Array.from(root.querySelectorAll('section a'), a => a.textContent)).toEqual(['Обзор', 'Новое', 'Цены'])
+  expect(Array.from(root.querySelectorAll('nav a'), a => a.textContent)).toEqual(['Обзор', 'Новое', 'Цены'])
   expect(root.querySelector('a[href="#intro"]')?.getAttribute('title')).toBe('Переход')
   expect(editor.state.selection.$from.parent.textContent).toBe('Путеводитель')
   const updated = editor.state.doc
@@ -149,7 +150,7 @@ it.each(['', '<p>Дальше</p>'])('exits the contents heading on Enter with f
   root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
   expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
   expect(editor.state.selection.$from.parentOffset).toBe(0)
-  expect(root.querySelector('section h2')?.textContent).toBe('Оглавление')
+  expect(root.querySelector('nav h2')?.textContent).toBe('Оглавление')
   expect(root.querySelectorAll(':scope > p')).toHaveLength(1)
 })
 
@@ -173,7 +174,7 @@ it('navigates on the first mouse press in contents without a toolbar and does no
 
 it('keeps contents links stable on hover before a mouse press', async () => {
   const root = create(contents + '<h3 id="nested">Детали</h3>')
-  for (const link of root.querySelectorAll('section a')) {
+  for (const link of root.querySelectorAll('nav a')) {
     const title = link.getAttribute('title')
     link.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
     await Promise.resolve()

@@ -105,6 +105,13 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const metaXml = options.metaXml ?? (version !== OPHX_SPEC_VERSION_020 ? '<metadata/>' : undefined)
   if (metaXml !== undefined) readOphxMetadata(metaXml)
   const document = parseOphxHtml(html)
+  // OPHX serializes the standalone navigation block as section[data-type=toc].
+  for (const nav of document.querySelectorAll('nav[data-type="toc"]')) {
+    const toc = document.createElement('section')
+    toc.setAttribute('data-type', 'toc')
+    toc.append(...nav.childNodes)
+    nav.replaceWith(toc)
+  }
   validateOphx20Fields(document)
   if (options.bodyContentEditable === 'true') {
     throw new Error('OPHX: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
