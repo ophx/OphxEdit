@@ -1,5 +1,5 @@
 import { isTocSection } from './toc.js'
-import { navigationKey } from './navigation.js'
+import { navigationKey, preserveHeadingPosition } from './navigation.js'
 import { headingNumbers } from './heading-numbering.js'
 import { sectionFlagAttribute } from './section-attributes.js'
 import { Extension, Mark, Node, type Editor } from '@tiptap/core'
@@ -742,6 +742,38 @@ export const OphxBulletList = BulletList.extend({
 })
 
 
+// In view and fill modes folding is local to the view, never a document edit.
+const viewFolds = new PluginKey<ReadonlyMap<number, boolean>>('ophxViewFolds')
+
+function foldedBlocks(state: EditorState, target: number | null | undefined, hidden: Decoration[]) {
+  const overrides = viewFolds.getState(state)
+  function visit(parent: ProseMirrorNode, start: number) {
+    let folded: number | null = null
+    parent.forEach((node, offset) => {
+      const pos = start + offset
+      const heading = node.type.name === 'heading'
+      const first = node.type.name === 'ophxSection' || node.type.name === 'ophxHgroup' || isTocSection(node)
+        ? node.firstChild : node
+      if (folded !== null && first?.type.name === 'heading' && first.attrs.level <= folded) folded = null
+      const containsTarget = target != null && target >= pos && target < pos + node.nodeSize
+      if (folded !== null && !containsTarget) {
+        hidden.push(Decoration.node(pos, pos + node.nodeSize, { class: 'ophx-collapsed-content' }))
+        return
+      }
+      if (heading) {
+        const override = overrides?.get(pos)
+        if (override !== undefined) {
+          hidden.push(Decoration.node(pos, pos + node.nodeSize, { 'data-view-fold': String(override) }, { folded: override }))
+        }
+        if (folded === null && (override ?? node.attrs.collapsed)) folded = node.attrs.level
+      } else if (!node.isLeaf && !node.isTextblock && !isTocSection(node)) {
+        visit(node, pos + 1)
+      }
+    })
+  }
+  visit(state.doc, 0)
+}
+
 export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: OphxExtensionLabels }>({
   addOptions() {
     return {
@@ -770,13 +802,14 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
   },
   addNodeView() {
     const labels = this.options.labels
-    return ({ node, getPos, editor }) => {
+    return ({ node, getPos, editor, decorations }) => {
       let currentNode = node
       const heading = document.createElement(`h${node.attrs.level}`)
       heading.className = 'ophx-heading'
 
       const toggle = document.createElement('button')
       toggle.type = 'button'
+      toggle.contentEditable = 'false'
       toggle.className = 'ophx-heading__toggle'
       toggle.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5.5 3.5 4.5 4.5-4.5 4.5"/></svg>'
 
@@ -785,7 +818,7 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
       heading.append(content, toggle)
 
       const updateToggle = () => {
-        const collapsed = Boolean(currentNode.attrs.collapsed)
+        const collapsed = decorations.find(d => d.spec.folded !== undefined)?.spec.folded ?? Boolean(currentNode.attrs.collapsed)
         toggle.setAttribute('aria-expanded', String(!collapsed))
         toggle.setAttribute('aria-label', collapsed ? labels.expandSection : labels.collapseSection)
         toggle.title = collapsed ? labels.expandSection : labels.collapseSection
@@ -802,15 +835,15 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
       const toggleCollapsed = (event: MouseEvent) => {
         event.preventDefault()
         event.stopPropagation()
-        if (!editor.isEditable) return
         const position = typeof getPos === 'function' ? getPos() : undefined
         if (typeof position !== 'number') return
         const liveNode = editor.state.doc.nodeAt(position)
         if (!liveNode || liveNode.type.name !== 'heading') return
-        editor.view.dispatch(editor.state.tr.setNodeMarkup(position, undefined, {
-          ...liveNode.attrs,
-          collapsed: !liveNode.attrs.collapsed,
-        }).setMeta(TEMPLATE_FILL_ALLOW_META, true))
+        const collapsed = toggle.getAttribute('aria-expanded') === 'true'
+        const tr = canEditStructure(editor)
+          ? editor.state.tr.setNodeAttribute(position, 'collapsed', collapsed).setMeta(TEMPLATE_FILL_ALLOW_META, true)
+          : editor.state.tr.setMeta(viewFolds, { position, collapsed })
+        preserveHeadingPosition(editor.view.dom, heading, () => editor.view.dispatch(tr))
       }
 
       toggle.addEventListener('mousedown', (event) => event.preventDefault())
@@ -821,8 +854,9 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
       return {
         dom: heading,
         contentDOM: content,
-        update(updatedNode) {
+        update(updatedNode, updatedDecorations) {
           if (updatedNode.type !== currentNode.type || updatedNode.attrs.level !== currentNode.attrs.level) return false
+          decorations = updatedDecorations
           currentNode = updatedNode
           updateToggle()
           applyHeadingAttributes()
@@ -836,6 +870,18 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
   },
   addProseMirrorPlugins() {
     return [
+      new Plugin({
+        key: viewFolds,
+        state: {
+          init: () => new Map<number, boolean>(),
+          apply(tr, previous) {
+            const change = tr.getMeta(viewFolds)
+            if (change) return new Map(previous).set(change.position, change.collapsed)
+            if (tr.docChanged || tr.getMeta(templateFillKey) !== undefined) return new Map<number, boolean>()
+            return previous
+          },
+        },
+      }),
       new Plugin({
         key: navigationKey,
         state: {
@@ -855,20 +901,7 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
             for (const [pos, number] of headingNumbers(state.doc)) {
               hidden.push(Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { 'data-heading-number': number }))
             }
-            let collapsedLevel: number | null = null
-            state.doc.forEach((node, position) => {
-              const showTarget = target != null && target >= position && target < position + node.nodeSize
-              if (node.type.name === 'heading') {
-                const level = Number(node.attrs.level)
-                if (collapsedLevel !== null && level <= collapsedLevel) collapsedLevel = null
-                if (collapsedLevel !== null && !showTarget) {
-                  hidden.push(Decoration.node(position, position + node.nodeSize, { class: 'ophx-collapsed-content' }))
-                }
-                if (node.attrs.collapsed) collapsedLevel = level
-              } else if (collapsedLevel !== null && !showTarget) {
-                hidden.push(Decoration.node(position, position + node.nodeSize, { class: 'ophx-collapsed-content' }))
-              }
-            })
+            foldedBlocks(state, target, hidden)
             return DecorationSet.create(state.doc, hidden)
           },
         },

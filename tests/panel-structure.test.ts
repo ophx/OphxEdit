@@ -165,3 +165,61 @@ it.each(['<h2>Title</h2><p>Last</p>', ''])('keeps the caret inside the section a
   expect($from.parentOffset).toBe($from.parent.content.size)
   expect(root.querySelector('.ProseMirror-gapcursor')).toBeNull()
 })
+
+it.each(['edit', 'view', 'fill'] as const)('folds nested sections independently in %s mode', mode => {
+  const editor = create('<section><h2>Root</h2><p>Intro</p><section><h3>Child</h3><p>Details</p></section>' +
+    '<h3>Other</h3><p>Body</p></section><section><h2>Next</h2><p>End</p></section>')
+  instance.setMode(mode)
+  const before = editor.getHTML()
+  const root = editor.view.dom
+  const toggle = (index: number) => root.querySelectorAll<HTMLButtonElement>('.ophx-heading__toggle')[index]
+  const hidden = () => Array.from(root.querySelectorAll('.ophx-collapsed-content'), el => el.textContent)
+  toggle(1).click()
+  expect(hidden()).toEqual(['Details'])
+  toggle(0).click()
+  expect(toggle(0).getAttribute('aria-expanded')).toBe('false')
+  expect(hidden()).toEqual(['Intro', 'ChildDetails', 'Other', 'Body'])
+  toggle(0).click()
+  expect(hidden()).toEqual(['Details'])
+  expect(toggle(1).getAttribute('aria-expanded')).toBe('false')
+  if (mode !== 'edit') {
+    expect(editor.getHTML()).toBe(before)
+    expect(instance.isDirty).toBe(false)
+  }
+  toggle(1).click()
+  expect(hidden()).toEqual([])
+})
+
+it('stops folding at a peer section even when a nested heading was already folded', () => {
+  const editor = create('<h2>A</h2><h3 data-collapsed="true">B</h3><p>Text</p><h3>C</h3>' +
+    '<section><h2>D</h2><p>Visible</p></section>')
+  editor.view.dom.querySelector<HTMLButtonElement>('.ophx-heading__toggle')!.click()
+  expect(Array.from(editor.view.dom.querySelectorAll('.ophx-collapsed-content'), el => el.textContent))
+    .toEqual(['B', 'Text', 'C'])
+})
+
+it('keeps the last heading at the same viewport position when folding shortens the document', () => {
+  const editor = create('<section><h2>Heading</h2><p>Details</p></section>')
+  const surface = editor.view.dom
+  const scroll = surface.parentElement!
+  scroll.classList.add('ophx-document-scroll')
+  const heading = surface.querySelector('h2')!
+  const toggle = heading.querySelector('button')!
+  const space = () => parseFloat(surface.style.getPropertyValue('--ophx-navigation-space')) || 0
+  let offset = 800
+  Object.defineProperties(scroll, {
+    clientHeight: { value: 400 },
+    scrollHeight: { get: () => (heading.dataset.collapsed === 'true' ? 1050 : 1800) + space() },
+    scrollTop: {
+      get: () => offset = Math.min(offset, scroll.scrollHeight - scroll.clientHeight),
+      set: (value: number) => { offset = value },
+    },
+  })
+  heading.getBoundingClientRect = () => new DOMRect(0, 900 - scroll.scrollTop, 500, 35)
+  toggle.click()
+  expect(heading.getBoundingClientRect().top).toBe(100)
+  expect(space()).toBe(150)
+  toggle.click()
+  expect(heading.getBoundingClientRect().top).toBe(100)
+  expect(space()).toBe(0)
+})

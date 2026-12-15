@@ -686,9 +686,6 @@ export class OphxEditor {
     const editable = this.editor.isEditable
     const structureEditable = editable && !this.editor.storage.ophxTemplateFill.enabled
     this.editor.view.dom
-      .querySelectorAll<HTMLButtonElement>('.ophx-heading__toggle')
-      .forEach((button) => { button.disabled = !editable })
-    this.editor.view.dom
       .querySelectorAll<HTMLButtonElement>('.ophx-image-node__resize-handle')
       .forEach((button) => { button.disabled = !structureEditable })
     this.editor.view.dom.querySelectorAll<HTMLElement>('.ophx-caption-text')

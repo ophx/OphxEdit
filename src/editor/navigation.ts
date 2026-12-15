@@ -3,6 +3,23 @@ import { PluginKey, Selection } from '@tiptap/pm/state'
 
 export const navigationKey = new PluginKey<number | null>('ophxNavigation')
 
+// A shorter document can clamp scrollTop before the browser paints the fold.
+// Keep just enough room below the document to hold the clicked heading in place.
+export function preserveHeadingPosition(surface: HTMLElement, heading: HTMLElement, toggle: () => void) {
+  const doc = surface.ownerDocument
+  const scroll = surface.closest<HTMLElement>('.ophx-document-scroll') ?? doc.scrollingElement
+  if (!scroll) return toggle()
+  const before = heading.getBoundingClientRect().top
+  toggle()
+  if (!heading.isConnected) return
+  surface.style.removeProperty('--ophx-navigation-space')
+  const delta = heading.getBoundingClientRect().top - before
+  const top = scroll.scrollTop + delta
+  const extra = Math.ceil(top + scroll.clientHeight - scroll.scrollHeight)
+  if (extra > 0) surface.style.setProperty('--ophx-navigation-space', extra + 'px')
+  scroll.scrollTop = top
+}
+
 export function navigateTo(editor: Editor, pos: number) {
   const { state, view } = editor
   const node = state.doc.nodeAt(pos)

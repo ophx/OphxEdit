@@ -263,7 +263,9 @@
   border-bottom-color: #d0505e;
   background: #fdf0f1;
 }
-.ophx-editor-surface .ophx-collapsed-content { display: none; }
+@media screen {
+  .ophx-editor-surface .ophx-collapsed-content { display: none !important; }
+}
 .ophx-editor-surface .ophx-search-match { background: #ffe580; border-radius: 2px; }
 .ophx-editor-surface .ophx-search-current { background: #ffac48; color: #242733; }
 .ophx-editor-surface .is-empty::before { content: attr(data-placeholder); color: #a4a8b3; float: left; height: 0; pointer-events: none; }
