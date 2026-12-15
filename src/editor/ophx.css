@@ -1064,6 +1064,16 @@
   overflow-wrap: anywhere;
 }
 .ophx-editor-surface dt { font-weight: 600; }
+@media screen {
+  .ophx-editor-surface[contenteditable="true"]:not([data-ophx-mode="fill"]) dl > [data-glossary-hint]::before {
+    content: attr(data-glossary-hint);
+    float: left;
+    height: 0;
+    color: #929bac;
+    font-weight: 400;
+    pointer-events: none;
+  }
+}
 
 .ophx-glossary-suggestions {
   position: fixed;

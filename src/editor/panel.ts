@@ -359,7 +359,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     action.className = 'ophx-panel__heading'
     action.textContent = entries.length ? locale.panel.goGlossary! : locale.panel.createGlossary!
     action.disabled = !entries.length && !canEditStructure(editor)
-    action.onclick = () => { openGlossary(editor, locale.panel.glossary, entries[0]?.pos) }
+    action.onclick = () => { openGlossary(editor, entries[0]?.pos) }
     glossaryPane.append(action)
     for (const entry of entries) {
       if (!entry.term) continue
@@ -369,7 +369,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       const term = ownerDocument.createElement('strong')
       term.textContent = entry.term
       button.append(term, entry.definition ? ' — ' + entry.definition : '')
-      button.onclick = () => { openGlossary(editor, locale.panel.glossary, entry.pos) }
+      button.onclick = () => { openGlossary(editor, entry.pos) }
       glossaryPane.append(button)
     }
     if (!entries.some(entry => entry.term)) {

@@ -11,7 +11,8 @@ afterEach(() => {
 function create(content = '<p>AB</p>') {
   const panel = document.body.appendChild(document.createElement('div'))
   const element = document.body.appendChild(document.createElement('div'))
-  instance = new OphxEditor({ panel, element, content, locale: 'ru', editableStorageKey: null })
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  instance = new OphxEditor({ toolbar, panel, element, content, locale: 'ru', editableStorageKey: null })
   const editor = instance.editor
   editor.view.setProps({ handleScrollToSelection: () => true })
   panel.querySelector<HTMLButtonElement>('[data-tab="glossary"]')!.click()
@@ -26,11 +27,11 @@ function enter() {
   instance.editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
 }
 
-it('inserts a section at the cursor and lets Enter move through a term, definition and blank pair', () => {
+it('inserts a glossary after the paragraph and lets Enter move through a term, definition and blank pair', () => {
   const editor = create()
   editor.commands.setTextSelection(2)
   buttons()[0].click()
-  expect(editor.getHTML()).toContain('<p>A</p><section><h2>Глоссарий</h2><dl>')
+  expect(editor.getHTML()).toContain('<p>AB</p><dl>')
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
   editor.commands.insertContent('OPHX')
   enter()
@@ -42,7 +43,7 @@ it('inserts a section at the cursor and lets Enter move through a term, definiti
   enter()
   expect(editor.view.dom.querySelectorAll('dt')).toHaveLength(1)
   expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
-  expect(editor.getHTML()).toContain('</section><p>B</p>')
+  expect(editor.getHTML()).toContain('</dl><p></p>')
 })
 
 it('lists entries in multiple glossaries and jumps without inserting another section', async () => {
@@ -71,14 +72,14 @@ it('rejects unpaired archive entries', async () => {
   await expect(importOphx(file)).rejects.toThrow(/dt/)
 })
 
-it('reuses the section after exiting a completely empty glossary', () => {
+it('creates a new glossary after exiting an empty one without leaving a section', () => {
   const editor = create('<p></p>')
   buttons()[0].click()
   enter()
   expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
   expect(editor.view.dom.querySelector('dl')).toBeNull()
   buttons()[0].click()
-  expect(editor.view.dom.querySelectorAll('section')).toHaveLength(1)
+  expect(editor.view.dom.querySelectorAll('section')).toHaveLength(0)
   expect(editor.view.dom.querySelectorAll('dt')).toHaveLength(1)
 })
 
@@ -110,4 +111,35 @@ it('rejects incomplete glossary headers', async () => {
   create()
   const file = await exportOphx('<dl><dthd>Term</dthd><dt>A</dt><dd>B</dd></dl>')
   await expect(importOphx(file)).rejects.toThrow(/dt/)
+})
+
+it('inserts another standalone glossary after the current block and focuses its first term', async () => {
+  const editor = create('<dl><dt>A</dt><dd>First</dd></dl><section><p>Second</p></section><p>Last</p>')
+  const book = document.querySelector<HTMLButtonElement>('[data-action="glossary"]')!
+  const before = editor.getHTML()
+  editor.commands.setTextSelection(editor.view.posAtDOM(editor.view.dom.querySelector('section p')!, 2))
+  book.click()
+  expect(editor.state.doc.child(2).type.name).toBe('ophxGlossary')
+  expect(editor.state.doc.child(2).childCount).toBe(2)
+  expect(editor.state.selection.$from.index(0)).toBe(2)
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
+  expect(book.disabled).toBe(true)
+  expect(editor.view.dom.querySelectorAll('dl')).toHaveLength(2)
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+  editor.commands.redo()
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.html).not.toContain('data-glossary-hint')
+  expect(saved.html).toContain('</section><dl><dt></dt><dd></dd></dl><p>Last</p>')
+})
+
+it('shows localized hints only for empty glossary fields', () => {
+  const editor = create('<dl><dthd></dthd><ddhd></ddhd><dt></dt><dd></dd></dl>')
+  const hints = () => Array.from(editor.view.dom.querySelectorAll<HTMLElement>('[data-glossary-hint]'),
+    el => el.dataset.glossaryHint)
+  expect(hints()).toEqual(['Заголовок термина', 'Заголовок описания', 'Термин', 'Описание'])
+  buttons()[0].click()
+  editor.commands.insertContent('OPHX')
+  expect(hints()).not.toContain('Термин')
+  expect(editor.getHTML()).not.toContain('Описание')
 })

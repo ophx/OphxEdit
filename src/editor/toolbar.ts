@@ -3,7 +3,7 @@ import { navigateTo, navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
 import { headingNumbers } from './heading-numbering.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
-import { glossaryEntries, openGlossary } from './glossary.js'
+import { openGlossary } from './glossary.js'
 import { editorShortcuts } from './shortcuts.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { createLinkTargets, type LinkTarget } from './link-targets.js'
@@ -103,7 +103,7 @@ const insertDialogs = new WeakMap<Editor, {
 export function insertionActions(editor: Editor, locale: OphxLocale) {
   const dialogs = insertDialogs.get(editor)
   const buttons = getButtons(locale)
-  const actions = ['table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist']
+  const actions = ['glossary', 'table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist']
   return actions.filter(action => action !== 'link' || dialogs).map(action => {
     const button = buttons.find(item => item.action === action)!
     const run = () => {
@@ -292,10 +292,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     describe(button, item.action, item.title)
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', (event) => {
-      if (item.action === 'glossary') {
-        openGlossary(editor, locale.panel.glossary, glossaryEntries(editor.state.doc)[0]?.pos)
-        return
-      }
       if (item.action === 'toc') {
         event.stopPropagation()
         return
@@ -934,6 +930,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
         button.setAttribute('aria-pressed', String(active))
       }
     }
+    buttons.get('glossary')!.disabled = !editable || editor.isActive('ophxGlossary')
     buttons.get('outdent')!.disabled = !editable || !hierarchyAction(editor, -1)
     buttons.get('indent')!.disabled = !editable || !hierarchyAction(editor, 1)
     if (!editable || !editor.isActive('image')) closeImagePopover()
@@ -1083,6 +1080,7 @@ function findInsertedImagePosition(previousDoc: Transaction['before'], currentDo
 function runAction(action: string, editor: Editor): void {
   const chain = editor.chain().focus()
   switch (action) {
+    case 'glossary': openGlossary(editor); break
     case 'highlight': chain.toggleMark('label').run(); break
     case 'blockquote': chain.toggleBlockquote().run(); break
     case 'pre': chain.toggleCodeBlock().run(); break

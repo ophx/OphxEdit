@@ -1,6 +1,7 @@
 import { Node, type Editor } from '@tiptap/core'
 import type { Node as ModelNode } from '@tiptap/pm/model'
-import { TextSelection, type Transaction } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
 
@@ -28,27 +29,17 @@ export function glossaryEntries(doc: ModelNode) {
   return entries
 }
 
-export function openGlossary(editor: Editor, title: string, pos?: number) {
+export function openGlossary(editor: Editor, pos?: number) {
   const { state } = editor
   if (pos != null) return move(editor, state.tr, pos)
-  if (!canEditStructure(editor)) return false
-  const { nodes } = state.schema
-  const heading = nodes.heading.create({ level: 2 }, state.schema.text(title))
-  const list = nodes.ophxGlossary.createAndFill()!
-  const section = nodes.ophxSection.create(null, [heading, list])
-  const tr = closeHistory(state.tr)
-  // An empty list can have been removed by Enter, leaving its section in place.
-  let existing: number | undefined
-  state.doc.descendants((node, at) => {
-    if (existing == null && node.type === nodes.ophxSection &&
-        node.firstChild?.type === nodes.heading && node.firstChild.textContent.trim() === title) {
-      existing = at + 1 + node.firstChild.nodeSize
-    }
-  })
-  if (existing != null) tr.insert(existing, list)
-  else tr.replaceRangeWith(state.selection.from, state.selection.from, section)
-  const first = glossaryEntries(tr.doc)[0]
-  return first ? move(editor, tr, first.pos) : false
+  if (!canEditStructure(editor) || editor.isActive('ophxGlossary')) return false
+  const { $from } = state.selection
+  // Insert after the top-level block, keeping the paragraph or section intact.
+  const at = $from.depth ? $from.after(1) : state.doc.content.size
+  const { ophxGlossary, ophxTerm, ophxDefinition } = state.schema.nodes
+  const list = ophxGlossary.create(null, [ophxTerm.create(), ophxDefinition.create()])
+  const tr = closeHistory(state.tr).insert(at, list)
+  return move(editor, tr, at + 2)
 }
 
 function enter(editor: Editor) {
@@ -93,19 +84,39 @@ function field(name: string, tag: string) {
   })
 }
 
-export const glossaryNodes = [
-  Node.create({
-    name: 'ophxGlossary',
-    group: 'block',
-    content: 'ophxGlossaryCaption? ((ophxTermHeader ophxDefinitionHeader)? ophxTerm ophxDefinition)+',
-    addAttributes: () => ({ id: { default: null }, width: { default: null } }),
-    isolating: true,
-    parseHTML: () => [{ tag: 'dl' }],
-    renderHTML: ({ HTMLAttributes }) => ['dl', HTMLAttributes, 0],
-    addKeyboardShortcuts() {
-      return { Enter: () => enter(this.editor) }
-    },
-  }),
+export const glossaryList = Node.create({
+  name: 'ophxGlossary',
+  addOptions: () => ({ placeholders: {} as Record<string, string> }),
+  addProseMirrorPlugins() {
+    const { placeholders } = this.options
+    return [new Plugin({
+      props: {
+        decorations({ doc }) {
+          const hints: Decoration[] = []
+          doc.descendants((node, pos) => {
+            const hint = placeholders[node.type.name]
+            if (hint && !node.content.size) {
+              hints.push(Decoration.node(pos, pos + node.nodeSize, { 'data-glossary-hint': hint }))
+            }
+            return !node.isTextblock
+          })
+          return DecorationSet.create(doc, hints)
+        },
+      },
+    })]
+  },
+  group: 'block',
+  content: 'ophxGlossaryCaption? ((ophxTermHeader ophxDefinitionHeader)? ophxTerm ophxDefinition)+',
+  addAttributes: () => ({ id: { default: null }, width: { default: null } }),
+  isolating: true,
+  parseHTML: () => [{ tag: 'dl' }],
+  renderHTML: ({ HTMLAttributes }) => ['dl', HTMLAttributes, 0],
+  addKeyboardShortcuts() {
+    return { Enter: () => enter(this.editor) }
+  },
+})
+
+export const glossaryFields = [
   field('ophxGlossaryCaption', 'caption'),
   field('ophxTermHeader', 'dthd'),
   field('ophxDefinitionHeader', 'ddhd'),

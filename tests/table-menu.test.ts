@@ -289,7 +289,7 @@ it('opens insertion dialogs at the empty line and reuses the configured image pi
   vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(45, 80, 1, 18))
   expect(openEmptyLine()).toBe(true)
   expect(Array.from(menu()!.querySelectorAll('button'), b => b.dataset.command)).toEqual([
-    'table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist', 'paste',
+    'glossary', 'table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist', 'paste',
   ])
   button('image').click()
   const input = toolbar.querySelector<HTMLInputElement>('input[type=file]')!
@@ -357,4 +357,12 @@ it('updates numbering and both outlines, preserving nested section flags on relo
   expect(button('autonumbers').getAttribute('aria-checked')).toBe('false')
   button('includeToc').click()
   expect(toolbar.querySelector('.ophx-toc')!.textContent).toBe('ABC')
+})
+
+it('creates a standalone glossary from the blank line menu without a toolbar', () => {
+  const editor = create({ content: emptyLine })
+  openEmptyLine()
+  button('glossary').click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
+  expect(editor.getHTML()).toContain('<p></p><dl><dt></dt><dd></dd></dl><p>After</p>')
 })

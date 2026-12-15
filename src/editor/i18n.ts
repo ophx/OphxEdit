@@ -7,6 +7,10 @@ export interface OphxLocale {
     placeholder: string
     ariaLabel: string
     defaultName: string
+    glossaryTerm?: string
+    glossaryDefinition?: string
+    glossaryTermHeader?: string
+    glossaryDefinitionHeader?: string
   }
   toolbar: {
     boldLabel: string
@@ -199,6 +203,10 @@ export const ophxEnLocale: OphxLocale = {
     placeholder: 'Start writing…',
     ariaLabel: 'Document editor',
     defaultName: 'Document',
+    glossaryTerm: 'Term',
+    glossaryDefinition: 'Description',
+    glossaryTermHeader: 'Term header',
+    glossaryDefinitionHeader: 'Description header',
   },
   toolbar: {
     boldLabel: 'B',
@@ -386,6 +394,10 @@ export const ophxRuLocale: OphxLocale = {
     placeholder: 'Начните писать…',
     ariaLabel: 'Редактор документа',
     defaultName: 'Документ',
+    glossaryTerm: 'Термин',
+    glossaryDefinition: 'Описание',
+    glossaryTermHeader: 'Заголовок термина',
+    glossaryDefinitionHeader: 'Заголовок описания',
   },
   toolbar: {
     boldLabel: 'Ж',

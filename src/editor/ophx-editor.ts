@@ -2,7 +2,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
-import { glossaryNodes } from './glossary.js'
+import { glossaryFields, glossaryList } from './glossary.js'
 import { CaptionNumbering, readCaptionStyle, readHeadingNumbering, withCaptionStyle } from './caption-numbering.js'
 import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
@@ -238,7 +238,15 @@ export class OphxEditor {
         OphxCode,
         OphxCodeBlock,
         OphxAbbreviation,
-        ...glossaryNodes,
+        glossaryList.configure({
+          placeholders: {
+            ophxTerm: this.locale.editor.glossaryTerm!,
+            ophxDefinition: this.locale.editor.glossaryDefinition!,
+            ophxTermHeader: this.locale.editor.glossaryTermHeader!,
+            ophxDefinitionHeader: this.locale.editor.glossaryDefinitionHeader!,
+          },
+        }),
+        ...glossaryFields,
         ...inlineTextMarks,
         TextSources,
         OphxStrike,
