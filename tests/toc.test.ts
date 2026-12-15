@@ -66,3 +66,32 @@ it('normalizes older paragraph wrappers only inside a contents list', () => {
   expect(root.querySelector('section li > a')?.textContent).toBe('Введение')
   expect(root.querySelector(':scope > ul li > p > a')?.textContent).toBe('Введение')
 })
+
+it('inserts a nested outline after the current block and undoes generated ids with it', async () => {
+  create('<h1>Title</h1><p>Start</p><h2>A</h2><h4 id="ophx-section-1"><strong>B</strong></h4><section data-include-toc="false"><h3>Hidden</h3></section><h2>A</h2>')
+  const editor = instance.editor
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(0, 0, 1, 18))
+  editor.commands.setTextSelection(9)
+  const before = editor.getHTML()
+  const button = document.querySelector<HTMLButtonElement>('[data-action="toc"]')!
+  button.click()
+  const generated = editor.getHTML()
+  const doc = new DOMParser().parseFromString(generated, 'text/html')
+  const section = doc.querySelector('p + section[data-type="toc"]')!
+  expect(section.querySelector('h2')?.textContent).toBe('Оглавление')
+  expect(section.querySelector('h3')?.textContent).toBe('Содержание')
+  expect(section.querySelector('li > ul > li > a')?.innerHTML).toBe('B')
+  const links = Array.from(section.querySelectorAll('a'))
+  expect(links.map(a => a.textContent)).toEqual(['A', 'B', 'A'])
+  expect(new Set(links.map(a => a.hash)).size).toBe(3)
+  expect(links[1].hash).toBe('#ophx-section-1')
+  for (const a of links) expect(doc.querySelector(a.hash)?.textContent).toBe(a.textContent)
+  button.click()
+  expect(editor.getHTML()).toBe(generated)
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+  editor.commands.redo()
+  expect(editor.getHTML()).toBe(generated)
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  expect(editor.getHTML()).toBe(generated)
+})

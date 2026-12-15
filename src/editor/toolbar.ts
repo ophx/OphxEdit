@@ -1,7 +1,6 @@
-import { sectionSettings } from './section-attributes.js'
-import { navigateTo, navigateToId } from './navigation.js'
+import { focusOrCreateToc } from './toc-command.js'
+import { navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
-import { headingNumbers } from './heading-numbering.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
 import { insertGlossary } from './glossary.js'
 import { editorShortcuts } from './shortcuts.js'
@@ -103,7 +102,7 @@ const insertDialogs = new WeakMap<Editor, {
 export function insertionActions(editor: Editor, locale: OphxLocale) {
   const dialogs = insertDialogs.get(editor)
   const buttons = getButtons(locale)
-  const actions = ['glossary', 'table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist']
+  const actions = ['glossary', 'table', 'image', 'link', 'toc', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist']
   return actions.filter(action => action !== 'link' || dialogs).map(action => {
     const button = buttons.find(item => item.action === action)!
     const run = () => {
@@ -116,6 +115,7 @@ export function insertionActions(editor: Editor, locale: OphxLocale) {
           if (dialogs) dialogs.image()
           else createImageInput(editor).click()
           break
+        case 'toc': focusOrCreateToc(editor, locale); break
         case 'link': dialogs?.link(); break
         default: runAction(action, editor)
       }
@@ -147,14 +147,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const setPopupVisible = (node: HTMLElement, visible: boolean) => {
     node.style.display = visible ? '' : 'none'
     node.hidden = !visible
-  }
-
-  const closeAllPopups = () => {
-    isMenuOpen = false
-    setPopupVisible(formatMenu, false)
-    formatButton.setAttribute('aria-expanded', 'false')
-    setPopupVisible(toc, false)
-    buttons.get('toc')?.setAttribute('aria-expanded', 'false')
   }
 
   const formatWrap = ownerDocument.createElement('div')
@@ -231,7 +223,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     event.stopPropagation()
     if (isMenuOpen) closeMenu()
     else {
-      setPopupVisible(toc, false)
       openMenu()
     }
   })
@@ -243,8 +234,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const outsideMenus = (event: MouseEvent) => {
     const path = event.composedPath()
     const clickedInsideFormat = path.includes(formatWrap)
-    const clickedInsideToc = path.includes(toc)
-    if (!clickedInsideFormat && !clickedInsideToc) closeAllPopups()
+    if (!clickedInsideFormat) closeMenu()
   }
   ownerDocument.addEventListener('click', outsideMenus)
 
@@ -293,7 +283,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', (event) => {
       if (item.action === 'toc') {
-        event.stopPropagation()
+        focusOrCreateToc(editor, locale)
         return
       }
       if (item.action === 'link') {
@@ -315,7 +305,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     })
     buttons.set(item.action, button)
   }
-  const layout = mountToolbarLayout(host, tools, buttons, editor, locale.toolbar, closeAllPopups)
+  const layout = mountToolbarLayout(host, tools, buttons, editor, locale.toolbar, closeMenu)
 
   const imageInput = createImageInput(editor, options.onInsertImage)
   host.append(imageInput)
@@ -524,26 +514,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   }
   document.addEventListener('click', handleImageOutsideClick)
 
-  const toc = ownerDocument.createElement('nav')
-  toc.className = 'ophx-toc'
-  toc.setAttribute('aria-label', locale.toolbar.toc)
-  setPopupVisible(toc, false)
-  host.append(toc)
-
-  const tocButton = buttons.get('toc')
-  if (tocButton) {
-    tocButton.setAttribute('aria-haspopup', 'true')
-    tocButton.setAttribute('aria-expanded', 'false')
-    tocButton.addEventListener('click', () => {
-      const isHidden = toc.hidden || toc.style.display === 'none'
-      if (!isHidden) closeAllPopups()
-      else {
-        closeMenu()
-        setPopupVisible(toc, true)
-        tocButton.setAttribute('aria-expanded', 'true')
-      }
-    })
-  }
 
   const linkId = 'ophx-link-' + editor.instanceId
   const linkPopover = ownerDocument.createElement('form')
@@ -921,7 +891,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     stylesheet.disabled = !editable
     formatButton.disabled = !editable
     for (const [action, button] of buttons) {
-      if (action !== 'toc') button.disabled = !editable
+      button.disabled = !editable
       if (['bold', 'italic', 'underline', 'strike', 'code', 'sub', 'sup', 'small'].includes(action)) {
         button.disabled ||= editor.isActive('codeBlock')
         const active = editor.isActive(action) || (action === 'strike' && editor.isActive('del')) ||
@@ -959,23 +929,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       option.classList.toggle('is-selected', selected)
     }
 
-    toc.replaceChildren()
-    editor.state.doc.descendants((node, position) => {
-      if (node.type.name !== 'heading' || sectionSettings(editor.state.doc.resolve(position)).includeToc === false) return
-      const item = ownerDocument.createElement('button')
-      item.type = 'button'
-      item.className = 'ophx-toc__item'
-      item.style.paddingInlineStart = `${Math.max(0, Number(node.attrs.level) - 1) * 12}px`
-      const number = headingNumbers(editor.state.doc).get(position)
-      if (number) item.dataset.headingNumber = number
-      item.textContent = node.textContent || locale.toolbar.untitled
-      item.addEventListener('mousedown', (event) => event.preventDefault())
-      item.addEventListener('click', () => {
-        closeAllPopups()
-        navigateTo(editor, position)
-      })
-      toc.append(item)
-    })
   }
 
   const handleTransaction = ({ transaction }: { transaction: Transaction }) => {

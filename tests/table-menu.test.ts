@@ -289,7 +289,7 @@ it('opens insertion dialogs at the empty line and reuses the configured image pi
   vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(45, 80, 1, 18))
   expect(openEmptyLine()).toBe(true)
   expect(Array.from(menu()!.querySelectorAll('button'), b => b.dataset.command)).toEqual([
-    'glossary', 'table', 'image', 'link', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist', 'paste',
+    'glossary', 'table', 'image', 'link', 'toc', 'pre', 'blockquote', 'bullet', 'ordered', 'checklist', 'paste',
   ])
   button('image').click()
   const input = toolbar.querySelector<HTMLInputElement>('input[type=file]')!
@@ -349,14 +349,14 @@ it('updates numbering and both outlines, preserving nested section flags on relo
   expect(editor.view.dom.querySelector('h3')!.hasAttribute('data-heading-number')).toBe(false)
   openHeading(1)
   button('includeToc').click()
-  expect(toolbar.querySelector('.ophx-toc')!.textContent).toBe('AC')
   expect(Array.from(panel.querySelectorAll('.ophx-panel__heading'), el => el.textContent)).toEqual(['A', 'C'])
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   openHeading(1)
   expect(button('includeToc').getAttribute('aria-checked')).toBe('false')
   expect(button('autonumbers').getAttribute('aria-checked')).toBe('false')
   button('includeToc').click()
-  expect(toolbar.querySelector('.ophx-toc')!.textContent).toBe('ABC')
+  toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  expect(Array.from(editor.view.dom.querySelectorAll('section[data-type="toc"] a'), a => a.textContent)).toEqual(['A', 'B', 'C'])
 })
 
 it('creates a standalone glossary from the blank line menu without a toolbar', () => {
@@ -365,4 +365,12 @@ it('creates a standalone glossary from the blank line menu without a toolbar', (
   button('glossary').click()
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
   expect(editor.getHTML()).toContain('<p></p><dl><dt></dt><dd></dd></dl><p>After</p>')
+})
+
+it('inserts a contents section from a blank line without a toolbar or headings', () => {
+  const editor = create({ content: emptyLine })
+  openEmptyLine()
+  button('toc').click()
+  expect(editor.view.dom.querySelector('p + p + section[data-type="toc"] > h2')).toBeTruthy()
+  expect(editor.view.dom.querySelector('ul')).toBeNull()
 })
