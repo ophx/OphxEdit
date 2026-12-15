@@ -1,3 +1,4 @@
+import { headingCss } from './editor/heading-numbering.js'
 import { defaultDocumentStyles } from './editor/document-styles.js'
 import './demo.css'
 import { mountToolbar, OphxEditor, type OphxEditorMode } from './index'
@@ -36,7 +37,7 @@ const THEME_STORAGE_KEY = 'ophx-demo-theme'
 
 function themesToStyles(): Record<string, string> {
   const styles: Record<string, string> = {}
-  for (const theme of DOCUMENT_THEMES) styles[theme.filename] = theme.css
+  for (const theme of DOCUMENT_THEMES) styles[theme.filename] = theme.css + headingCss
   return styles
 }
 

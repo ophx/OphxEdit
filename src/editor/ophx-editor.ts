@@ -2,7 +2,7 @@ import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryNodes } from './glossary.js'
-import { CaptionNumbering, readCaptionStyle, withCaptionStyle } from './caption-numbering.js'
+import { CaptionNumbering, readCaptionStyle, readHeadingNumbering, withCaptionStyle } from './caption-numbering.js'
 import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
@@ -541,13 +541,16 @@ export class OphxEditor {
   /** Replace the whole document, even in fill mode where user edits outside fields are blocked. */
   private replaceDocument(content: Content, emitUpdate: boolean, assets: OphxDocument['assets'] = {},
     captionStyle: string | null = content && typeof content === 'object' && !Array.isArray(content)
-      ? content.attrs?.captionStyle ?? null : null): void {
+      ? content.attrs?.captionStyle ?? null : null,
+    headingNumbering = content && typeof content === 'object' && !Array.isArray(content)
+      ? content.attrs?.headingNumbering ?? true : true): void {
     const storage = this.editor.storage.ophxTemplateFill
     storage.bypass = true
     try {
       this.videoPreview.replace(assets, () => this.editor.chain()
         .setContent(typeof content === 'string' ? protectGlossaryCaptions(content) : content, { emitUpdate })
         .command(({ tr }) => {
+          if (tr.doc.attrs.headingNumbering !== headingNumbering) tr.setDocAttribute('headingNumbering', headingNumbering)
           if (tr.doc.attrs.captionStyle !== captionStyle) tr.setDocAttribute('captionStyle', captionStyle)
           return true
         }).run())
@@ -615,7 +618,7 @@ export class OphxEditor {
     try {
       const document = await importOphx(file)
       const css = document.activeStylesheet ? document.styles[document.activeStylesheet] : ''
-      this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css))
+      this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css), readHeadingNumbering(css))
       if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
       this.archiveDefaults = {
         specVersion: document.specVersion,

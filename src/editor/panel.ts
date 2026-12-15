@@ -1,3 +1,4 @@
+import { headingNumbers } from './heading-numbering.js'
 import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
@@ -131,7 +132,18 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     option.textContent = text
     select.append(option)
   }
+  const headingLabel = ownerDocument.createElement('label')
+  const headingToggle = ownerDocument.createElement('input')
+  headingToggle.type = 'checkbox'
+  headingToggle.name = 'headingNumbering'
+  headingLabel.append(headingToggle, ' ' + locale.toolbar.headingNumbering!)
+  headingToggle.onchange = () => {
+    if (!canEditStructure(editor)) return
+    editor.view.dispatch(closeHistory(editor.state.tr).setDocAttribute('headingNumbering', headingToggle.checked))
+  }
   function syncStyle() {
+    headingToggle.checked = editor.state.doc.attrs.headingNumbering
+    headingToggle.disabled = !canEditStructure(editor)
     select.value = editor.state.doc.attrs.captionStyle?.slice(3) ?? ''
     select.disabled = !canEditStructure(editor)
   }
@@ -143,7 +155,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   }
   syncStyle()
   label.append(select)
-  stylePane.append(label)
+  stylePane.append(headingLabel, label)
   body.append(stylePane)
 
   const attributesPane = ownerDocument.createElement('div')
@@ -201,6 +213,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       button.type = 'button'
       button.className = 'ophx-panel__heading'
       button.textContent = item.text
+      const number = headingNumbers(editor.state.doc).get(item.pos)
+      if (number) button.dataset.headingNumber = number
       button.title = item.text
       button.onclick = () => {
         editor.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run()

@@ -438,6 +438,12 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 - `isTemplateFillActive(tiptapEditor)`, `canEditStructure(tiptapEditor)` — for custom toolbars: whether fill mode is on and whether formatting can be changed.
 - Tiptap extensions: `Label`, `CollapsibleHeading`, `Indentation`, `OphxInlineField`, `OphxBlockField`, `OphxReadonlyBlock`, `OphxReadonlyInline`, `OphxEditability`, `TemplateFill`, `TextSearch`, `WysiwymRules`.
 
+## Heading numbering and hierarchy
+
+Headings H2–H6 are numbered automatically. H1 is the document title. **Number headings** in the **Style** tab works independently of table and figure numbering. Explicit section settings take precedence. Numbers appear in the document and outline without becoming part of the heading text. Built-in OPHX styles display numbers through CSS. Saving the setting requires an active stylesheet.
+
+The left arrow promotes the current heading (H3 to H2), and the right arrow demotes it (H3 to H4). Other headings keep their levels. Skipped levels have a zero counter. In lists, the right arrow nests an item under its previous sibling, and the left arrow lifts a nested item. Top-level items remain in the list.
+
 ## Repeating table headers in print
 
 Right-click any cell and select **Header row**. The first row becomes the table header and is saved in `thead`. Clear the checkbox to move the row back to `tbody`. Custom toolbars can call `editor.editor.commands.toggleHeaderRow()`.

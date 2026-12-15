@@ -62,6 +62,7 @@ export interface OphxLocale {
     editGroup?: string
     tableGroup?: string
     noNumbers?: string
+    headingNumbering?: string
     numbering?: string
     styleTab?: string
     removeCaption?: string
@@ -202,8 +203,8 @@ export const ophxEnLocale: OphxLocale = {
     strike: 'Strikethrough (⌘/Ctrl+Shift+S)',
     bulletList: 'Bullet list',
     orderedList: 'Numbered list',
-    outdent: 'Decrease indent',
-    indent: 'Increase indent',
+    outdent: 'Promote heading or decrease list nesting',
+    indent: 'Demote heading or increase list nesting',
     link: 'Add link',
     image: 'Insert image',
     table: 'Insert table',
@@ -244,6 +245,7 @@ export const ophxEnLocale: OphxLocale = {
     editGroup: 'Edit',
     tableGroup: 'Table',
     noNumbers: 'Off',
+    headingNumbering: 'Number headings',
     numbering: 'Table and figure numbering',
     styleTab: 'Style',
     removeCaption: 'Remove caption',
@@ -379,8 +381,8 @@ export const ophxRuLocale: OphxLocale = {
     strike: 'Зачёркнутый (⌘/Ctrl+Shift+S)',
     bulletList: 'Маркированный список',
     orderedList: 'Нумерованный список',
-    outdent: 'Уменьшить отступ',
-    indent: 'Увеличить отступ',
+    outdent: 'Повысить уровень заголовка или уменьшить вложенность списка',
+    indent: 'Понизить уровень заголовка или увеличить вложенность списка',
     link: 'Добавить ссылку',
     image: 'Вставить изображение',
     table: 'Вставить таблицу',
@@ -421,6 +423,7 @@ export const ophxRuLocale: OphxLocale = {
     editGroup: 'Правка',
     tableGroup: 'Таблица',
     noNumbers: 'Без нумерации',
+    headingNumbering: 'Нумерация заголовков',
     numbering: 'Нумерация таблиц и рисунков',
     styleTab: 'Стиль',
     removeCaption: 'Удалить подпись',

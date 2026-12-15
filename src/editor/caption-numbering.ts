@@ -1,3 +1,4 @@
+import { headingsOff } from './heading-numbering.js'
 import type { Node } from '@tiptap/pm/model'
 import { sectionSettings } from './section-attributes.js'
 import { Extension } from '@tiptap/core'
@@ -8,7 +9,7 @@ export const CaptionNumbering = Extension.create({
   addGlobalAttributes() {
     return [{
       types: ['doc'],
-      attributes: { captionStyle: { default: null, rendered: false } },
+      attributes: { headingNumbering: { default: true, rendered: false }, captionStyle: { default: null, rendered: false } },
     }]
   },
 })
@@ -72,6 +73,15 @@ function managedRules(css: string) {
   }
 }
 
+function withoutCaptions(css: string) {
+  const previous = managedRules(css)
+  return previous ? css.slice(0, -previous.suffix.length) : css
+}
+
+export function readHeadingNumbering(css = '') {
+  return !withoutCaptions(css).endsWith(headingsOff)
+}
+
 export function readCaptionStyle(css = '') {
   return managedRules(css)?.style ?? null
 }
@@ -92,10 +102,9 @@ export function withCaptionStyle(options: OphxExportOptions, doc: Node, lang: st
   const files = options.styles ?? {}
   const name = options.activeStylesheet === undefined ? Object.keys(files)[0] : options.activeStylesheet
   if (!name || !Object.hasOwn(files, name)) return options
-  const css = files[name]
-  const previous = managedRules(css)
-  const base = previous ? css.slice(0, -previous.suffix.length) : css
+  const css = withoutCaptions(files[name])
+  const base = css.endsWith(headingsOff) ? css.slice(0, -headingsOff.length) : css
   const effective = style || (hasForcedCaption(doc) && (lang === 'ru' ? 'ru-decimal' : 'en-decimal'))
   const suffix = effective && styles.includes(effective) ? rules(effective, !style) : ''
-  return { ...options, styles: { ...files, [name]: base + suffix } }
+  return { ...options, styles: { ...files, [name]: base + (doc.attrs.headingNumbering ? '' : headingsOff) + suffix } }
 }

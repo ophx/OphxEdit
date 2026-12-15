@@ -1,3 +1,4 @@
+import { headingNumbers } from './heading-numbering.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
 import { glossaryEntries, openGlossary } from './glossary.js'
 import { editorShortcuts, isAppleKeyboard } from './shortcuts.js'
@@ -132,6 +133,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     { value: '1', label: locale.toolbar.styleHeading1, className: 'ophx-toolbar__style-preview--h1' },
     { value: '2', label: locale.toolbar.styleHeading2, className: 'ophx-toolbar__style-preview--h2' },
     { value: '3', label: locale.toolbar.styleHeading3, className: 'ophx-toolbar__style-preview--h3' },
+    ...[4, 5, 6].map(level => ({ value: String(level), label: format(locale.toolbar.styleHeading, { level }),
+      className: 'ophx-toolbar__style-preview--h3' })),
     { value: 'pre', label: technicalText, className: 'ophx-toolbar__style-preview--pre' },
   ]
 
@@ -141,7 +144,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (value === 'p') chain.setParagraph().run()
     else if (value === 'pre') {
       if (!editor.isActive('codeBlock')) chain.setCodeBlock().run()
-    } else chain.setHeading({ level: level as 1 | 2 | 3 }).run()
+    } else chain.setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run()
     closeMenu()
   }
 
@@ -865,6 +868,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
         button.setAttribute('aria-pressed', String(active))
       }
     }
+    buttons.get('outdent')!.disabled = !editable || !hierarchyAction(editor, -1)
+    buttons.get('indent')!.disabled = !editable || !hierarchyAction(editor, 1)
     buttons.get('clearFormatting')!.disabled = !editable || !hasSelectedMarks(editor)
     // Undo/redo stay available while filling a template.
     buttons.get('undo')!.disabled = !editor.isEditable || !editor.can().undo()
@@ -902,6 +907,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       item.type = 'button'
       item.className = 'ophx-toc__item'
       item.style.paddingInlineStart = `${Math.max(0, Number(node.attrs.level) - 1) * 12}px`
+      const number = headingNumbers(editor.state.doc).get(position)
+      if (number) item.dataset.headingNumber = number
       item.textContent = node.textContent || locale.toolbar.untitled
       item.addEventListener('mousedown', (event) => event.preventDefault())
       item.addEventListener('click', () => {
@@ -1043,8 +1050,8 @@ function runAction(action: string, editor: Editor, imageInput: HTMLInputElement,
     case 'strike': chain.toggleStrike().run(); break
     case 'bullet': chain.toggleBulletList().run(); break
     case 'ordered': chain.toggleOrderedList().run(); break
-    case 'indent': adjustIndent(editor, 1); break
-    case 'outdent': adjustIndent(editor, -1); break
+    case 'indent': hierarchyAction(editor, 1)?.(); break
+    case 'outdent': hierarchyAction(editor, -1)?.(); break
     case 'image': {
       imageInput.click()
       break
@@ -1078,16 +1085,31 @@ function toggleChecklist(editor: Editor) {
   }).run()
 }
 
-function adjustIndent(editor: Editor, delta: number): void {
-  const { $from } = editor.state.selection
-  if ($from.parent.type.name === 'listItem') {
-    const chain = editor.chain().focus()
-    if (delta > 0) chain.sinkListItem('listItem').run()
-    else chain.liftListItem('listItem').run()
-    return
+function hierarchyAction(editor: Editor, delta: -1 | 1) {
+  const { $from, $to } = editor.state.selection
+  if ($from.parent.type.name === 'heading') {
+    const level = Number($from.parent.attrs.level)
+    const next = level + delta
+    if (!$from.sameParent($to) || level === 1 || next < 2 || next > 6) return
+    const pos = $from.before()
+    return () => {
+      const tr = closeHistory(editor.state.tr).setNodeAttribute(pos, 'level', next)
+      editor.view.dispatch(tr.scrollIntoView())
+      editor.view.focus()
+    }
   }
-  const type = $from.parent.type.name
-  if (type !== 'paragraph' && type !== 'heading') return
-  const current = Number(editor.getAttributes(type).indent ?? 0)
-  editor.chain().focus().updateAttributes(type, { indent: Math.max(0, Math.min(8, current + delta)) }).run()
+
+  let item: string | undefined
+  let depth = 0
+  for (let i = $from.depth; i > 0; i--) {
+    const name = $from.node(i).type.name
+    if (name === 'listItem' || name === 'ophxChecklistItem') {
+      item ??= name
+      depth++
+    }
+  }
+  if (!item || (delta < 0 && depth < 2)) return
+  const command = delta > 0 ? 'sinkListItem' : 'liftListItem'
+  if (!editor.can()[command](item)) return
+  return () => editor.chain().focus()[command](item).run()
 }

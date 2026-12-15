@@ -32,6 +32,18 @@
   align-items: center;
   gap: 7px;
 }
+/* The editor counts folded headings too. Override standalone stylesheet counters. */
+.ophx-editor-surface .ophx-heading::before { content: none; }
+.ophx-editor-surface .ophx-heading[data-heading-number]::before {
+  display: inline;
+  content: attr(data-heading-number);
+  align-self: flex-start;
+}
+.ophx-panel__heading[data-heading-number]::before,
+.ophx-toc__item[data-heading-number]::before {
+  display: inline;
+  content: attr(data-heading-number) " ";
+}
 .ophx-heading__toggle {
   display: inline-grid;
   flex: 0 0 24px;
@@ -906,6 +918,8 @@
 @media print { .ophx-table-menu { display: none; } }
 .ophx-editor-surface.ophx-column-resize, .ophx-editor-surface.ophx-column-resize * { cursor: col-resize; }
 
+.ophx-panel [data-pane="style"] label { display: block; margin-bottom: 12px; }
+.ophx-panel [name="headingNumbering"] { vertical-align: middle; margin: 0 4px 0 0; accent-color: #1e88c4; }
 .ophx-panel [data-pane="style"] select {
   display: block;
   box-sizing: border-box;

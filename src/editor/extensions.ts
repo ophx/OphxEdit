@@ -1,3 +1,4 @@
+import { headingNumbers } from './heading-numbering.js'
 import { sectionFlagAttribute } from './section-attributes.js'
 import { Extension, Mark, Node, type Editor } from '@tiptap/core'
 import { Heading, type HeadingOptions } from '@tiptap/extension-heading'
@@ -617,7 +618,6 @@ export const OphxChecklist = Node.create({
 /** <li> checklist item, only valid inside a checklist ul. */
 export const OphxChecklistItem = Node.create({
   name: 'ophxChecklistItem',
-  group: 'block',
   content: 'block+',
   defining: true,
   parseHTML() {
@@ -744,6 +744,9 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
         props: {
           decorations(state) {
             const hidden: Decoration[] = []
+            for (const [pos, number] of headingNumbers(state.doc)) {
+              hidden.push(Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { 'data-heading-number': number }))
+            }
             let collapsedLevel: number | null = null
             state.doc.forEach((node, position) => {
               if (node.type.name === 'heading') {
