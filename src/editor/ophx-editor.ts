@@ -1,3 +1,4 @@
+import { tocNodes } from './toc.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
@@ -233,6 +234,7 @@ export class OphxEditor {
         CaptionNumbering,
         StarterKit.configure({ code: false, codeBlock: false, heading: false, underline: false, link: false, strike: false, bulletList: false }),
         CollapsibleHeading.configure({ levels: [1, 2, 3, 4, 5, 6], labels: this.locale.extensions }),
+        ...tocNodes,
         OphxBulletList,
         Underline,
         OphxCode,

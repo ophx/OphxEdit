@@ -135,6 +135,7 @@ function checkElement(element: Element, path: string, problems: string[]): void 
   for (const attribute of Array.from(element.attributes)) {
     const name = attribute.name.toLowerCase()
     if (GLOBAL_ATTRIBUTES.has(name)) continue
+    if (tag === 'a' && name === 'title' && element.closest('section[data-type="toc"] > ul[data-type]')) continue
     if (isSanitizedAttribute(name, attribute.value)) continue
     if (!allowed.has(name)) {
       problems.push(`неподдерживаемый атрибут "${name}" на <${tag}> (${currentPath}): не сохраняется текущей схемой OPHX Editor`)

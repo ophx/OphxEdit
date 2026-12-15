@@ -7,6 +7,15 @@ body {
   overflow-wrap: anywhere;
 }
 body :is(h1, h2, h3, h4, h5, h6) { line-height: 1.25; margin: 1.2em 0 .5em; }
+body section[data-type="toc"] > :is(h2,h3,h4,h5,h6) {
+  counter-increment: none;
+  counter-set: none;
+  text-align: left;
+}
+body section[data-type="toc"] > :is(h2,h3,h4,h5,h6):first-child { text-align: center; }
+body section[data-type="toc"] > :is(h2,h3,h4,h5,h6)::before { content: none; }
+body section[data-type="toc"] ul { list-style: none; margin-block: 0; padding-inline-start: 1.6em; }
+body section[data-type="toc"] > ul { padding-inline-start: 0; }
 body p { margin: 0 0 .8em; }
 body a { color: #235fa4; }
 body blockquote { margin-inline: 0; border-inline-start: 3px solid #bac6d3; padding-inline-start: 1em; }

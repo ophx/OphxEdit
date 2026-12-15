@@ -1,3 +1,4 @@
+import { isTocSection } from './toc.js'
 import type { Node } from '@tiptap/pm/model'
 import { roman } from './number-format.js'
 import { sectionSettings } from './section-attributes.js'
@@ -20,6 +21,7 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
   const numeral = format === 'upper-roman' ? roman : String
   const counters = [0, 0, 0, 0, 0]
   doc.descendants((node, pos) => {
+    if (isTocSection(node)) return false
     if (node.type.name !== 'heading') return !node.isTextblock
     const index = node.attrs.level - 2
     if (index < 0 || !(sectionSettings(doc.resolve(pos)).autonumbers ?? format)) return false
