@@ -1,3 +1,4 @@
+import { closeHistory } from '@tiptap/pm/history'
 import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
@@ -498,6 +499,24 @@ export class OphxEditor {
     const emitUpdate = options.emitUpdate ?? false
     if (emitUpdate) this.runWithOrigin('api', () => this.replaceDocument(content, true))
     else this.replaceDocument(content, false)
+  }
+
+  /** Remove inline formatting from selected text or cells in a single undo step. */
+  clearFormatting(): boolean {
+    const { selection, doc } = this.editor.state
+    if (this.mode !== 'edit' || selection.empty) return false
+    const hasMarks = selection.ranges.some(({ $from, $to }) => {
+      let found = false
+      doc.nodesBetween($from.pos, $to.pos, node => {
+        if (node.isInline && node.marks.length) found = true
+        return !found
+      })
+      return found
+    })
+    if (!hasMarks) return false
+    return this.runWithOrigin('api', () => this.editor.chain()
+      .command(({ tr }) => { closeHistory(tr); return true })
+      .unsetAllMarks({ ignoreClearable: true }).setMeta('preventAutolink', true).run())
   }
 
   clearContent(options: OphxSetContentOptions = {}): void {

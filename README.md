@@ -6,7 +6,7 @@ A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](
 
 - Headings, lists, indentation, tables, images with text wrapping, links and colored labels.
 - Markdown-like input: `# ` makes a heading, `- ` a bullet list, `1. ` a numbered list.
-- A ready-made toolbar: text style, search with highlighting, undo and redo.
+- A formatting toolbar and keyboard shortcuts for search, undo and redo.
 - Three modes: edit, template fill (only fields change) and view. The selected mode is remembered across reloads.
 - Template fields: fillable places in a document, value collection, required-field checking.
 
@@ -514,17 +514,17 @@ Use Ctrl+B/I/U for bold, italic and underline. Ctrl+D toggles the deletion mark 
 
 The toolbar stays on one line. Groups that do not fit move into the **…** menu and return when space becomes available.
 
-Click the magnifying glass or press Ctrl+F to open the search popover. It shows the current match and total number of results. Enter jumps to the next match, Shift+Enter to the previous one, and Esc clears the highlights and returns focus to the document. Without the toolbar, the host handles Ctrl+F. On macOS use ⌘ instead of Ctrl.
+Press Ctrl+F to open the search popover. It shows the current match and total number of results. Enter jumps to the next match, Shift+Enter to the previous one, and Esc clears the highlights and returns focus to the document. Without the toolbar, the host handles Ctrl+F. On macOS use ⌘ instead of Ctrl.
 
 ## Technical text and inline formatting
 
 Hover over a toolbar button or a text style to see its keyboard shortcut, where available. The **Keys** tab lists the same shortcuts. macOS uses ⌘, ⇧ and ⌥. Windows and Linux use Ctrl, Shift and Alt.
 
-Select text or table cells and click **Clear formatting** to remove all inline marks, including links, highlights and abbreviation definitions. The text and block structure are preserved. Undo restores the entire selection’s formatting in one step.
+Select text or table cells and call `editor.clearFormatting()` to remove all inline marks, including links, highlights and abbreviation definitions. The text and block structure are preserved. Undo restores the entire selection’s formatting in one step.
 
 Choose **Technical text** from the paragraph style menu to create a `<pre>` block. Conversion removes inline formatting. Choose **Paragraph** to switch back. The editor distinguishes plain `<pre>` from a block with nested `<code>` and preserves indentation and language classes such as `language-sql`.
 
-The toolbar supports inline code, subscript, superscript, small print and inline quotations. Use Ctrl+E for inline code and Ctrl+Shift+S for strikethrough. On macOS use ⌘ instead of Ctrl. OPHX 0.4.7 exports underline and strikethrough as `<ins>` and `<del>`.
+The toolbar supports inline code, subscript, superscript, small print and block quotes. Use Ctrl+E for inline code and Ctrl+Shift+S for strikethrough. On macOS use ⌘ instead of Ctrl. OPHX 0.4.7 exports underline and strikethrough as `<ins>` and `<del>`.
 
 ## The `.ophx` format
 

@@ -324,7 +324,7 @@
   flex: none;
   position: relative;
   min-width: 0;
-  max-width: calc(100% - 68px);
+  max-width: calc(100% - 34px);
   width: 152px;
   display: inline-flex;
 }
@@ -466,7 +466,7 @@
   stroke-linejoin: round;
 }
 .ophx-toolbar__more, .ophx-toolbar__find button { font-size: 19px; }
-.ophx-toolbar__tools > [data-action="search"] { margin-left: auto; }
+.ophx-toolbar__more { margin-left: auto; }
 .ophx-toolbar__button:hover, .ophx-toolbar__button.is-active {
   background: #eef2fb;
   border-color: #d7dff4;

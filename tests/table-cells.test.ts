@@ -170,9 +170,7 @@ it('clears marks in a selected column without touching intervening cells', () =>
   const editor = create(table.replace('>D</td>', '><strong>D</strong></td>')
     .replace('>B</td>', '><em>B</em></td>'), 'en')
   select(3, 0)
-  const clear = document.querySelector<HTMLButtonElement>('[data-action="clearFormatting"]')!
-  expect(clear.title).toBe('Clear formatting')
-  clear.click()
+  expect(instance.clearFormatting()).toBe(true)
   expect(cells()[0].querySelector('strong')).toBeNull()
   expect(cells()[1].querySelector('em')?.textContent).toBe('B')
   expect(cells()[3].querySelector('strong')).toBeNull()

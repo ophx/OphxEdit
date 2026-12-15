@@ -34,7 +34,6 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
     { action: 'pre', title: t.technicalText!, label: icon('M3 4h18v16H3zM10 9l-3 3 3 3m4-6 3 3-3 3') },
     { action: 'glossary', title: locale.panel.glossary, label: icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14') },
     { action: 'toc', title: t.toc, label: icon('M4 5h16M8 12h12M8 19h12M4 12h.1M4 19h.1') },
-    { action: 'search', title: t.searchLabel, label: icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6') },
     { action: 'bold', label: t.boldLabel, title: t.bold },
     { action: 'italic', label: t.italicLabel, title: t.italic },
     { action: 'underline', label: t.underlineLabel, title: t.underline },
@@ -43,12 +42,6 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
     { action: 'sub', label: 'x₂', title: t.subscript ?? 'sub' },
     { action: 'sup', label: 'x²', title: t.superscript ?? 'sup' },
     { action: 'small', label: 'A<sub>a</sub>', title: t.smallText ?? 'small' },
-    { action: 'q', label: '«»', title: t.inlineQuote ?? 'q' },
-    {
-      action: 'clearFormatting',
-      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7V4h16v3M12 4 8 20M5 20h6M15 14l6 6m0-6-6 6"/></svg>',
-      title: t.clearFormatting!,
-    },
     {
       action: 'bullet',
       label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7" cy="6" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="7" cy="18" r="1.3"/><path d="M11 6h8M11 12h8M11 18h8"/></svg>',
@@ -72,8 +65,6 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
     { action: 'link', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.9l1.7-1.7"/></svg>', title: t.link },
     { action: 'image', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>', title: t.image },
     { action: 'table', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>', title: t.table },
-    { action: 'undo', label: icon('M4 11a8 8 0 1 1 2 7M4 4v7h7'), title: t.undo },
-    { action: 'redo', label: icon('M20 11a8 8 0 1 0-2 7m2-14v7h-7'), title: t.redo },
   ]
 }
 
@@ -213,7 +204,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     describe(button, item.action, item.title)
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', (event) => {
-      if (item.action === 'search') return
       if (item.action === 'glossary') {
         openGlossary(editor, locale.panel.glossary, glossaryEntries(editor.state.doc)[0]?.pos)
         return
@@ -235,8 +225,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
         openLabelEditor()
         return
       }
-      const isHistory = item.action === 'undo' || item.action === 'redo'
-      if (isHistory ? !editor.isEditable : !canEditStructure(editor)) return
+      if (!canEditStructure(editor)) return
       runAction(item.action, editor, imageInput, toc)
     })
     buttons.set(item.action, button)
@@ -859,8 +848,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const editable = canEditStructure(editor)
     formatButton.disabled = !editable
     for (const [action, button] of buttons) {
-      if (action !== 'toc' && action !== 'search') button.disabled = !editable
-      if (['bold', 'italic', 'underline', 'strike', 'code', 'sub', 'sup', 'small', 'q'].includes(action)) {
+      if (action !== 'toc') button.disabled = !editable
+      if (['bold', 'italic', 'underline', 'strike', 'code', 'sub', 'sup', 'small'].includes(action)) {
         button.disabled ||= editor.isActive('codeBlock')
         const active = editor.isActive(action) || (action === 'strike' && editor.isActive('del')) ||
           (action === 'underline' && editor.isActive('ins'))
@@ -870,10 +859,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
     buttons.get('outdent')!.disabled = !editable || !hierarchyAction(editor, -1)
     buttons.get('indent')!.disabled = !editable || !hierarchyAction(editor, 1)
-    buttons.get('clearFormatting')!.disabled = !editable || !hasSelectedMarks(editor)
-    // Undo/redo stay available while filling a template.
-    buttons.get('undo')!.disabled = !editor.isEditable || !editor.can().undo()
-    buttons.get('redo')!.disabled = !editor.isEditable || !editor.can().redo()
     if (!editable || !editor.isActive('image')) closeImagePopover()
     else if (imagePopover.hidden) openImagePopover()
     else {
@@ -1011,27 +996,9 @@ function findInsertedImagePosition(previousDoc: Transaction['before'], currentDo
   return insertedPosition
 }
 
-function hasSelectedMarks(editor: Editor) {
-  const { selection, doc } = editor.state
-  return !selection.empty && selection.ranges.some(({ $from, $to }) => {
-    let found = false
-    doc.nodesBetween($from.pos, $to.pos, node => {
-      if (node.isInline && node.marks.length) found = true
-      return !found
-    })
-    return found
-  })
-}
-
 function runAction(action: string, editor: Editor, imageInput: HTMLInputElement, toc: HTMLElement): void {
   const chain = editor.chain().focus()
   switch (action) {
-    case 'clearFormatting':
-      chain.command(({ tr }) => {
-        closeHistory(tr)
-        return true
-      }).unsetAllMarks({ ignoreClearable: true }).setMeta('preventAutolink', true).run()
-      break
     case 'highlight': chain.toggleMark('label').run(); break
     case 'blockquote': chain.toggleBlockquote().run(); break
     case 'pre': chain.toggleCodeBlock().run(); break
@@ -1045,8 +1012,7 @@ function runAction(action: string, editor: Editor, imageInput: HTMLInputElement,
     case 'code': chain.toggleCode().run(); break
     case 'sub':
     case 'sup':
-    case 'small':
-    case 'q': chain.toggleMark(action).run(); break
+    case 'small': chain.toggleMark(action).run(); break
     case 'strike': chain.toggleStrike().run(); break
     case 'bullet': chain.toggleBulletList().run(); break
     case 'ordered': chain.toggleOrderedList().run(); break
@@ -1060,8 +1026,6 @@ function runAction(action: string, editor: Editor, imageInput: HTMLInputElement,
       toc.hidden = !toc.hidden
       break
     }
-    case 'undo': chain.undo().run(); break
-    case 'redo': chain.redo().run(); break
   }
 }
 

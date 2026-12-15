@@ -42,8 +42,7 @@ it.each(['Win32', 'Linux x86_64'])('shows Control shortcuts in the toolbar and p
 it('uses Mac symbols for buttons, styles and link hover hints', () => {
   const editor = create('MacIntel', 'en')
   expect(button('bold').title).toBe('Bold (⌘B)')
-  expect(button('redo').title).toBe('Redo (⇧⌘Z)')
-  expect(button('redo').getAttribute('aria-keyshortcuts')).toBe('Meta+Shift+Z')
+  expect(Array.from(document.querySelectorAll('.ophx-panel__keys kbd'), key => key.textContent)).toContain('⇧⌘Z')
   expect(document.querySelector<HTMLElement>('[data-value="2"]')?.title).toContain('⌥⌘2')
   expect(document.querySelector<HTMLElement>('[data-value="pre"]')?.title).toContain('⌥⌘C')
   const link = editor.view.dom.querySelector('a')!

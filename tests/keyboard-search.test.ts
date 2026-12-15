@@ -97,12 +97,11 @@ it('does not convert -- inside prose or technical text', () => {
   expect(editor.getHTML()).not.toContain('<hr>')
 })
 
-it('opens a floating search from the icon and counts matches across marks', () => {
+it('opens a floating search from the keyboard and counts matches across marks', () => {
   const { search, root, instance } = create('<p>Te<strong>xt</strong> TEXT</p>')
   const bar = search.closest<HTMLElement>('.ophx-toolbar__find')!
-  const find = document.querySelector<HTMLButtonElement>('[data-action="search"]')!
   expect(bar.hidden).toBe(true)
-  find.click()
+  press(root, 'f', { ctrlKey: true })
   expect(document.activeElement).toBe(search)
   const [prev, next, close] = bar.querySelectorAll('button')
   search.value = 'text'
@@ -135,11 +134,12 @@ it('moves whole toolbar groups to More and restores the same controls on expansi
   const overflow = document.querySelector<HTMLElement>('.ophx-toolbar__overflow')!
   const groups = Array.from(tools.querySelectorAll<HTMLElement>('.ophx-toolbar__group'))
   const actions = (group: HTMLElement) => Array.from(group.querySelectorAll('button'), b => b.dataset.action)
-  expect(groups.slice(1, 6).map(actions)).toEqual([
+  expect(groups.map(actions)).toEqual([
+    ['bold', 'italic', 'underline', 'strike', 'highlight'],
     ['code', 'sub', 'sup', 'small'], ['link'], ['ordered', 'bullet', 'checklist'],
-    ['outdent', 'indent'], ['blockquote', 'pre'],
+    ['outdent', 'indent'], ['blockquote', 'pre'], ['glossary', 'table', 'image'], ['toc'],
   ])
-  let width = 215
+  let width = 165
   Object.defineProperty(tools, 'clientWidth', { get: () => width })
   for (const item of Array.from(tools.children)) {
     item.getBoundingClientRect = () => new DOMRect(0, 0, 50, 30)
@@ -147,6 +147,9 @@ it('moves whole toolbar groups to More and restores the same controls on expansi
   window.dispatchEvent(new Event('resize'))
   expect(more.hidden).toBe(false)
   expect(overflow.hidden).toBe(true)
+  for (const action of ['search', 'q', 'clearFormatting', 'undo', 'redo']) {
+    expect(document.querySelector(`[data-action="${action}"]`)).toBeNull()
+  }
   expect(overflow.firstElementChild).toBe(groups[1])
   more.click()
   expect(overflow.hidden).toBe(false)

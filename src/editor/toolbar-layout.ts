@@ -11,8 +11,6 @@ const groups = [
   ['blockquote', 'pre'],
   ['glossary', 'table', 'image'],
   ['toc'],
-  ['q', 'clearFormatting'],
-  ['undo', 'redo'],
 ]
 
 export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, buttons: Map<string, HTMLButtonElement>,
@@ -24,12 +22,10 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
     const group = doc.createElement('div')
     group.className = 'ophx-toolbar__group'
     group.setAttribute('role', 'group')
-    if (actions.includes('undo')) group.setAttribute('aria-label', t.history)
     group.append(...actions.map(action => buttons.get(action)!))
     tools.append(group)
     return group
   })
-  const find = buttons.get('search')!
   const more = doc.createElement('button')
   more.type = 'button'
   more.className = 'ophx-toolbar__button ophx-toolbar__more'
@@ -38,7 +34,7 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
   more.setAttribute('aria-label', more.title)
   more.setAttribute('aria-expanded', 'false')
   more.hidden = true
-  tools.append(find, more)
+  tools.append(more)
   const overflow = doc.createElement('div')
   overflow.className = 'ophx-toolbar__overflow'
   overflow.hidden = true
@@ -71,12 +67,12 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
     if (disposed || !available || available === lastWidth) return
     lastWidth = available
     hideOverflow()
-    for (const section of sections) tools.insertBefore(section, find)
+    for (const section of sections) tools.insertBefore(section, more)
     more.hidden = false
     const gap = parseFloat(win.getComputedStyle(tools).columnGap) || 0
     const width = (el: HTMLElement) => el.getBoundingClientRect().width + gap
     const sizes = sections.map(width)
-    let used = width(format) + width(find) - gap
+    let used = width(format) - gap
     more.hidden = used + sizes.reduce((a, b) => a + b, 0) <= available
     if (more.hidden) return
     used += width(more)
@@ -130,7 +126,6 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
   }
   function closeSearch() {
     bar.hidden = true
-    find.setAttribute('aria-expanded', 'false')
     search.value = ''
     editor.commands.setSearchQuery('')
     editor.view.focus()
@@ -139,13 +134,10 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
     closeMenus()
     hideOverflow()
     bar.hidden = false
-    find.setAttribute('aria-expanded', 'true')
     update()
     search.focus()
     search.select()
   }
-  find.setAttribute('aria-expanded', 'false')
-  find.onclick = () => bar.hidden ? openSearch() : closeSearch()
   search.oninput = () => editor.commands.setSearchQuery(search.value)
   function key(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing) return
