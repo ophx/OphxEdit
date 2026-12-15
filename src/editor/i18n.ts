@@ -60,6 +60,7 @@ export interface OphxLocale {
     headerRow: string
     repeatHeader?: string
     insertTable: string
+    textActions?: string
     tableActions: string
     editGroup?: string
     tableGroup?: string
@@ -247,6 +248,7 @@ export const ophxEnLocale: OphxLocale = {
     headerRow: 'Header row',
     repeatHeader: 'Repeat the first row on each printed page',
     insertTable: 'Insert table',
+    textActions: 'Text actions',
     tableActions: 'Table actions',
     editGroup: 'Edit',
     tableGroup: 'Table',
@@ -429,6 +431,7 @@ export const ophxRuLocale: OphxLocale = {
     headerRow: 'Строка заголовка',
     repeatHeader: 'Повторять первую строку на каждой странице при печати',
     insertTable: 'Вставить таблицу',
+    textActions: 'Действия с текстом',
     tableActions: 'Действия с таблицей',
     editGroup: 'Правка',
     tableGroup: 'Таблица',

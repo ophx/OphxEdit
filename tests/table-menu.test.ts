@@ -233,3 +233,28 @@ it('navigates into and out of a submenu with the keyboard', () => {
   key(trigger, 'Escape')
   expect(menu()).toBeNull()
 })
+
+it('offers only clipboard actions for selected text and preserves the range', async () => {
+  const editor = create({ content: '<p>Hello world</p>' })
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  mockClipboard({ writeText, readText: async () => 'Hi' })
+  const show = () => {
+    editor.commands.setTextSelection({ from: 1, to: 6 })
+    editor.view.dom.querySelector('p')!.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true, button: 2,
+    }))
+  }
+  show()
+  expect(Array.from(menu()!.children, el => el.textContent)).toEqual([
+    'Копировать (Ctrl+C)', 'Вырезать (Ctrl+X)', 'Вставить (Ctrl+V)',
+  ])
+  button('copy').click()
+  expect(writeText).toHaveBeenCalledWith('Hello')
+  expect(menu()).toBeNull()
+  show()
+  button('paste').click()
+  await vi.waitFor(() => expect(editor.getText()).toBe('Hi world'))
+  show()
+  button('cut').click()
+  await vi.waitFor(() => expect(editor.getText()).toBe('rld'))
+})

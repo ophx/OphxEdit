@@ -41,7 +41,6 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   const menu = doc.createElement('div')
   menu.className = 'ophx-table-menu'
   menu.setAttribute('role', 'menu')
-  menu.setAttribute('aria-label', t.tableActions)
   let listeners: AbortController | undefined
 
   function close() {
@@ -155,22 +154,9 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     field.scrollIntoView?.({ block: 'nearest' })
   }
 
-  function open(x: number, y: number, keyboard: boolean) {
-    close()
-    menu.setAttribute('role', 'menu')
-    menu.replaceChildren()
-    const { state } = editor
-    const rect = selectedRect(state)
-    const header = headerState(state)!
-    const clipboard = win.navigator.clipboard
-    const writable = !state.selection.empty && (typeof clipboard?.writeText === 'function' ||
-      (typeof clipboard?.write === 'function' && typeof win.ClipboardItem === 'function'))
-    item('copy', t.copy! + ' (Ctrl+C)', writable)
-    item('cut', t.cut! + ' (Ctrl+X)', writable)
-    const paste = item('paste', t.paste! + ' (Ctrl+V)', !!(clipboard?.read || clipboard?.readText))
-    void clipboardHasText(win.navigator).then(hasText => {
-      if (hasText === false) paste.disabled = true
-    })
+  function appendTableActions() {
+    const rect = selectedRect(editor.state)
+    const header = headerState(editor.state)!
     menu.append(doc.createElement('hr'))
     item('toggleHeaderRow', t.headerRow, header.available, header.enabled)
     item('tableCaption', t.tableCaption!, true)
@@ -186,6 +172,23 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       item('deleteRow', t.deleteRow, rect.bottom - rect.top < rect.map.height),
       item('deleteColumn', t.deleteColumn, rect.right - rect.left < rect.map.width),
       item('deleteTable', t.deleteTable!, true))
+  }
+
+  function open(x: number, y: number, keyboard: boolean, table: boolean) {
+    close()
+    menu.setAttribute('aria-label', table ? t.tableActions : t.textActions ?? 'Text actions')
+    menu.replaceChildren()
+    const { state } = editor
+    const clipboard = win.navigator.clipboard
+    const writable = !state.selection.empty && (typeof clipboard?.writeText === 'function' ||
+      (typeof clipboard?.write === 'function' && typeof win.ClipboardItem === 'function'))
+    item('copy', t.copy! + ' (Ctrl+C)', writable)
+    item('cut', t.cut! + ' (Ctrl+X)', writable)
+    const paste = item('paste', t.paste! + ' (Ctrl+V)', !!(clipboard?.read || clipboard?.readText))
+    void clipboardHasText(win.navigator).then(hasText => {
+      if (hasText === false) paste.disabled = true
+    })
+    if (table) appendTableActions()
 
     container.append(menu)
     const clamp = (value: number, max: number) => Math.max(6, Math.min(value, max - 6))
@@ -232,19 +235,31 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (keyboard) menu.querySelector<HTMLButtonElement>(':scope > button:enabled')?.focus()
   }
 
+  function hasSelectedText(event?: MouseEvent) {
+    const { selection } = editor.state
+    if (!(selection instanceof TextSelection) || selection.empty) return false
+    if (!event || typeof doc.elementFromPoint !== 'function') return true
+    const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })
+    return hit && hit.pos >= selection.from && hit.pos <= selection.to
+  }
+
   function context(event: MouseEvent) {
     if (event.defaultPrevented || !canEditStructure(editor)) return
     const target = event.target instanceof Element ? event.target.closest('td,th') : null
-    if (!target || !root.contains(target) || !selectTarget(editor, target, event)) return
+    const table = !!target && root.contains(target)
+    if (table) {
+      if (!selectTarget(editor, target, event)) return
+    } else if (!hasSelectedText(event)) return
     event.preventDefault()
-    open(event.clientX, event.clientY, false)
+    open(event.clientX, event.clientY, false, table)
   }
   function keyboard(event: KeyboardEvent) {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
-    if (!canEditStructure(editor) || !isInTable(editor.state)) return
+    const table = isInTable(editor.state)
+    if (!canEditStructure(editor) || (!table && !hasSelectedText())) return
     event.preventDefault()
     const { left, bottom } = editor.view.coordsAtPos(editor.state.selection.from)
-    open(left, bottom, true)
+    open(left, bottom, true, table)
   }
   root.addEventListener('contextmenu', context)
   root.addEventListener('keydown', keyboard)
