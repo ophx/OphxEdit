@@ -46,16 +46,19 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
   const figures: Entry[] = []
   const stack: Entry[] = []
   let serial = 1
+  let seenTitle = false
   doc.descendants((node, pos) => {
     if (isTocSection(node)) return false
     const { level } = node.attrs
     const caption = captionInfo(node)
     if (caption ? !caption.title : node.type !== schema.nodes.heading) return
     const { includeToc } = sectionSettings(doc.resolve(pos))
-    if (includeToc === false || (level === 1 && !includeToc)) return
-    // OPHX reserves heading IDs for H2–H6. The document title uses the top fragment.
-    let id = level === 1 ? 'top' : node.attrs.id
-    if (level !== 1 && (!id || ids.get(id) !== pos)) {
+    const title = level === 1 && !seenTitle
+    if (level === 1) seenTitle = true
+    if (includeToc === false || (title && !includeToc)) return
+    // Only the document title can use #top. Preserve promoted headings' anchors.
+    let id = title ? 'top' : node.attrs.id
+    if (!title && (!id || ids.get(id) !== pos)) {
       do { id = 'ophx-section-' + serial++ } while (ids.has(id))
       ids.set(id, pos)
       tr.setNodeAttribute(pos, 'id', id)

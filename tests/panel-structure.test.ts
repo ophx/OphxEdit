@@ -136,3 +136,32 @@ it('provides a writable placeholder in an empty section without inserting hint t
   expect(section.textContent).toBe('Текст')
   expect(section.querySelector('[data-placeholder]')).toBeNull()
 })
+
+it.each(['<h1>Привет мир</h1>', ''])('focuses the first section from the editor top padding with %s', content => {
+  const editor = create('<section>' + content + '</section><p>После</p>')
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+  const section = editor.view.dom.querySelector('section')!
+  section.style.marginTop = '0px'
+  section.getBoundingClientRect = () => new DOMRect(90, 60, 500, 140)
+  const press = new MouseEvent('mousedown', { clientX: 92, clientY: 42, bubbles: true, cancelable: true })
+  editor.view.dom.dispatchEvent(press)
+  expect(press.defaultPrevented).toBe(true)
+  expect(editor.state.selection.$from.parent.type.name).toBe(content ? 'heading' : 'paragraph')
+  expect(editor.state.selection.from).toBe(2)
+  expect(editor.view.dom.querySelector('.ProseMirror-gapcursor')).toBeNull()
+  if (!content) expect(section.querySelector('p')?.dataset.placeholder).toBe('Начните вводить текст…')
+})
+
+it.each(['<h2>Title</h2><p>Last</p>', ''])('keeps the caret inside the section above a table with %s', content => {
+  const editor = create('<section>' + content + '</section><table><tr><td>Cell</td></tr></table>')
+  const root = editor.view.dom
+  const section = root.querySelector('section')!
+  section.getBoundingClientRect = () => new DOMRect(0, 40, 500, 140)
+  section.nextElementSibling!.getBoundingClientRect = () => new DOMRect(0, 196, 500, 150)
+  root.dispatchEvent(new MouseEvent('mousedown', { clientY: 195, bubbles: true, cancelable: true }))
+  const { $from } = editor.state.selection
+  expect($from.node(1).type.name).toBe('ophxSection')
+  expect($from.parent.textContent).toBe(content ? 'Last' : '')
+  expect($from.parentOffset).toBe($from.parent.content.size)
+  expect(root.querySelector('.ProseMirror-gapcursor')).toBeNull()
+})

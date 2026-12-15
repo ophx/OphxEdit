@@ -1,4 +1,6 @@
-import { insertOrUpdateToc } from './toc-command.js'
+import { inNumberedTitleHierarchy } from './heading-numbering.js'
+import { isTocSection } from './toc.js'
+import { insertOrUpdateToc, updateContents } from './toc-command.js'
 import { navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
@@ -117,7 +119,7 @@ export function insertionActions(editor: Editor, locale: OphxLocale) {
           break
         case 'toc': insertOrUpdateToc(editor, locale); break
         case 'link': dialogs?.link(); break
-        default: runAction(action, editor)
+        default: runAction(action, editor, locale)
       }
     }
     const title = action === 'pre' ? locale.toolbar.codeBlock ?? button.title : button.title
@@ -301,7 +303,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       }
       if (!canEditStructure(editor)) return
       if (item.action === 'image') imageInput.click()
-      else runAction(item.action, editor)
+      else runAction(item.action, editor, locale)
     })
     buttons.set(item.action, button)
   }
@@ -1036,7 +1038,7 @@ function findInsertedImagePosition(previousDoc: Transaction['before'], currentDo
   return insertedPosition
 }
 
-function runAction(action: string, editor: Editor): void {
+function runAction(action: string, editor: Editor, locale: OphxLocale): void {
   const chain = editor.chain().focus()
   switch (action) {
     case 'glossary': insertGlossary(editor); break
@@ -1057,8 +1059,8 @@ function runAction(action: string, editor: Editor): void {
     case 'strike': chain.toggleStrike().run(); break
     case 'bullet': toggleListMode(editor, 'bulletList'); break
     case 'ordered': toggleListMode(editor, 'orderedList'); break
-    case 'indent': hierarchyAction(editor, 1)?.(); break
-    case 'outdent': hierarchyAction(editor, -1)?.(); break
+    case 'indent': hierarchyAction(editor, 1)?.(locale); break
+    case 'outdent': hierarchyAction(editor, -1)?.(locale); break
   }
 }
 
@@ -1129,10 +1131,17 @@ function hierarchyAction(editor: Editor, delta: -1 | 1) {
   if ($from.parent.type.name === 'heading') {
     const level = Number($from.parent.attrs.level)
     const next = level + delta
-    if (!$from.sameParent($to) || level === 1 || next < 2 || next > 6) return
+    if (!$from.sameParent($to) || next < 1 || next > 6) return
     const pos = $from.before()
-    return () => {
+    if (level === 1 || next === 1) {
+      // Only a numbered H1 hierarchy has a level above H2. Document titles
+      // and the headings inside the generated outline are not part of it.
+      if (!inNumberedTitleHierarchy(editor.state.doc, pos)) return
+    }
+    if (isTocSection($from.node(-1))) return
+    return (locale: OphxLocale) => {
       const tr = closeHistory(editor.state.tr).setNodeAttribute(pos, 'level', next)
+      updateContents(tr, locale)
       editor.view.dispatch(tr.scrollIntoView())
       editor.view.focus()
     }

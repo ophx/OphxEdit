@@ -12,11 +12,17 @@ export function headingFormat(value: unknown) {
 // ProseMirror documents are immutable. Share the same numbering between the
 // view, outline and toolbar, even when some headings are folded or excluded.
 const cache = new WeakMap<Node, Map<number, string>>()
+const numberedTitleHeadings = new WeakMap<Node, Set<number>>()
+
+export function inNumberedTitleHierarchy(doc: Node, pos: number) {
+  return headingNumbers(doc).has(pos) && numberedTitleHeadings.get(doc)?.has(pos)
+}
 
 export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
   const cached = cache.get(doc)
   if (cached) return cached
   const numbers = new Map<number, string>()
+  const titleHierarchy = new Set<number>()
   const format = headingFormat(doc.attrs.headingNumbering)
   const numeral = format === 'upper-roman' ? roman : String
   const counters = [0, 0, 0, 0, 0, 0]
@@ -30,16 +36,18 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
     const { autonumbers } = sectionSettings(doc.resolve(pos))
     if (level === 1) {
       if (firstLevel === 1) counters.fill(0, 1)
-      firstLevel = autonumbers === true ? 1 : 2
+      firstLevel = (autonumbers ?? (firstLevel === 1 && !!format)) ? 1 : 2
       if (firstLevel === 2) return false
     }
     if (!(autonumbers ?? format)) return false
+    if (firstLevel === 1) titleHierarchy.add(pos)
     const index = level - 1
     counters[index]++
     counters.fill(0, index + 1)
     numbers.set(pos, counters.slice(firstLevel - 1, level).map(numeral).join('.') + (level === firstLevel ? '.' : ''))
     return false
   })
+  numberedTitleHeadings.set(doc, titleHierarchy)
   cache.set(doc, numbers)
   return numbers
 }

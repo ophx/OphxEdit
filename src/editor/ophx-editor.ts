@@ -1,5 +1,5 @@
 import { tocNumbering } from './toc-numbering.js'
-import { Selection } from '@tiptap/pm/state'
+import { focusSection } from './section-focus.js'
 import { navigateToId } from './navigation.js'
 import { anchorId } from './link-caption.js'
 import { tocNodes } from './toc.js'
@@ -25,7 +25,6 @@ import { mountToolbar, type ToolbarOptions } from './toolbar.js'
 import { mountPanel, type PanelOptions } from './panel.js'
 import { downloadBlob, exportOphx, importOphx, type OphxDocument, type OphxExportOptions } from './ophx-archive.js'
 import {
-  canEditStructure,
   CollapsibleHeading,
   Indentation,
   Label,
@@ -317,37 +316,7 @@ export class OphxEditor {
           click: (_, event) => followContentsLink(event),
           mousedown: (view, event) => {
             if (followContentsLink(event)) return true
-            if (event.button === 0 && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
-                event.target instanceof Element && (event.target === view.dom || event.target.matches('section'))) {
-              // The margin above a section belongs to its parent, where ProseMirror
-              // would otherwise place a horizontal gap cursor.
-              const container = event.target
-              const next = Array.from(container.children).find(child => {
-                if (!child.matches('section')) return false
-                const top = child.getBoundingClientRect().top
-                if (event.clientY >= top) return false
-                const margin = parseFloat(view.dom.ownerDocument.defaultView!.getComputedStyle(child).marginTop)
-                return event.clientY >= top - margin
-              })
-              const section = next ?? (container === view.dom ? null : container)
-              if (section) {
-                const start = view.posAtDOM(section, 0)
-                const tr = view.state.tr
-                const parent = tr.doc.resolve(start).parent
-                if (parent.type.name === 'ophxSection') {
-                  if (!parent.childCount && canEditStructure(this.editor)) {
-                    tr.insert(start, view.state.schema.nodes.paragraph.create())
-                  }
-                  const caret = Selection.findFrom(tr.doc.resolve(start), 1, true)
-                  if (caret && caret.from < tr.doc.resolve(start).end()) {
-                    event.preventDefault()
-                    view.dispatch(tr.setSelection(caret))
-                    if (view.editable) view.focus()
-                    return true
-                  }
-                }
-              }
-            }
+            if (focusSection(this.editor, event)) return true
             if (view.editable) return false
             const target = event.target instanceof Element ? event.target : null
             if (!target) return false

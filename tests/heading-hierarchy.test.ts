@@ -162,3 +162,39 @@ it('updates contents link numbers from destination styles without changing the s
   set('captionStyle', '')
   expect(labels()).toEqual(Array(6).fill(undefined))
 })
+
+it('promotes 1.1 to 2 and restores the nested level, caret and contents links', () => {
+  const editor = create('<section data-autonumbers="true" data-include-toc="true"><h1>Root</h1><h2>Child</h2></section>')
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  const root = editor.view.dom
+  const links = () => Array.from(root.querySelectorAll('section[data-type="toc"] a'), a => a.getAttribute('data-toc-number'))
+  editor.commands.setTextSelection(9)
+  const id = root.querySelector('section:first-child h2')!.id
+  expect(links()).toEqual(['1.', '1.1'])
+  expect(arrow('outdent').disabled).toBe(false)
+  arrow('outdent').click()
+  expect(links()).toEqual(['1.', '2.'])
+  expect(root.querySelectorAll('section[data-type="toc"] > ul > li')).toHaveLength(2)
+  expect(editor.state.selection.$from.parent.attrs.level).toBe(1)
+  expect(editor.state.selection.$from.parent.attrs.id).toBe(id)
+  expect(arrow('outdent').disabled).toBe(true)
+  expect(arrow('indent').disabled).toBe(false)
+  arrow('indent').click()
+  expect(links()).toEqual(['1.', '1.1'])
+  expect(root.querySelector('section[data-type="toc"] li li a')?.textContent).toBe('Child')
+  instance.undo()
+  expect(links()).toEqual(['1.', '2.'])
+})
+
+it('promotes a Roman-numbered heading following a numbered title section', () => {
+  create('<section data-autonumbers="true"><h1>Root</h1></section><h2>Child</h2>')
+  const style = document.querySelector<HTMLSelectElement>('select[name=headingNumbering]')!
+  style.value = 'upper-roman'
+  style.dispatchEvent(new Event('change'))
+  place('Child')
+  expect(numbers()).toEqual(['I.', 'I.I'])
+  arrow('outdent').click()
+  expect(numbers()).toEqual(['I.', 'II.'])
+  arrow('indent').click()
+  expect(numbers()).toEqual(['I.', 'I.I'])
+})
