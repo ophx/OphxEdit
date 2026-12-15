@@ -9,6 +9,19 @@
   overflow-wrap: anywhere;
 }
 
+@media screen {
+  .ophx-editor-surface section {
+    border-block: 1px dashed #dce0e3;
+    padding-block: 16px;
+    margin-block: 16px;
+  }
+  .ophx-editor-surface section + section {
+    border-block-start: none;
+    padding-block-start: 0;
+    margin-block-start: 0;
+  }
+}
+
 .ophx-editor-surface > *:first-child { margin-top: 0; }
 .ophx-editor-surface p { margin: 0 0 0.8em; }
 .ophx-editor-surface h1, .ophx-editor-surface h2, .ophx-editor-surface h3,
