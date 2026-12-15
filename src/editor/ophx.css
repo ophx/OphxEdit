@@ -907,6 +907,10 @@
   font: 14px/1.3 system-ui, sans-serif;
 }
 .ophx-table-menu__submenu { width: min(212px, calc(100vw - 12px)); }
+.ophx-table-menu[data-kind="heading"] .ophx-table-menu__submenu {
+  width: min(250px, calc(100vw - 12px));
+  font-size: 13px;
+}
 .ophx-table-menu__submenu[hidden] { display: none; }
 .ophx-table-menu hr { border: 0; border-top: 1px solid #dce1e6; margin: 4px 6px; }
 .ophx-table-menu button {

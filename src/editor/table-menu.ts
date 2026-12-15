@@ -1,3 +1,4 @@
+import { headingSection } from './section-menu.js'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Editor } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
@@ -8,7 +9,7 @@ import { insertionActions } from './toolbar.js'
 import { headerState } from './table-header.js'
 import { clipboardHasText, runClipboardAction, type ClipboardAction } from './table-clipboard.js'
 
-type MenuKind = 'table' | 'text' | 'insert'
+type MenuKind = 'table' | 'text' | 'insert' | 'heading'
 
 type TableAction = 'addRowBefore' | 'addRowAfter' | 'deleteRow' | 'addColumnBefore' |
   'addColumnAfter' | 'deleteColumn' | 'deleteTable' | 'toggleHeaderRow' | 'mergeCells' | 'splitCell'
@@ -58,7 +59,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     editor.view.focus()
   }
 
-  let active: { trigger: HTMLButtonElement; panel: HTMLElement } | undefined
+  let active: { trigger: HTMLButtonElement; panel: HTMLElement; reposition: () => void } | undefined
 
   function collapse() {
     if (!active) return
@@ -83,17 +84,20 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     panel.append(...items)
     menu.append(trigger, panel)
 
-    const expand = () => {
-      collapse()
-      trigger.setAttribute('aria-expanded', 'true')
-      panel.hidden = false
-      active = { trigger, panel }
+    const reposition = () => {
       const box = menu.getBoundingClientRect()
       const left = box.right + panel.offsetWidth <= win.innerWidth - 6
         ? box.right - 2 : box.left - panel.offsetWidth + 2
       panel.style.left = Math.max(6, left) + 'px'
       panel.style.top = Math.max(6, Math.min(trigger.getBoundingClientRect().top - 5,
         win.innerHeight - panel.offsetHeight - 6)) + 'px'
+    }
+    const expand = () => {
+      collapse()
+      trigger.setAttribute('aria-expanded', 'true')
+      panel.hidden = false
+      active = { trigger, panel, reposition }
+      reposition()
     }
     trigger.onmouseenter = expand
     trigger.onmousedown = event => event.preventDefault()
@@ -178,6 +182,24 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     field.scrollIntoView?.({ block: 'nearest' })
   }
 
+  function appendSectionActions() {
+    const section = headingSection(editor.state)
+    if (!section) return
+    const toggle = (action: 'section' | 'autonumbers' | 'includeToc') => {
+      close()
+      const current = headingSection(editor.state)
+      if (!current) return
+      if (action === 'section' ? !current.canToggle : !current.wrapped) return
+      editor.view.dispatch(action === 'section' ? current.toggle() : current[action].toggle())
+      editor.view.focus()
+    }
+    menu.append(doc.createElement('hr'))
+    submenu(t.section!,
+      command('section', t.section!, section.canToggle, () => toggle('section'), section.wrapped),
+      command('autonumbers', t.headingAutonumbers!, section.wrapped, () => toggle('autonumbers'), section.autonumbers.checked),
+      command('includeToc', t.sectionIncludeToc!, section.wrapped, () => toggle('includeToc'), section.includeToc.checked))
+  }
+
   function appendTableActions() {
     const rect = selectedRect(editor.state)
     const header = headerState(editor.state)!
@@ -217,13 +239,14 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       if (hasText === false) paste.disabled = true
     })
     if (kind === 'table') appendTableActions()
+    if (kind === 'heading') appendSectionActions()
 
     container.append(menu)
     const clamp = (value: number, max: number) => Math.max(6, Math.min(value, max - 6))
     const position = () => {
-      collapse()
       menu.style.left = clamp(x, win.innerWidth - menu.offsetWidth) + 'px'
       menu.style.top = clamp(y, win.innerHeight - menu.offsetHeight) + 'px'
+      active?.reposition()
     }
     position()
     menu.scrollTop = 0
@@ -280,10 +303,23 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (event.defaultPrevented || !canEditStructure(editor) || !(event.target instanceof Element)) return
     const cell = event.target.closest('td,th')
     const paragraph = event.target.closest('p')
+    const heading = event.target.closest('.ophx-heading')
     let kind: MenuKind
     if (cell && root.contains(cell)) {
       if (!selectTarget(editor, cell, event)) return
       kind = 'table'
+    } else if (heading && root.contains(heading)) {
+      const { view, state } = editor
+      const start = view.posAtDOM(heading.querySelector('.ophx-heading__content') ?? heading, 0)
+      const block = state.doc.resolve(start).parent
+      if (block.type.name !== 'heading') return
+      const hit = typeof doc.elementFromPoint === 'function'
+        ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null
+      const pos = hit && hit.pos >= start && hit.pos <= start + block.content.size ? hit.pos : start
+      if (state.selection.from < start || state.selection.from > start + block.content.size || !hasSelectedText(event)) {
+        editor.commands.setTextSelection(pos)
+      }
+      kind = 'heading'
     } else if (paragraph && root.contains(paragraph) && emptyParagraph(editor.view.posAtDOM(paragraph, 0))) {
       editor.commands.setTextSelection(editor.view.posAtDOM(paragraph, 0))
       kind = 'insert'
@@ -296,7 +332,8 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
     if (!canEditStructure(editor)) return
     const { selection } = editor.state
-    const kind = isInTable(editor.state) ? 'table' : hasSelectedText() ? 'text'
+    const kind = isInTable(editor.state) ? 'table' : selection.$from.parent.type.name === 'heading' ? 'heading'
+      : hasSelectedText() ? 'text'
       : selection.empty && emptyParagraph(selection.from) ? 'insert' : null
     if (!kind) return
     event.preventDefault()

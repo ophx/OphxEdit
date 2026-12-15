@@ -1,3 +1,4 @@
+import { sectionSettings } from './section-attributes.js'
 import { navigateTo, navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
 import { headingNumbers } from './heading-numbering.js'
@@ -963,7 +964,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
     toc.replaceChildren()
     editor.state.doc.descendants((node, position) => {
-      if (node.type.name !== 'heading') return
+      if (node.type.name !== 'heading' || sectionSettings(editor.state.doc.resolve(position)).includeToc === false) return
       const item = ownerDocument.createElement('button')
       item.type = 'button'
       item.className = 'ophx-toc__item'
