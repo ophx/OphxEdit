@@ -173,3 +173,28 @@ it('clears marks in a selected column without touching intervening cells', () =>
   expect(cells()[4].querySelector('em')?.textContent).toBe('E')
   expect(editor.view.dom.querySelectorAll('.selectedCell')).toHaveLength(2)
 })
+
+it.each([
+  [1, 0, ['top bottom left', 'top right bottom']],
+  [0, 3, ['top right left', 'right bottom left']],
+  [4, 0, ['top left', 'top right', 'bottom left', 'right bottom']],
+] as const)('outlines only the outer edges of a selection from %i to %i', (anchor, head, sides) => {
+  const editor = create()
+  const before = instance.getHTML()
+  select(anchor, head)
+  const cells = editor.view.dom.querySelectorAll('.selectedCell')
+  expect(Array.from(cells, cell => cell.getAttribute('data-ophx-selection'))).toEqual(sides)
+  expect(instance.getHTML()).toBe(before)
+  editor.commands.setTextSelection(4)
+  expect(editor.view.dom.querySelector('[data-ophx-selection]')).toBeNull()
+})
+
+it('shares one selection outline across a spanning header and two body cells', () => {
+  const editor = create('<table><thead><tr><th colspan="2">AB</th></tr></thead>' +
+    '<tbody><tr><td>A</td><td>B</td></tr></tbody></table>')
+  select(0, 3)
+  expect(Array.from(editor.view.dom.querySelectorAll('.selectedCell'),
+    cell => cell.getAttribute('data-ophx-selection'))).toEqual([
+    'top right left', 'bottom left', 'right bottom',
+  ])
+})

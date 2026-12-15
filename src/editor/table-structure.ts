@@ -1,3 +1,6 @@
+import { Plugin } from '@tiptap/pm/state'
+import { CellSelection, selectedRect } from '@tiptap/pm/tables'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { renderColumns } from './table-resize.js'
 import { portableWidth } from './table-markup.js'
 import type { Attributes } from '@tiptap/core'
@@ -48,7 +51,34 @@ export class OphxTableView extends TableView {
   }
 }
 
+// Draw only the perimeter of the logical selection, including spanning cells.
+function selectionOutline() {
+  return new Plugin({
+    props: {
+      decorations(state) {
+        if (!(state.selection instanceof CellSelection)) return null
+        const rect = selectedRect(state)
+        const edges: Decoration[] = []
+        state.selection.forEachCell((cell, pos) => {
+          const box = rect.map.findCell(pos - rect.tableStart)
+          const sides = (['top', 'right', 'bottom', 'left'] as const)
+            .filter(side => box[side] === rect[side])
+          if (sides.length) {
+            edges.push(Decoration.node(pos, pos + cell.nodeSize, {
+              'data-ophx-selection': sides.join(' '),
+            }))
+          }
+        })
+        return DecorationSet.create(state.doc, edges)
+      },
+    },
+  })
+}
+
 export const OphxTable = Table.extend({
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), selectionOutline()]
+  },
   addCommands() {
     return {
       ...this.parent?.(),

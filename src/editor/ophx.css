@@ -158,8 +158,17 @@
 .ophx-editor-surface th, .ophx-editor-surface td { border: 1px solid #dfe1e8; padding: 8px 10px; vertical-align: top; }
 .ophx-editor-surface :is(td, th).selectedCell {
   background-image: linear-gradient(#1e88c426, #1e88c426);
-  box-shadow: inset 0 0 0 1px #1e88c480;
+  --ophx-edge-top: transparent;
+  --ophx-edge-right: transparent;
+  --ophx-edge-bottom: transparent;
+  --ophx-edge-left: transparent;
+  box-shadow: inset 0 2px var(--ophx-edge-top), inset -2px 0 var(--ophx-edge-right),
+    inset 0 -2px var(--ophx-edge-bottom), inset 2px 0 var(--ophx-edge-left);
 }
+.ophx-editor-surface .selectedCell[data-ophx-selection~="top"] { --ophx-edge-top: #1e88c4; }
+.ophx-editor-surface .selectedCell[data-ophx-selection~="right"] { --ophx-edge-right: #1e88c4; }
+.ophx-editor-surface .selectedCell[data-ophx-selection~="bottom"] { --ophx-edge-bottom: #1e88c4; }
+.ophx-editor-surface .selectedCell[data-ophx-selection~="left"] { --ophx-edge-left: #1e88c4; }
 .ophx-editor-surface th { background: #f5f6fa; font-weight: 650; }
 .ophx-editor-surface mark { border-radius: 3px; background: #fff1a8; padding: 0 2px; }
 .ophx-editor-surface mark[data-label="важно"] { background: #ffd9d9; }
