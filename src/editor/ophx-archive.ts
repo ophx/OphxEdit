@@ -1,3 +1,4 @@
+import { parseOphxHtml } from './glossary-markup.js'
 import { normalizeTableMarkup } from './table-markup.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { checkSectionAttributes } from './section-attributes.js'
@@ -103,7 +104,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   }
   const metaXml = options.metaXml ?? (version !== OPHX_SPEC_VERSION_020 ? '<metadata/>' : undefined)
   if (metaXml !== undefined) readOphxMetadata(metaXml)
-  const document = new DOMParser().parseFromString(html, 'text/html')
+  const document = parseOphxHtml(html)
   validateOphx20Fields(document)
   if (options.bodyContentEditable === 'true') {
     throw new Error('OPHX: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
@@ -347,7 +348,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'le
   if (!/^\s*<!doctype\s+html\b/i.test(source)) {
     throw new Error('Основной файл .ophx должен начинаться с <!doctype html>')
   }
-  const document = new DOMParser().parseFromString(source, 'text/html')
+  const document = parseOphxHtml(source)
   checkSectionAttributes(document)
   normalizeTableMarkup(document, 'import')
   const charset = document.querySelector('head meta[charset]')?.getAttribute('charset')?.toLowerCase()

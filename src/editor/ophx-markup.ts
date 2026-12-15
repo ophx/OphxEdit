@@ -1,3 +1,4 @@
+import { parseOphxHtml } from './glossary-markup.js'
 /**
  * Capability manifest for the OPHX editor schema.
  *
@@ -15,7 +16,7 @@ const SUPPORTED_TAGS: ReadonlySet<string> = new Set([
   // Block
   'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre',
   'hr', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'colgroup', 'col',
-  'dl', 'dt', 'dd', 'figure', 'figcaption', 'section', 'hgroup', 'div',
+  'dl', 'dt', 'dd', 'dthd', 'ddhd', 'figure', 'figcaption', 'section', 'hgroup', 'div',
   // Media
   'video', 'source', 'img', 'input',
   // Inline
@@ -31,6 +32,9 @@ const TAG_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   h4: new Set(['data-collapsed', 'data-indent', 'id']),
   h5: new Set(['data-collapsed', 'data-indent', 'id']),
   h6: new Set(['data-collapsed', 'data-indent', 'id']),
+  dl: new Set(['width', 'id']),
+  dt: new Set(['width']),
+  dthd: new Set(['width']),
   ol: new Set(['start', 'type']),
   th: new Set(['colspan', 'rowspan', 'style', 'width', 'align', 'colwidth']),
   td: new Set(['colspan', 'rowspan', 'style', 'width', 'align', 'colwidth']),
@@ -84,7 +88,7 @@ export function validateTextMarkup(document: Document, strict: boolean): void {
 
 /** Rejects OPHX body markup that the editor schema would silently drop. */
 export function validateSupportedMarkup(html: string, strict: boolean): void {
-  const document = new DOMParser().parseFromString(html, 'text/html')
+  const document = parseOphxHtml(html)
   validateTextMarkup(document, strict)
   const problems: string[] = []
   for (const child of Array.from(document.body.children)) checkElement(child, 'body', problems)
@@ -106,14 +110,13 @@ function checkElement(element: Element, path: string, problems: string[]): void 
   }
 
   if (tag === 'dl') {
-    const children = Array.from(element.children)
-    if (!children.length || children.length % 2 ||
-        children.some((child, i) => child.localName !== (i % 2 ? 'dd' : 'dt')) ||
+    const tags = Array.from(element.children, child => child.localName)
+    if (!/^(caption )?((dthd ddhd )?dt dd )+$/.test(tags.join(' ') + ' ') ||
         Array.from(element.childNodes).some(node => node.nodeType === 3 && node.textContent?.trim())) {
       problems.push(`ожидаются пары <dt> и <dd> (${currentPath})`)
     }
   }
-  if ((tag === 'dt' || tag === 'dd') && (element.parentElement?.localName !== 'dl' ||
+  if ((['dt', 'dd', 'dthd', 'ddhd'].includes(tag) || (tag === 'caption' && element.parentElement?.localName === 'dl')) && (element.parentElement?.localName !== 'dl' ||
       element.querySelector('p, div, section, table, dl, ul, ol, figure, pre, blockquote, h1, h2, h3, h4, h5, h6'))) {
     problems.push(`ожидается строчное содержимое внутри <dl> (${currentPath})`)
   }

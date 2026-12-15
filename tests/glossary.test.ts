@@ -81,3 +81,33 @@ it('reuses the section after exiting a completely empty glossary', () => {
   expect(editor.view.dom.querySelectorAll('section')).toHaveLength(1)
   expect(editor.view.dom.querySelectorAll('dt')).toHaveLength(1)
 })
+
+it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'])('preserves grouped glossary markup in %s', async specVersion => {
+  const html = '<dl width="100%" id="terms"><caption><strong>Terms</strong></caption>' +
+    '<dthd width="12%">Term</dthd><ddhd>Description</ddhd><dt width="12%">A</dt><dd>First</dd>' +
+    '<dthd width="12%">Other</dthd><ddhd>Meaning</ddhd><dt width="12%">B</dt><dd>Second</dd></dl>'
+  const editor = create()
+  await instance.loadOphx(await exportOphx(html, { specVersion }))
+  for (let i = 0; i < 2; i++) {
+    const doc = await instance.loadOphx(await instance.saveOphx())
+    expect(doc.specVersion).toBe(specVersion)
+    expect(doc.html).toContain('<caption><strong>Terms</strong></caption>')
+    const list = editor.view.dom.querySelector('dl#terms')!
+    expect(list.getAttribute('width')).toBe('100%')
+    expect(list.querySelectorAll('dthd[width="12%"], dt[width="12%"]')).toHaveLength(4)
+    expect(list.querySelectorAll('ddhd')).toHaveLength(2)
+    expect(buttons()[1].textContent).toBe('A — First')
+    expect(buttons()[2].textContent).toBe('B — Second')
+  }
+  buttons()[1].click()
+  enter()
+  expect(editor.state.selection.$from.parent.textContent).toBe('First')
+  enter()
+  expect(editor.state.selection.$from.parent.attrs.width).toBe('12%')
+})
+
+it('rejects incomplete glossary headers', async () => {
+  create()
+  const file = await exportOphx('<dl><dthd>Term</dthd><dt>A</dt><dd>B</dd></dl>')
+  await expect(importOphx(file)).rejects.toThrow(/dt/)
+})

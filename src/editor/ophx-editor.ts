@@ -1,3 +1,4 @@
+import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryNodes } from './glossary.js'
@@ -209,7 +210,7 @@ export class OphxEditor {
     const editorElement = resolveElement(options.element, 'element')
     this.editor = new Editor({
       element: editorElement,
-      content: options.content ?? '<p></p>',
+      content: typeof options.content === 'string' ? protectGlossaryCaptions(options.content) : options.content ?? '<p></p>',
       editable: initialMode !== 'view',
       extensions: [
         CaptionNumbering,
@@ -545,7 +546,7 @@ export class OphxEditor {
     storage.bypass = true
     try {
       this.videoPreview.replace(assets, () => this.editor.chain()
-        .setContent(content, { emitUpdate })
+        .setContent(typeof content === 'string' ? protectGlossaryCaptions(content) : content, { emitUpdate })
         .command(({ tr }) => {
           if (tr.doc.attrs.captionStyle !== captionStyle) tr.setDocAttribute('captionStyle', captionStyle)
           return true

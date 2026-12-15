@@ -58,7 +58,10 @@ function enter(editor: Editor) {
   if (!canEditStructure(editor) || !empty) return true
   const list = $from.node(-1)
   const index = $from.index(-1)
-  const termIndex = index % 2 === 0 ? index : index - 1
+  if ($from.parent.type.name !== 'ophxTerm' && $from.parent.type.name !== 'ophxDefinition') {
+    return move(editor, state.tr, $from.after() + 1)
+  }
+  const termIndex = $from.parent.type.name === 'ophxTerm' ? index : index - 1
   const term = list.child(termIndex)
   const definition = list.child(termIndex + 1)
   const start = $from.before() - (index === termIndex ? 0 : term.nodeSize)
@@ -67,7 +70,7 @@ function enter(editor: Editor) {
   if (!term.content.size && !definition.content.size) {
     const after = $from.after(-1)
     if (list.childCount === 2) tr.delete($from.before(-1), after)
-    else tr.delete(start, end)
+    else if (list.canReplace(termIndex, termIndex + 2)) tr.delete(start, end)
     const exit = tr.mapping.map(after)
     if (tr.doc.resolve(exit).nodeAfter?.type.name !== 'paragraph') {
       tr.insert(exit, state.schema.nodes.paragraph.create())
@@ -75,7 +78,7 @@ function enter(editor: Editor) {
     return move(editor, tr, exit + 1)
   }
   if (index === termIndex) return move(editor, tr, start + term.nodeSize + 1)
-  tr.insert(end, [state.schema.nodes.ophxTerm.create(), state.schema.nodes.ophxDefinition.create()])
+  tr.insert(end, [state.schema.nodes.ophxTerm.create({ width: term.attrs.width }), state.schema.nodes.ophxDefinition.create()])
   return move(editor, tr, end + 1)
 }
 
@@ -84,8 +87,9 @@ function field(name: string, tag: string) {
     name,
     content: 'inline*',
     isolating: true,
-    parseHTML: () => [{ tag }],
-    renderHTML: () => [tag, 0],
+    addAttributes: () => tag === 'dt' || tag === 'dthd' ? { width: { default: null } } : {},
+    parseHTML: () => [{ tag: tag === 'caption' ? 'ophx-dl-caption' : tag, context: 'ophxGlossary/' }],
+    renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
   })
 }
 
@@ -93,14 +97,18 @@ export const glossaryNodes = [
   Node.create({
     name: 'ophxGlossary',
     group: 'block',
-    content: '(ophxTerm ophxDefinition)+',
+    content: 'ophxGlossaryCaption? ((ophxTermHeader ophxDefinitionHeader)? ophxTerm ophxDefinition)+',
+    addAttributes: () => ({ id: { default: null }, width: { default: null } }),
     isolating: true,
     parseHTML: () => [{ tag: 'dl' }],
-    renderHTML: () => ['dl', 0],
+    renderHTML: ({ HTMLAttributes }) => ['dl', HTMLAttributes, 0],
     addKeyboardShortcuts() {
       return { Enter: () => enter(this.editor) }
     },
   }),
+  field('ophxGlossaryCaption', 'caption'),
+  field('ophxTermHeader', 'dthd'),
+  field('ophxDefinitionHeader', 'ddhd'),
   field('ophxTerm', 'dt'),
   field('ophxDefinition', 'dd'),
 ]
