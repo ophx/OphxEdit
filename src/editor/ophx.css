@@ -1055,7 +1055,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   margin: 1em 0;
 }
-.ophx-editor-surface dl > caption { display: block; grid-column: 1 / -1; text-align: center; }
+.ophx-editor-surface dl > caption { display: block; grid-column: 1 / -1; text-align: right; }
 .ophx-editor-surface dl > :is(dthd, ddhd) { font-weight: 700; }
 .ophx-editor-surface :is(dt, dd, dthd, ddhd) {
   margin: 0;

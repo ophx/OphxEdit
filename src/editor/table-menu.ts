@@ -1,3 +1,4 @@
+import { glossaryActions, glossaryRow } from './glossary.js'
 import { headingSection } from './section-menu.js'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Editor } from '@tiptap/core'
@@ -9,7 +10,7 @@ import { insertionActions } from './toolbar.js'
 import { headerState } from './table-header.js'
 import { clipboardHasText, runClipboardAction, type ClipboardAction } from './table-clipboard.js'
 
-type MenuKind = 'table' | 'text' | 'insert' | 'heading'
+type MenuKind = 'table' | 'text' | 'insert' | 'heading' | 'glossary'
 
 type TableAction = 'addRowBefore' | 'addRowAfter' | 'deleteRow' | 'addColumnBefore' |
   'addColumnAfter' | 'deleteColumn' | 'deleteTable' | 'toggleHeaderRow' | 'mergeCells' | 'splitCell'
@@ -200,6 +201,25 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       command('includeToc', t.sectionIncludeToc!, section.wrapped, () => toggle('includeToc'), section.includeToc.checked))
   }
 
+  function appendGlossaryActions() {
+    const actions = glossaryActions(editor)
+    if (!actions) return
+    const action = (name: string, label: string, run: () => void, enabled = true, checked?: boolean) =>
+      command(name, label, enabled, () => {
+        close()
+        run()
+      }, checked)
+    menu.append(doc.createElement('hr'))
+    action('toggleGlossaryRowHeader', t.headerRow, actions.toggleHeader, actions.canToggle, actions.header)
+    action('glossaryCaption', t.tableCaption!, actions.caption)
+    submenu(t.insertGroup!,
+      action('insertGlossaryRowBefore', t.addRowBefore!, actions.before),
+      action('insertGlossaryRowAfter', t.addRow, actions.after))
+    submenu(t.deleteGroup!,
+      action('deleteGlossaryRow', t.deleteRow, actions.deleteRow, actions.canDelete),
+      action('deleteGlossaryList', t.deleteTable!, actions.deleteList))
+  }
+
   function appendTableActions() {
     const rect = selectedRect(editor.state)
     const header = headerState(editor.state)!
@@ -223,7 +243,8 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   function open(x: number, y: number, keyboard: boolean, kind: MenuKind) {
     close()
     menu.dataset.kind = kind
-    menu.setAttribute('aria-label', kind === 'insert' ? t.insertGroup! : kind === 'table' ? t.tableActions : t.textActions ?? 'Text actions')
+    const labels = { glossary: locale.panel.glossary, insert: t.insertGroup, table: t.tableActions, heading: t.section, text: t.textActions }
+    menu.setAttribute('aria-label', labels[kind] ?? 'Text actions')
     menu.replaceChildren()
     const { state } = editor
     const clipboard = win.navigator.clipboard
@@ -238,6 +259,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     void clipboardHasText(win.navigator).then(hasText => {
       if (hasText === false) paste.disabled = true
     })
+    if (kind === 'glossary') appendGlossaryActions()
     if (kind === 'table') appendTableActions()
     if (kind === 'heading') appendSectionActions()
 
@@ -303,23 +325,25 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (event.defaultPrevented || !canEditStructure(editor) || !(event.target instanceof Element)) return
     const cell = event.target.closest('td,th')
     const paragraph = event.target.closest('p')
-    const heading = event.target.closest('.ophx-heading')
+    const heading = cell ? null : event.target.closest('.ophx-heading')
+    const field = event.target.closest('dl > :is(dt,dd,dthd,ddhd)')
+    const textBlock = field ?? heading?.querySelector('.ophx-heading__content') ?? heading
     let kind: MenuKind
-    if (cell && root.contains(cell)) {
-      if (!selectTarget(editor, cell, event)) return
-      kind = 'table'
-    } else if (heading && root.contains(heading)) {
+    if (textBlock && root.contains(textBlock)) {
       const { view, state } = editor
-      const start = view.posAtDOM(heading.querySelector('.ophx-heading__content') ?? heading, 0)
+      const start = view.posAtDOM(textBlock, 0)
       const block = state.doc.resolve(start).parent
-      if (block.type.name !== 'heading') return
+      if (!block.isTextblock) return
       const hit = typeof doc.elementFromPoint === 'function'
         ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null
       const pos = hit && hit.pos >= start && hit.pos <= start + block.content.size ? hit.pos : start
       if (state.selection.from < start || state.selection.from > start + block.content.size || !hasSelectedText(event)) {
         editor.commands.setTextSelection(pos)
       }
-      kind = 'heading'
+      kind = field ? 'glossary' : 'heading'
+    } else if (cell && root.contains(cell)) {
+      if (!selectTarget(editor, cell, event)) return
+      kind = 'table'
     } else if (paragraph && root.contains(paragraph) && emptyParagraph(editor.view.posAtDOM(paragraph, 0))) {
       editor.commands.setTextSelection(editor.view.posAtDOM(paragraph, 0))
       kind = 'insert'
@@ -332,10 +356,13 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
     if (!canEditStructure(editor)) return
     const { selection } = editor.state
-    const kind = isInTable(editor.state) ? 'table' : selection.$from.parent.type.name === 'heading' ? 'heading'
-      : hasSelectedText() ? 'text'
-      : selection.empty && emptyParagraph(selection.from) ? 'insert' : null
-    if (!kind) return
+    let kind: MenuKind
+    if (glossaryRow(editor)) kind = 'glossary'
+    else if (isInTable(editor.state)) kind = 'table'
+    else if (selection.$from.parent.type.name === 'heading') kind = 'heading'
+    else if (hasSelectedText()) kind = 'text'
+    else if (selection.empty && emptyParagraph(selection.from)) kind = 'insert'
+    else return
     event.preventDefault()
     const { left, bottom } = editor.view.coordsAtPos(selection.from)
     open(left, bottom, true, kind)

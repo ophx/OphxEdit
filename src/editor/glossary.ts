@@ -1,3 +1,4 @@
+import { Fragment } from '@tiptap/pm/model'
 import { Node, type Editor } from '@tiptap/core'
 import type { Node as ModelNode } from '@tiptap/pm/model'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -42,21 +43,101 @@ export function openGlossary(editor: Editor, pos?: number) {
   return move(editor, tr, at + 2)
 }
 
+export function glossaryRow(editor: Editor) {
+  const { $from } = editor.state.selection
+  if ($from.depth < 2 || $from.node(-1).type.name !== 'ophxGlossary') return null
+  const list = $from.node(-1)
+  const first = list.firstChild?.type.name === 'ophxGlossaryCaption' ? 1 : 0
+  const index = $from.index(-1)
+  if (index < first) return null
+  const inTerm = (index - first) % 2 === 0
+  const termIndex = inTerm ? index : index - 1
+  const term = list.child(termIndex)
+  const definition = list.child(termIndex + 1)
+  const start = $from.before() - (inTerm ? 0 : term.nodeSize)
+  const end = start + term.nodeSize + definition.nodeSize
+  const header = term.type.name === 'ophxTermHeader'
+  return { list, first, index, termIndex, term, definition, start, end, inTerm, header }
+}
+
+function insertRow(editor: Editor, at: number, term: ModelNode) {
+  const { schema, tr } = editor.state
+  const pair = [schema.nodes.ophxTerm.create({ width: term.attrs.width }), schema.nodes.ophxDefinition.create()]
+  return move(editor, closeHistory(tr).insert(at, pair), at + 1)
+}
+
+export function glossaryActions(editor: Editor) {
+  const row = glossaryRow(editor)
+  if (!row || !canEditStructure(editor)) return null
+  const { list, first, termIndex, term, definition, start, end, header } = row
+  const { schema, selection: { $from } } = editor.state
+  const { nodes } = schema
+  const listPos = $from.before(-1)
+  const replacement = Fragment.fromArray([
+    (header ? nodes.ophxTerm : nodes.ophxTermHeader).create(term.attrs, term.content),
+    (header ? nodes.ophxDefinition : nodes.ophxDefinitionHeader).create(null, definition.content),
+  ])
+  return {
+    header,
+    canToggle: list.canReplace(termIndex, termIndex + 2, replacement),
+    canDelete: list.canReplace(termIndex, termIndex + 2),
+    toggleHeader() {
+      const tr = closeHistory(editor.state.tr).replaceWith(start, end, replacement)
+      return move(editor, tr, $from.pos)
+    },
+    caption() {
+      const tr = editor.state.tr
+      const at = listPos + 1
+      if (first) return move(editor, tr, at + list.firstChild!.nodeSize - 1)
+      const seed = editor.view.dom.lang === 'ru' ? 'Таблица.' : 'Table.'
+      const caption = nodes.ophxGlossaryCaption.create(null, schema.text(seed))
+      return move(editor, closeHistory(tr).insert(at, caption), at + caption.nodeSize - 1)
+    },
+    before: () => insertRow(editor, start, term),
+    after: () => insertRow(editor, end, term),
+    deleteRow() {
+      const tr = closeHistory(editor.state.tr).delete(start, end)
+      const next = termIndex + 2 < list.childCount ? start
+        : start - list.child(termIndex - 1).nodeSize - list.child(termIndex - 2).nodeSize
+      return move(editor, tr, next + 1)
+    },
+    deleteList() {
+      const tr = closeHistory(editor.state.tr).delete(listPos, listPos + list.nodeSize)
+      const at = tr.mapping.map(listPos)
+      const parent = tr.doc.resolve(at).parent
+      if (!parent.childCount || (parent === tr.doc && parent.childCount === 1 && parent.firstChild?.type.name === 'ophxHgroup')) {
+        tr.insert(at, nodes.paragraph.create())
+      }
+      tr.setSelection(TextSelection.near(tr.doc.resolve(at)))
+      editor.view.dispatch(tr.scrollIntoView())
+      editor.view.focus()
+    },
+  }
+}
+
+function tab(editor: Editor, backwards: boolean) {
+  const { state } = editor
+  if (!state.selection.empty || !canEditStructure(editor)) return false
+  const row = glossaryRow(editor)
+  if (!row) return false
+  const { index, first, list, end, term } = row
+  const { $from } = state.selection
+  if (backwards) {
+    if (index === first) return false
+    return move(editor, state.tr, $from.before() - list.child(index - 1).nodeSize + 1)
+  }
+  if (index + 1 === list.childCount) return insertRow(editor, end, term)
+  return move(editor, state.tr, $from.after() + 1)
+}
+
 function enter(editor: Editor) {
   const { state } = editor
   const { $from, empty } = state.selection
   if ($from.depth < 2 || $from.node(-1).type.name !== 'ophxGlossary') return false
   if (!canEditStructure(editor) || !empty) return true
-  const list = $from.node(-1)
-  const index = $from.index(-1)
-  if ($from.parent.type.name !== 'ophxTerm' && $from.parent.type.name !== 'ophxDefinition') {
-    return move(editor, state.tr, $from.after() + 1)
-  }
-  const termIndex = $from.parent.type.name === 'ophxTerm' ? index : index - 1
-  const term = list.child(termIndex)
-  const definition = list.child(termIndex + 1)
-  const start = $from.before() - (index === termIndex ? 0 : term.nodeSize)
-  const end = start + term.nodeSize + definition.nodeSize
+  const row = glossaryRow(editor)
+  if (!row || row.header) return move(editor, state.tr, $from.after() + 1)
+  const { list, termIndex, term, definition, start, end, inTerm } = row
   const tr = closeHistory(state.tr)
   if (!term.content.size && !definition.content.size) {
     const after = $from.after(-1)
@@ -68,9 +149,8 @@ function enter(editor: Editor) {
     }
     return move(editor, tr, exit + 1)
   }
-  if (index === termIndex) return move(editor, tr, start + term.nodeSize + 1)
-  tr.insert(end, [state.schema.nodes.ophxTerm.create({ width: term.attrs.width }), state.schema.nodes.ophxDefinition.create()])
-  return move(editor, tr, end + 1)
+  if (inTerm) return move(editor, tr, start + term.nodeSize + 1)
+  return insertRow(editor, end, term)
 }
 
 function field(name: string, tag: string) {
@@ -112,7 +192,11 @@ export const glossaryList = Node.create({
   parseHTML: () => [{ tag: 'dl' }],
   renderHTML: ({ HTMLAttributes }) => ['dl', HTMLAttributes, 0],
   addKeyboardShortcuts() {
-    return { Enter: () => enter(this.editor) }
+    return {
+      Enter: () => enter(this.editor),
+      Tab: () => tab(this.editor, false),
+      'Shift-Tab': () => tab(this.editor, true),
+    }
   },
 })
 

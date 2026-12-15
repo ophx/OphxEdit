@@ -143,3 +143,88 @@ it('shows localized hints only for empty glossary fields', () => {
   expect(hints()).not.toContain('Термин')
   expect(editor.getHTML()).not.toContain('Описание')
 })
+
+function openRow(selector: string, index = 0) {
+  const target = instance.editor.view.dom.querySelectorAll(selector)[index]
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+  target.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+  const menu = document.querySelector<HTMLElement>('.ophx-table-menu[data-kind="glossary"]')!
+  return (name: string) => menu.querySelector<HTMLButtonElement>(`[data-command="${name}"]`)!
+}
+
+function tab(backwards = false) {
+  const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: backwards, bubbles: true, cancelable: true })
+  instance.editor.view.dom.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+const glossary = '<dl><dt width="25%"><strong>Term</strong></dt><dd>Meaning</dd><dt width="25%">A</dt><dd>First</dd></dl>'
+
+it('converts whole glossary rows without losing marks or creating orphan headers', async () => {
+  const editor = create(glossary)
+  const before = editor.getHTML()
+  openRow('strong')('toggleGlossaryRowHeader').click()
+  expect(editor.getHTML()).toContain('<dthd width="25%"><strong>Term</strong></dthd><ddhd>Meaning</ddhd>')
+  const actions = openRow('dd')
+  expect(actions('toggleGlossaryRowHeader').disabled).toBe(true)
+  expect(actions('deleteGlossaryRow').disabled).toBe(true)
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  const toggle = openRow('ddhd')('toggleGlossaryRowHeader')
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  toggle.click()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('creates one editable caption and returns to its end after reload', async () => {
+  const editor = create(glossary)
+  openRow('dd', 1)('glossaryCaption').click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
+  expect(editor.state.selection.$from.parentOffset).toBe('Таблица.'.length)
+  editor.commands.insertContent(' Словарь')
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  openRow('dt')('glossaryCaption').click()
+  expect(editor.view.dom.querySelectorAll('dl > caption')).toHaveLength(1)
+  expect(editor.state.selection.$from.parentOffset).toBe('Таблица. Словарь'.length)
+})
+
+it('inserts and removes paired cells above and below the clicked row', () => {
+  const editor = create(glossary)
+  const before = editor.getHTML()
+  openRow('dd', 1)('insertGlossaryRowBefore').click()
+  expect(editor.state.selection.$from.index(-1)).toBe(2)
+  expect(editor.state.selection.$from.parent.attrs.width).toBe('25%')
+  openRow('dt', 1)('deleteGlossaryRow').click()
+  expect(editor.getHTML()).toBe(before)
+  openRow('dt', 1)('insertGlossaryRowAfter').click()
+  expect(editor.state.selection.$from.index(-1)).toBe(4)
+  openRow('dd', 2)('deleteGlossaryRow').click()
+  expect(editor.getHTML()).toBe(before)
+  editor.state.doc.check()
+})
+
+it('deletes the only glossary as a unit and supports undo', () => {
+  const editor = create('<dl><dt>A</dt><dd>B</dd></dl>')
+  const actions = openRow('dt')
+  expect(actions('deleteGlossaryRow').disabled).toBe(true)
+  actions('deleteGlossaryList').click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  expect(editor.getHTML()).not.toContain('<dl>')
+  editor.commands.undo()
+  expect(editor.getHTML()).toContain('<dl>')
+})
+
+it('tabs through headers and values, skipping the caption and creating a final row', () => {
+  const editor = create('<dl><caption>Title</caption><dthd>Term</dthd><ddhd>Description</ddhd><dt>A</dt><dd>B</dd></dl>')
+  editor.commands.setTextSelection(editor.view.posAtDOM(editor.view.dom.querySelector('dthd')!, 0))
+  for (const name of ['ophxDefinitionHeader', 'ophxTerm', 'ophxDefinition', 'ophxTerm']) {
+    expect(tab()).toBe(true)
+    expect(editor.state.selection.$from.parent.type.name).toBe(name)
+  }
+  expect(editor.view.dom.querySelectorAll('dt')).toHaveLength(2)
+  for (const text of ['B', 'A', 'Description', 'Term']) {
+    expect(tab(true)).toBe(true)
+    expect(editor.state.selection.$from.parent.textContent).toBe(text)
+  }
+  expect(tab(true)).toBe(false)
+})
