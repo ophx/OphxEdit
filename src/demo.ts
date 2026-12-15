@@ -1,33 +1,10 @@
-import { headingCss } from './editor/heading-numbering.js'
-import { defaultDocumentStyles } from './editor/document-styles.js'
+import { documentProperties } from './editor/document-properties.js'
 import './demo.css'
 import { mountToolbar, OphxEditor, type OphxEditorMode } from './index'
 import { getDemoTemplates, type DemoLang } from './demo-templates'
 import { STRINGS, WELCOME, readLang, writeLang, type DemoStrings } from './demo-i18n'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
-interface DemoTheme {
-  filename: string
-  css: string
-}
-
-const DOCUMENT_THEMES: DemoTheme[] = [
-  {
-    filename: 'modern.css',
-    css: `body{font-family:Arial,sans-serif;line-height:1.7;color:#24262d}body h1,body h2,body h3,body h4,body h5,body h6{line-height:1.2;color:#191b23;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;font-weight:700;letter-spacing:-0.02em;margin:1.2em 0 0.45em}body h1{font-size:2.3em;margin-top:0.2em}body h2{font-size:1.8em}body h3{font-size:1.45em}body h4{font-size:1.2em}body h5{font-size:1.08em}body h6{font-size:1em}body p{margin:0 0 0.8em}body a{color:#4359d6;text-decoration:underline;text-underline-offset:3px}body img{max-width:100%;height:auto}body img[data-ophx-wrap="left"]{float:left;margin:4px 16px 12px 0}body img[data-ophx-wrap="right"]{float:right;margin:4px 0 12px 16px}body img[data-ophx-wrap="none"][data-ophx-align="center"]{display:block;margin-left:auto;margin-right:auto}body img[data-ophx-wrap="none"][data-ophx-align="right"]{display:block;margin-left:auto;margin-right:0}body table{width:100%;border-collapse:collapse}body th,body td{border:1px solid #dfe1e8;padding:8px}body th{background:#f5f6fa}body mark{background:#fff1a8}`,
-  },
-  {
-    filename: 'classic.css',
-    css: `body{font-family:Georgia,"Times New Roman",serif;line-height:1.85;color:#332f2b}body h1,body h2,body h3,body h4,body h5,body h6{line-height:1.15;color:#7a2e2e;font-family:Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:0;margin:1.4em 0 0.5em}body h1{font-size:2.1em;margin-top:0.2em;border-bottom:2px solid #e2c9a4;padding-bottom:0.25em}body h2{font-size:1.7em}body h3{font-size:1.4em}body h4{font-size:1.22em}body h5{font-size:1.1em}body h6{font-size:1em}body p{margin:0 0 1em}body a{color:#8a4b2d;text-decoration:underline;text-underline-offset:3px}body img{max-width:100%;height:auto}body img[data-ophx-wrap="left"]{float:left;margin:4px 16px 12px 0}body img[data-ophx-wrap="right"]{float:right;margin:4px 0 12px 16px}body img[data-ophx-wrap="none"][data-ophx-align="center"]{display:block;margin-left:auto;margin-right:auto}body img[data-ophx-wrap="none"][data-ophx-align="right"]{display:block;margin-left:auto;margin-right:0}body table{width:100%;border-collapse:collapse}body th,body td{border:1px solid #d8cdbb;padding:8px}body th{background:#f6efe2}body mark{background:#f4e3b2}`,
-  },
-]
-
-function themesToStyles(): Record<string, string> {
-  const styles: Record<string, string> = defaultDocumentStyles()
-  for (const theme of DOCUMENT_THEMES) styles[theme.filename] = theme.css + headingCss
-  return styles
-}
-
 const STORAGE_KEY = 'ophx-editor-content'
 const TEMPLATE_KEY = 'ophx-demo-template'
 
@@ -105,24 +82,40 @@ function htmlToText(html: string): string {
   return (div.textContent ?? '').replace(/\s+/g, ' ').trim()
 }
 
-function readIsUntouched(): boolean {
+interface DemoDraft {
+  html: string
+  styles: Record<string, string>
+  activeStylesheet: string | null
+}
+
+function readDraft(): Partial<DemoDraft> {
+  const stored = localStorage.getItem(STORAGE_KEY)
+  if (!stored) return {}
+  // Earlier versions stored just the HTML.
+  if (!stored.startsWith('{')) return { html: stored }
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === null) return true
-    const text = htmlToText(stored)
-    return text === htmlToText(WELCOME.en) || text === htmlToText(WELCOME.ru)
+    const { html, styles, activeStylesheet } = JSON.parse(stored)
+    if (typeof html !== 'string') return {}
+    if (!styles || typeof styles !== 'object' || Array.isArray(styles) ||
+        !Object.keys(styles).length || !Object.entries(styles).every(([name, css]) =>
+          /\.css$/i.test(name) && typeof css === 'string')) return { html }
+    if (activeStylesheet !== null && (typeof activeStylesheet !== 'string' ||
+        !Object.hasOwn(styles, activeStylesheet))) return { html }
+    return { html, styles, activeStylesheet }
   } catch {
-    return true
+    return {}
   }
 }
 
 let activeTemplateId: string | null = localStorage.getItem(TEMPLATE_KEY)
-let isUntouched = readIsUntouched()
 
 function initDemo(): void {
   const lang = readLang()
   const s = STRINGS[lang]
-  const savedContent = localStorage.getItem(STORAGE_KEY)
+  const draft = readDraft()
+  const text = htmlToText(draft.html ?? '')
+  let isUntouched = draft.html === undefined || (!draft.styles &&
+    (text === htmlToText(WELCOME.en) || text === htmlToText(WELCOME.ru)))
   const activeTemplate = activeTemplateId
     ? getDemoTemplates(lang).find((template) => template.id === activeTemplateId) ?? null
     : null
@@ -134,19 +127,32 @@ function initDemo(): void {
 
   const editor = new OphxEditor({
     element: '#editor',
-    styles: themesToStyles(),
     panel: '#panel',
     locale: lang,
-    content: activeTemplate?.html ?? (isUntouched ? WELCOME[lang] : savedContent ?? WELCOME[lang]),
-    onUpdate: ({ editor: current }) => {
-      isUntouched = false
-      localStorage.setItem(STORAGE_KEY, current.getHTML())
-      // Defer: onUpdate fires synchronously during OphxEditor construction, before `editor`
-      // is assigned, so `updateCounts()` would hit a temporal dead zone here.
-      queueMicrotask(updateCounts)
-      document.querySelector('#saved-label')!.textContent = s.savedLocally
-      document.querySelector('#status-message')!.textContent = s.allChangesSaved
-    },
+    content: activeTemplate?.html ?? (isUntouched ? WELCOME[lang] : draft.html),
+  })
+  if (!activeTemplate && draft.styles) {
+    editor.setContent(draft.html!, { styles: draft.styles, activeStylesheet: draft.activeStylesheet })
+  }
+
+  function saveDraft(message = s.allChangesSaved) {
+    const { styles, activeStylesheet } = documentProperties.get(editor.editor)!.read()
+    const label = document.querySelector('#saved-label')!
+    const status = document.querySelector('#status-message')!
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ html: editor.getHTML(), styles, activeStylesheet }))
+      label.textContent = s.savedLocally
+      status.textContent = message
+      return true
+    } catch {
+      label.textContent = status.textContent = s.saveFailed
+      return false
+    }
+  }
+
+  editor.on('change', () => {
+    isUntouched = false
+    saveDraft()
   })
 
   const unmountToolbar = mountToolbar(
@@ -192,7 +198,7 @@ function initDemo(): void {
       title.textContent = template.title
       archiveFilename = safeFilename(template.title)
       bodyContentEditable = 'false'
-      localStorage.setItem(STORAGE_KEY, editor.getHTML())
+      saveDraft()
       setMode('fill')
       updateCounts()
     })
@@ -213,13 +219,11 @@ function initDemo(): void {
       activeTemplateId = null
       localStorage.removeItem(TEMPLATE_KEY)
       syncModeSwitch()
-      localStorage.setItem(STORAGE_KEY, editor.getHTML())
       updateCounts()
       bodyContentEditable = ophxDocument.bodyContentEditable
       archiveFilename = safeFilename(ophxDocument.filename)
       title.textContent = ophxDocument.title
-      document.querySelector('#saved-label')!.textContent = s.savedLocally
-      document.querySelector('#status-message')!.textContent = s.opened
+      saveDraft(s.opened)
     } catch (error) {
       window.alert(error instanceof Error ? error.message : s.openFailed)
     }
@@ -276,9 +280,7 @@ function initDemo(): void {
     button.addEventListener('click', () => {
       const next = button.dataset.lang as DemoLang
       if (next === lang) return
-      if (!activeTemplateId) {
-        localStorage.setItem(STORAGE_KEY, isUntouched ? WELCOME[next] : editor.getHTML())
-      }
+      if (!activeTemplateId && !isUntouched && !saveDraft()) return
       writeLang(next)
       unmountToolbar()
       editor.destroy()

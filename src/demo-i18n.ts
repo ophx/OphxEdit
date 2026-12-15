@@ -2,6 +2,7 @@ import type { DemoLang } from './demo-templates'
 
 export interface DemoStrings {
   newDocument: string
+  saveFailed: string
   savedLocally: string
   loadOphx: string
   modeLabel: string
@@ -56,6 +57,7 @@ function ruWords(n: number): string {
 export const STRINGS: Record<DemoLang, DemoStrings> = {
   en: {
     newDocument: 'New document',
+    saveFailed: 'Local save failed. Download the document.',
     savedLocally: 'Saved locally',
     loadOphx: 'Open .ophx',
     modeLabel: 'Document mode',
@@ -102,6 +104,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
   },
   ru: {
     newDocument: 'Новый документ',
+    saveFailed: 'Не удалось сохранить локально. Скачайте документ.',
     savedLocally: 'Сохранено локально',
     loadOphx: 'Загрузить .ophx',
     modeLabel: 'Режим документа',

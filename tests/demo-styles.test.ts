@@ -16,15 +16,25 @@ it('previews archive alternatives and saves the selected style or no style', asy
     const input = document.querySelector<HTMLInputElement>('#file-input')!
     Object.defineProperty(input, 'files', { value: [toOphxFile(blob, 'example.ophx')] })
     input.dispatchEvent(new Event('change'))
-    const select = document.querySelector<HTMLSelectElement>('#toolbar .ophx-toolbar__stylesheet')!
+    const picker = () => document.querySelector<HTMLSelectElement>('#toolbar .ophx-toolbar__stylesheet')!
+    let select = picker()
     await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual(['', ...Object.keys(styles)]))
     expect(select.disabled).toBe(false)
     expect(select.value).toBe('modern.css')
-    const preview = document.querySelector('[data-ophx-preview-style]')!
+    let preview = document.querySelector('[data-ophx-preview-style]')!
     expect(preview.textContent).toContain('red')
     for (const name of ['Печать.css', '']) {
       select.value = name
       select.dispatchEvent(new Event('change'))
+      const draft = JSON.parse(localStorage.getItem('ophx-editor-content')!)
+      expect(draft.styles).toEqual(styles)
+      expect(draft.activeStylesheet).toBe(name || null)
+      // Changing language rebuilds the demo from the same draft as a page reload.
+      document.querySelector<HTMLButtonElement>('.lang-switch button[aria-checked="false"]')!.click()
+      select = picker()
+      preview = document.querySelector('[data-ophx-preview-style]')!
+      expect(Array.from(select.options, o => o.value)).toEqual(['', ...Object.keys(styles)])
+      expect(select.value).toBe(name)
       if (name) expect(preview.textContent).toContain('blue')
       else expect(preview.textContent).toBe('')
       document.querySelector<HTMLButtonElement>('#save-document')!.click()
@@ -34,7 +44,7 @@ it('previews archive alternatives and saves the selected style or no style', asy
       expect(doc.specVersion).toBe('0.4.7')
     }
   } finally {
-    download.mock.instances[0]?.destroy()
+    download.mock.instances.at(-1)?.destroy()
     download.mockRestore()
     localStorage.clear()
   }

@@ -110,6 +110,9 @@ export interface OphxEditorOptions {
 export type OphxEditorMode = 'edit' | 'fill' | 'view'
 
 export interface OphxSetContentOptions {
+  /** Restore document styles together with HTML, including an explicit no-style choice. */
+  styles?: Record<string, string>
+  activeStylesheet?: string | null
   /** Emit Tiptap's update event after replacing the document. Defaults to false. */
   emitUpdate?: boolean
 }
@@ -510,11 +513,19 @@ export class OphxEditor {
   }
 
   setContent(content: Content, options: OphxSetContentOptions = {}): void {
-    this.archiveDefaults = this.initialStyles
+    const styles = options.styles
+    const names = Object.keys(styles ?? {})
+    const active = options.activeStylesheet === undefined ? names[0] : options.activeStylesheet
+    if (active != null && !names.includes(active)) throw new Error('Unknown document stylesheet')
+    this.archiveDefaults = names.length ? { styles, activeStylesheet: active } : this.initialStyles
     this.refreshStyles()
     const emitUpdate = options.emitUpdate ?? false
-    if (emitUpdate) this.runWithOrigin('api', () => this.replaceDocument(content, true))
-    else this.replaceDocument(content, false)
+    const css = active ? styles?.[active] : undefined
+    const replace = () => this.replaceDocument(content, emitUpdate, {},
+      css === undefined ? undefined : readCaptionStyle(css),
+      css === undefined ? undefined : readHeadingNumbering(css))
+    if (emitUpdate) this.runWithOrigin('api', replace)
+    else replace()
   }
 
   /** Remove inline formatting from selected text or cells in a single undo step. */
