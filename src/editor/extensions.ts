@@ -1,3 +1,4 @@
+import { navigationKey } from './navigation.js'
 import { headingNumbers } from './heading-numbering.js'
 import { sectionFlagAttribute } from './section-attributes.js'
 import { Extension, Mark, Node, type Editor } from '@tiptap/core'
@@ -643,7 +644,6 @@ export const OphxBulletList = BulletList.extend({
   },
 })
 
-const collapseKey = new PluginKey('ophxHeadingCollapse')
 
 export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: OphxExtensionLabels }>({
   addOptions() {
@@ -740,23 +740,35 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        key: collapseKey,
+        key: navigationKey,
+        state: {
+          init: () => null,
+          apply(tr, previous) {
+            return tr.getMeta(navigationKey) ?? (tr.docChanged || tr.selectionSet ? null : previous)
+          },
+        },
         props: {
           decorations(state) {
             const hidden: Decoration[] = []
+            const target = navigationKey.getState(state)
+            if (target != null) {
+              const node = state.doc.nodeAt(target)
+              if (node) hidden.push(Decoration.node(target, target + node.nodeSize, { class: 'ophx-navigation-target' }))
+            }
             for (const [pos, number] of headingNumbers(state.doc)) {
               hidden.push(Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { 'data-heading-number': number }))
             }
             let collapsedLevel: number | null = null
             state.doc.forEach((node, position) => {
+              const showTarget = target != null && target >= position && target < position + node.nodeSize
               if (node.type.name === 'heading') {
                 const level = Number(node.attrs.level)
                 if (collapsedLevel !== null && level <= collapsedLevel) collapsedLevel = null
-                if (collapsedLevel !== null) {
+                if (collapsedLevel !== null && !showTarget) {
                   hidden.push(Decoration.node(position, position + node.nodeSize, { class: 'ophx-collapsed-content' }))
                 }
                 if (node.attrs.collapsed) collapsedLevel = level
-              } else if (collapsedLevel !== null) {
+              } else if (collapsedLevel !== null && !showTarget) {
                 hidden.push(Decoration.node(position, position + node.nodeSize, { class: 'ophx-collapsed-content' }))
               }
             })

@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 import { headingFormat, headingNumbers } from './heading-numbering.js'
 import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
@@ -223,7 +224,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       if (number) button.dataset.headingNumber = number
       button.title = item.text
       button.onclick = () => {
-        editor.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run()
+        navigateTo(editor, item.pos)
       }
       row.append(button)
       list.append(entry)
@@ -253,10 +254,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       button.className = 'ophx-panel__heading'
       button.textContent = button.title = item.text
       button.onclick = () => {
-        const target = editor.view.nodeDOM(item.pos)
-        if (target instanceof ownerDocument.defaultView!.HTMLElement) {
-          target.scrollIntoView({ block: 'center', inline: 'nearest' })
-        }
+        navigateTo(editor, item.pos)
       }
       group.append(button)
     }

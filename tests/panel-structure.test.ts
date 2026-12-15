@@ -78,3 +78,17 @@ it('does not make headings following an excluded sibling children of the previou
   expect(visible()).toEqual(['One', 'Next'])
   expect(branches()).toHaveLength(0)
 })
+
+it('focuses a nested heading in a folded section without editing the document', () => {
+  const editor = create('<h1 data-collapsed="true">Parent</h1><h2>Child</h2><p>Text</p>')
+  const before = editor.getHTML()
+  panel.querySelectorAll<HTMLButtonElement>('.ophx-panel__heading')[1].click()
+  const heading = editor.view.dom.querySelector('h2')!
+  expect(heading.classList.contains('ophx-collapsed-content')).toBe(false)
+  expect(heading.classList.contains('ophx-navigation-target')).toBe(true)
+  expect(editor.state.selection.empty).toBe(true)
+  expect(editor.state.selection.$from.parentOffset).toBe(0)
+  expect(editor.state.selection.$from.parent.textContent).toBe('Child')
+  expect(editor.getHTML()).toBe(before)
+  expect(instance.isDirty).toBe(false)
+})

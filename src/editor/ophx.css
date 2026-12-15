@@ -239,6 +239,11 @@
 
 /* Opt-in bounded host. The embedding app supplies the available height. */
 @media screen {
+  .ophx-editor-surface { margin-bottom: var(--ophx-navigation-space, 0px); }
+  .ophx-editor-surface .ophx-navigation-target {
+    scroll-margin-top: 41px;
+  }
+  .ophx-document-scroll .ophx-navigation-target { scroll-margin-top: 0; }
   .ophx-editor-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .ophx-editor-column > .ophx-toolbar { flex: none; position: relative; }
   .ophx-document-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }

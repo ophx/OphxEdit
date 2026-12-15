@@ -581,6 +581,7 @@ export class OphxEditor {
       ? content.attrs?.headingNumbering ?? 'decimal' : 'decimal'): void {
     const storage = this.editor.storage.ophxTemplateFill
     storage.bypass = true
+    this.editor.view.dom.style.removeProperty('--ophx-navigation-space')
     try {
       this.videoPreview.replace(assets, () => this.editor.chain()
         .setContent(typeof content === 'string' ? protectGlossaryCaptions(content) : content, { emitUpdate })

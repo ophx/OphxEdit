@@ -64,7 +64,10 @@ it('scrolls to the chosen object in view mode without changing the document', ()
   const target = editor.view.dom.querySelectorAll<HTMLElement>('.tableWrapper')[1]
   target.scrollIntoView = vi.fn()
   items('table')[1].click()
-  expect(target.scrollIntoView).toHaveBeenCalledOnce()
+  expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' })
+  expect(document.activeElement).toBe(target)
+  expect(editor.state.selection.empty).toBe(true)
+  expect(editor.state.selection.$from.parent.textContent).toBe('A')
   expect(instance.isDirty).toBe(false)
 })
 

@@ -1,3 +1,4 @@
+import { navigateTo, navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
 import { headingNumbers } from './heading-numbering.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
@@ -654,12 +655,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   function followLink(value: string) {
     const href = value.trim()
     if (!href.startsWith('#')) return openLinkInNewTab(href)
-    const id = anchorId(href)
-    const target = Array.from(editor.view.dom.querySelectorAll('[id]')).find(el => el.id === id)
-    if (target) {
-      closeLinkPopover()
-      target.scrollIntoView({ block: 'center' })
-    }
+    closeLinkPopover()
+    navigateToId(editor, anchorId(href))
   }
   const handleEditorLinkClick = (event: MouseEvent) => {
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
@@ -976,9 +973,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       item.textContent = node.textContent || locale.toolbar.untitled
       item.addEventListener('mousedown', (event) => event.preventDefault())
       item.addEventListener('click', () => {
-        editor.commands.setTextSelection(position + 1)
-        editor.commands.focus()
-        editor.commands.scrollIntoView()
+        closeAllPopups()
+        navigateTo(editor, position)
       })
       toc.append(item)
     })
