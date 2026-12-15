@@ -2,7 +2,7 @@ import { documentProperties } from './document-properties.js'
 import { headingNumbers } from './heading-numbering.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
 import { glossaryEntries, openGlossary } from './glossary.js'
-import { editorShortcuts, isAppleKeyboard } from './shortcuts.js'
+import { editorShortcuts } from './shortcuts.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { createLinkTargets, type LinkTarget } from './link-targets.js'
 import { TextSelection } from '@tiptap/pm/state'
@@ -604,11 +604,10 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   linkButton.setAttribute('aria-haspopup', 'dialog')
   linkButton.setAttribute('aria-expanded', 'false')
-  const linkHelp = locale.toolbar.linkHelp.replace('⌘/Ctrl', isAppleKeyboard(ownerDocument) ? '⌘' : 'Ctrl')
   const handleLinkPointerOver = (event: PointerEvent) => {
     const target = event.target as HTMLElement
     const anchor = target.closest<HTMLAnchorElement>('a[href]')
-    if (anchor && editor.view.dom.contains(anchor)) anchor.title = linkHelp
+    if (anchor && editor.view.dom.contains(anchor)) anchor.title = locale.toolbar.linkHelp
   }
   function followLink(value: string) {
     const href = value.trim()
@@ -621,23 +620,28 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
   }
   const handleEditorLinkClick = (event: MouseEvent) => {
-    const target = event.target as HTMLElement
-    const anchor = target.closest<HTMLAnchorElement>('a[href]')
+    const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
     if (!anchor || !editor.view.dom.contains(anchor)) return
 
-    event.preventDefault()
-    event.stopPropagation()
-    if (event.metaKey || event.ctrlKey) {
-      followLink(anchor.getAttribute('href')!)
+    const href = anchor.getAttribute('href')!
+    if (event.type === 'contextmenu') {
+      if (!canEditStructure(editor)) return
+      const pos = editor.view.posAtDOM(anchor, 0)
+      const range = getMarkRange(editor.state.doc.resolve(pos), editor.schema.marks.link, { href })
+      if (!range) return
+      event.preventDefault()
+      editor.commands.setTextSelection(range)
+      openLinkPopover(false)
       return
     }
 
-    const position = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })
-    if (position) {
-      editor.chain().focus().setTextSelection(position.pos).extendMarkRange('link').run()
-      openLinkPopover(false)
-    }
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    closeLinkPopover()
+    followLink(href)
   }
+  editor.view.dom.addEventListener('contextmenu', handleEditorLinkClick, true)
   editor.view.dom.addEventListener('pointerover', handleLinkPointerOver)
   editor.view.dom.addEventListener('click', handleEditorLinkClick)
   linkPopover.addEventListener('mousedown', (event) => event.stopPropagation())
@@ -964,6 +968,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     closeImagePopover()
     imagePopover.remove()
     editor.view.dom.removeEventListener('pointerover', handleLinkPointerOver)
+    editor.view.dom.removeEventListener('contextmenu', handleEditorLinkClick, true)
     editor.view.dom.removeEventListener('click', handleEditorLinkClick)
     document.removeEventListener('click', handleLinkOutsideClick)
     closeLinkPopover()

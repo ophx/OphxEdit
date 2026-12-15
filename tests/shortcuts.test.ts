@@ -47,7 +47,7 @@ it('uses Mac symbols for buttons, styles and link hover hints', () => {
   expect(document.querySelector<HTMLElement>('[data-value="pre"]')?.title).toContain('⌥⌘C')
   const link = editor.view.dom.querySelector('a')!
   link.dispatchEvent(new Event('pointerover', { bubbles: true }))
-  expect(link.title).toContain('⌘+click')
+  expect(link.title).toContain('Right-click to edit')
   expect(link.title).not.toContain('Ctrl')
 })
 

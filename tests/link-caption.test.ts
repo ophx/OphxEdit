@@ -172,3 +172,22 @@ it('filters figures by caption and persists the new anchor through OPHX', async 
   expect(link.getAttribute('href')).toBe('#ophx-figure-1')
   expect(editor.view.dom.querySelector('figure')?.id).toBe('ophx-figure-1')
 })
+
+it('follows a link on left click and edits the entire link on right click inside a table', () => {
+  const editor = create('<table><tbody><tr><td><p><a href="#section">See <strong>details</strong></a></p></td></tr></tbody></table><h2 id="section">Details</h2>')
+  const target = editor.view.dom.querySelector('h2')!
+  target.scrollIntoView = vi.fn()
+  const text = editor.view.dom.querySelector('strong')!
+  const form = document.querySelector<HTMLFormElement>('.ophx-link-popover:not(.ophx-label-popover)')!
+  text.click()
+  expect(target.scrollIntoView).toHaveBeenCalledOnce()
+  expect(form.hidden).toBe(true)
+  const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+  text.dispatchEvent(menu)
+  expect(menu.defaultPrevented).toBe(true)
+  expect(form.hidden).toBe(false)
+  expect(form.querySelector<HTMLInputElement>('[name="caption"]')!.value).toBe('See details')
+  expect(form.querySelector<HTMLInputElement>('.ophx-link-popover__input')!.value).toBe('#section')
+  expect(document.querySelector('.ophx-table-menu')).toBeNull()
+  expect(target.scrollIntoView).toHaveBeenCalledOnce()
+})

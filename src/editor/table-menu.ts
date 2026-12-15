@@ -233,7 +233,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   }
 
   function context(event: MouseEvent) {
-    if (!canEditStructure(editor)) return
+    if (event.defaultPrevented || !canEditStructure(editor)) return
     const target = event.target instanceof Element ? event.target.closest('td,th') : null
     if (!target || !root.contains(target) || !selectTarget(editor, target, event)) return
     event.preventDefault()
