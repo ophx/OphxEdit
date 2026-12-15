@@ -96,3 +96,68 @@ it('does not convert -- inside prose or technical text', () => {
   press(root, 'Enter')
   expect(editor.getHTML()).not.toContain('<hr>')
 })
+
+it('opens a floating search from the icon and counts matches across marks', () => {
+  const { search, root, instance } = create('<p>Te<strong>xt</strong> TEXT</p>')
+  const bar = search.closest<HTMLElement>('.ophx-toolbar__find')!
+  const find = document.querySelector<HTMLButtonElement>('[data-action="search"]')!
+  expect(bar.hidden).toBe(true)
+  find.click()
+  expect(document.activeElement).toBe(search)
+  const [prev, next, close] = bar.querySelectorAll('button')
+  search.value = 'text'
+  search.dispatchEvent(new Event('input'))
+  expect(bar.querySelector('span')?.textContent).toBe('0 of 2')
+  next.click()
+  expect(bar.querySelector('span')?.textContent).toBe('1 of 2')
+  prev.click()
+  expect(bar.querySelector('span')?.textContent).toBe('2 of 2')
+  close.click()
+  expect(bar.hidden).toBe(true)
+  expect(root.querySelector('.ophx-search-match')).toBeNull()
+  expect(instance.isDirty).toBe(false)
+})
+
+it('toggles a checklist from the list group without losing the paragraph', () => {
+  const { editor } = create('<p>Text</p><p>After</p>')
+  const toggle = document.querySelector<HTMLButtonElement>('[data-action="checklist"]')!
+  editor.commands.setTextSelection(2)
+  toggle.click()
+  expect(editor.getHTML()).toContain('<ul data-type="checklist"><li><p><input type="checkbox">Text</p></li></ul>')
+  toggle.click()
+  expect(editor.getHTML()).toBe('<p>Text</p><p>After</p>')
+})
+
+it('moves whole toolbar groups to More and restores the same controls on expansion', () => {
+  const { editor } = create()
+  const tools = document.querySelector<HTMLElement>('.ophx-toolbar__tools')!
+  const more = tools.querySelector<HTMLButtonElement>('.ophx-toolbar__more')!
+  const overflow = document.querySelector<HTMLElement>('.ophx-toolbar__overflow')!
+  const groups = Array.from(tools.querySelectorAll<HTMLElement>('.ophx-toolbar__group'))
+  const actions = (group: HTMLElement) => Array.from(group.querySelectorAll('button'), b => b.dataset.action)
+  expect(groups.slice(1, 6).map(actions)).toEqual([
+    ['code', 'sub', 'sup', 'small'], ['link'], ['ordered', 'bullet', 'checklist'],
+    ['outdent', 'indent'], ['blockquote', 'pre'],
+  ])
+  let width = 215
+  Object.defineProperty(tools, 'clientWidth', { get: () => width })
+  for (const item of Array.from(tools.children)) {
+    item.getBoundingClientRect = () => new DOMRect(0, 0, 50, 30)
+  }
+  window.dispatchEvent(new Event('resize'))
+  expect(more.hidden).toBe(false)
+  expect(overflow.hidden).toBe(true)
+  expect(overflow.firstElementChild).toBe(groups[1])
+  more.click()
+  expect(overflow.hidden).toBe(false)
+  const code = overflow.querySelector<HTMLButtonElement>('[data-action="code"]')!
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  code.click()
+  expect(editor.getHTML()).toContain('<code>Text</code>')
+  expect(overflow.hidden).toBe(true)
+  width = 1000
+  window.dispatchEvent(new Event('resize'))
+  expect(more.hidden).toBe(true)
+  expect(tools.querySelector('[data-action="code"]')).toBe(code)
+  expect(overflow.childElementCount).toBe(0)
+})

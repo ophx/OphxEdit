@@ -506,7 +506,9 @@ A merge must stay within the header or body group. Custom toolbars can use `edit
 
 Use Ctrl+B/I/U for bold, italic and underline. Ctrl+D toggles the deletion mark (`<del>`). Type `--` in an empty paragraph and press Space or Enter to insert a horizontal rule.
 
-Ctrl+F focuses the built-in toolbar search in the current editor. Enter jumps to the next match, Shift+Enter to the previous one, and Esc clears the highlights and returns focus to the document. Without the toolbar, the host handles Ctrl+F. On macOS use ⌘ instead of Ctrl.
+The toolbar stays on one line. Groups that do not fit move into the **…** menu and return when space becomes available.
+
+Click the magnifying glass or press Ctrl+F to open the search popover. It shows the current match and total number of results. Enter jumps to the next match, Shift+Enter to the previous one, and Esc clears the highlights and returns focus to the document. Without the toolbar, the host handles Ctrl+F. On macOS use ⌘ instead of Ctrl.
 
 ## Technical text and inline formatting
 

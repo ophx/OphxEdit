@@ -41,6 +41,14 @@ export interface OphxLocale {
     styleHeading: string
     history: string
     search: string
+    moreTools?: string
+    previousMatch?: string
+    nextMatch?: string
+    closeSearch?: string
+    matchOf?: string
+    checklist?: string
+    blockquote?: string
+    highlight?: string
     deletedText?: string
     separator?: string
     searchLabel: string
@@ -214,7 +222,15 @@ export const ophxEnLocale: OphxLocale = {
     styleHeading3: 'Heading 3',
     styleHeading: 'Heading {level}',
     history: 'Edit history',
-    search: 'Search…',
+    search: 'Search document…',
+    moreTools: 'More tools',
+    previousMatch: 'Previous match',
+    nextMatch: 'Next match',
+    closeSearch: 'Close search',
+    matchOf: 'of',
+    checklist: 'Checklist',
+    blockquote: 'Block quote',
+    highlight: 'Highlight',
     deletedText: 'Mark as deleted',
     separator: 'Separator',
     searchLabel: 'Search text',
@@ -383,7 +399,15 @@ export const ophxRuLocale: OphxLocale = {
     styleHeading3: 'Заголовок 3',
     styleHeading: 'Заголовок {level}',
     history: 'История изменений',
-    search: 'Поиск…',
+    search: 'Поиск по документу…',
+    moreTools: 'Ещё инструменты',
+    previousMatch: 'Предыдущее совпадение',
+    nextMatch: 'Следующее совпадение',
+    closeSearch: 'Закрыть поиск',
+    matchOf: 'из',
+    checklist: 'Чек-лист',
+    blockquote: 'Блочная цитата',
+    highlight: 'Подсветка',
     deletedText: 'Пометить как удалённое',
     separator: 'Разделитель',
     searchLabel: 'Поиск по тексту',

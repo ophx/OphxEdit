@@ -767,6 +767,11 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
 
 type SearchResult = { decorations: DecorationSet; matches: Decoration[]; active: number }
 const searchKey = new PluginKey<SearchResult>('ophxTextSearch')
+export function searchProgress(state: EditorState) {
+  const result = searchKey.getState(state)
+  return { current: (result?.active ?? -1) + 1, total: result?.matches.length ?? 0 }
+}
+
 type SearchStorage = { query: string }
 
 declare module '@tiptap/core' {

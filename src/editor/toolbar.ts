@@ -1,3 +1,5 @@
+import { mountToolbarLayout } from './toolbar-layout.js'
+import { glossaryEntries, openGlossary } from './glossary.js'
 import { editorShortcuts, isAppleKeyboard } from './shortcuts.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { createLinkTargets, type LinkTarget } from './link-targets.js'
@@ -23,15 +25,23 @@ export interface ToolbarOptions {
 
 function getButtons(locale: OphxLocale): Array<{ action: string; label: string; title: string }> {
   const t = locale.toolbar
+  const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
   return [
+    { action: 'highlight', title: t.highlight!, label: icon('M4 16 15 5l4 4L8 20H4zM3 22h18M11 9l4 4') },
+    { action: 'checklist', title: t.checklist!, label: icon('M3 3h6v6H3zM3 15h6v6H3zM4 5l2 2 4-5M13 6h8m-8 12h8') },
+    { action: 'blockquote', title: t.blockquote!, label: icon('M4 3v18M9 7h12M9 16h8') },
+    { action: 'pre', title: t.technicalText!, label: icon('M3 4h18v16H3zM10 9l-3 3 3 3m4-6 3 3-3 3') },
+    { action: 'glossary', title: locale.panel.glossary, label: icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14') },
+    { action: 'toc', title: t.toc, label: icon('M4 5h16M8 12h12M8 19h12M4 12h.1M4 19h.1') },
+    { action: 'search', title: t.searchLabel, label: icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6') },
     { action: 'bold', label: t.boldLabel, title: t.bold },
     { action: 'italic', label: t.italicLabel, title: t.italic },
     { action: 'underline', label: t.underlineLabel, title: t.underline },
     { action: 'strike', label: t.strikeLabel, title: t.strike },
-    { action: 'code', label: '&lt;/&gt;', title: t.inlineCode ?? 'code' },
+    { action: 'code', label: '&lt;&gt;', title: t.inlineCode ?? 'code' },
     { action: 'sub', label: 'x₂', title: t.subscript ?? 'sub' },
     { action: 'sup', label: 'x²', title: t.superscript ?? 'sup' },
-    { action: 'small', label: '<small>Aa</small>', title: t.smallText ?? 'small' },
+    { action: 'small', label: 'A<sub>a</sub>', title: t.smallText ?? 'small' },
     { action: 'q', label: '«»', title: t.inlineQuote ?? 'q' },
     {
       action: 'clearFormatting',
@@ -50,22 +60,19 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
     },
     {
       action: 'outdent',
-      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h10M5 18h14"/><path d="M9 9l-4 3 4 3"/></svg>',
+      label: icon('M20 12H4m6-6-6 6 6 6'),
       title: t.outdent,
     },
     {
       action: 'indent',
-      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M9 12h10M5 18h14"/><path d="M15 9l4 3-4 3"/></svg>',
+      label: icon('M4 12h16m-6-6 6 6-6 6'),
       title: t.indent,
     },
     { action: 'link', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.9l1.7-1.7"/></svg>', title: t.link },
     { action: 'image', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>', title: t.image },
     { action: 'table', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>', title: t.table },
-    // Temporarily hidden: label and table of contents. Button code kept to restore them with one line.
-    // { action: 'label', label: 'Метка', title: 'Выделить текст меткой' },
-    // { action: 'toc', label: 'Содержание', title: 'Содержание документа' },
-    { action: 'undo', label: '↶', title: t.undo },
-    { action: 'redo', label: '↷', title: t.redo },
+    { action: 'undo', label: icon('M4 11a8 8 0 1 1 2 7M4 4v7h7'), title: t.undo },
+    { action: 'redo', label: icon('M20 11a8 8 0 1 0-2 7m2-14v7h-7'), title: t.redo },
   ]
 }
 
@@ -84,7 +91,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (shortcut) button.setAttribute('aria-keyshortcuts', shortcut.aria)
   }
   const popoverContainer: ShadowRoot | HTMLElement = options.popoverContainer ?? ownerDocument.body
-  // Tools wrap onto full-width rows; the search box always ends the first row (see layoutSearch).
   const tools = ownerDocument.createElement('div')
   tools.className = 'ophx-toolbar__tools'
   host.append(tools)
@@ -183,22 +189,18 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (event.key === 'Escape') closeMenu()
   })
 
-  document.addEventListener('click', (event) => {
+  const outsideMenus = (event: MouseEvent) => {
     const path = event.composedPath()
     const clickedInsideFormat = path.includes(formatWrap)
     const clickedInsideToc = path.includes(toc)
     if (!clickedInsideFormat && !clickedInsideToc) closeAllPopups()
-  })
+  }
+  ownerDocument.addEventListener('click', outsideMenus)
 
   formatWrap.append(formatButton, formatMenu)
   tools.append(formatWrap)
 
   const buttons = new Map<string, HTMLButtonElement>()
-  // Undo and redo share one wrapper so they always wrap onto a new row together.
-  const historyGroup = ownerDocument.createElement('div')
-  historyGroup.className = 'ophx-toolbar__group'
-  historyGroup.setAttribute('role', 'group')
-  historyGroup.setAttribute('aria-label', locale.toolbar.history)
   for (const item of getButtons(locale)) {
     const button = ownerDocument.createElement('button')
     button.type = 'button'
@@ -208,6 +210,11 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     describe(button, item.action, item.title)
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', (event) => {
+      if (item.action === 'search') return
+      if (item.action === 'glossary') {
+        openGlossary(editor, locale.panel.glossary, glossaryEntries(editor.state.doc)[0]?.pos)
+        return
+      }
       if (item.action === 'toc') {
         event.stopPropagation()
         return
@@ -230,67 +237,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       runAction(item.action, editor, imageInput, toc)
     })
     buttons.set(item.action, button)
-    if (item.action === 'undo' || item.action === 'redo') {
-      if (historyGroup.parentNode !== tools) tools.append(historyGroup)
-      historyGroup.append(button)
-    } else {
-      tools.append(button)
-    }
   }
-
-  const search = ownerDocument.createElement('input')
-  search.type = 'search'
-  search.className = 'ophx-toolbar__search'
-  search.placeholder = locale.toolbar.search
-  describe(search, 'search', locale.toolbar.searchLabel)
-  const focusSearch = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey ||
-        !(event.ctrlKey || event.metaKey) || (event.code !== 'KeyF' && event.key.toLowerCase() !== 'f')) return
-    event.preventDefault()
-    search.focus()
-    search.select()
-  }
-  editor.view.dom.addEventListener('keydown', focusSearch, true)
-  host.addEventListener('keydown', focusSearch)
-  search.addEventListener('input', () => editor.commands.setSearchQuery(search.value))
-  search.addEventListener('keydown', (event) => {
-    if (event.isComposing) return
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      if (editor.commands.stepSearch(event.shiftKey ? -1 : 1)) {
-        editor.view.dom.querySelector('.ophx-search-current')?.scrollIntoView?.({ block: 'center', inline: 'nearest' })
-      }
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      search.value = ''
-      editor.commands.setSearchQuery('')
-      editor.view.focus()
-    }
-  })
-  tools.prepend(search)
-
-  // Put the search box right after the last tool that still fits on the first row, so it fills
-  // the rest of that row (same gap as between buttons, right edge flush) and later rows stay full.
-  const SEARCH_MIN_WIDTH = 160
-  const layoutSearch = () => {
-    const items = Array.from(tools.children).filter((child): child is HTMLElement => child !== search && child instanceof HTMLElement)
-    const gap = parseFloat(getComputedStyle(tools).columnGap) || 0
-    const available = tools.clientWidth
-    let used = 0
-    let fitting = 0
-    for (const item of items) {
-      const next = used + item.offsetWidth + gap
-      if (next + SEARCH_MIN_WIDTH > available) break
-      used = next
-      fitting += 1
-    }
-    items.forEach((item, index) => { item.style.order = index < fitting ? '0' : '2' })
-    search.style.order = '1'
-  }
-  const toolbarResizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(layoutSearch)
-  toolbarResizeObserver?.observe(tools)
-  document.fonts?.ready.then(layoutSearch).catch(() => {})
-  layoutSearch()
+  const layout = mountToolbarLayout(host, tools, buttons, editor, locale.toolbar, closeAllPopups)
 
   const imageInput = ownerDocument.createElement('input')
   imageInput.type = 'file'
@@ -334,7 +282,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const positionTablePopover = () => {
     if (tablePopover.hidden) return
-    const rect = tableButton.getBoundingClientRect()
+    const rect = layout.anchor(tableButton).getBoundingClientRect()
     const width = tablePopover.offsetWidth
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
     tablePopover.style.left = `${left}px`
@@ -908,7 +856,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const editable = canEditStructure(editor)
     formatButton.disabled = !editable
     for (const [action, button] of buttons) {
-      if (action !== 'toc') button.disabled = !editable
+      if (action !== 'toc' && action !== 'search') button.disabled = !editable
       if (['bold', 'italic', 'underline', 'strike', 'code', 'sub', 'sup', 'small', 'q'].includes(action)) {
         button.disabled ||= editor.isActive('codeBlock')
         const active = editor.isActive(action) || (action === 'strike' && editor.isActive('del')) ||
@@ -927,7 +875,12 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       syncImagePopover()
       positionImagePopover()
     }
-    buttons.get('label')?.classList.toggle('is-active', editor.isActive('label'))
+    for (const [action, type] of Object.entries({ highlight: 'label', blockquote: 'blockquote', pre: 'codeBlock',
+      checklist: 'ophxChecklist', ordered: 'orderedList', bullet: 'bulletList' })) {
+      const button = buttons.get(action)!
+      button.classList.toggle('is-active', editor.isActive(type))
+      button.setAttribute('aria-pressed', String(editor.isActive(type)))
+    }
     if (!editable) closeLinkPopover()
     if (!editable && labelMode === 'edit') closeLabelPopover()
     else if (!labelPopover.hidden) positionLabelPopover()
@@ -973,8 +926,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   editor.view.dom.addEventListener('ophx:editablechange', refresh)
   refresh()
   return () => {
-    editor.view.dom.removeEventListener('keydown', focusSearch, true)
-    host.removeEventListener('keydown', focusSearch)
+    ownerDocument.removeEventListener('click', outsideMenus)
+    layout.destroy()
     editor.off('transaction', handleTransaction)
     editor.off('selectionUpdate', handleSelectionUpdate)
     editor.view.dom.removeEventListener('ophx:editablechange', refresh)
@@ -994,7 +947,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     document.removeEventListener('click', handleLabelOutsideClick)
     closeLabelPopover()
     labelPopover.remove()
-    toolbarResizeObserver?.disconnect()
     host.replaceChildren()
     host.classList.remove('ophx-toolbar')
   }
@@ -1073,6 +1025,10 @@ function runAction(action: string, editor: Editor, imageInput: HTMLInputElement,
         return true
       }).unsetAllMarks({ ignoreClearable: true }).setMeta('preventAutolink', true).run()
       break
+    case 'highlight': chain.toggleMark('label').run(); break
+    case 'blockquote': chain.toggleBlockquote().run(); break
+    case 'pre': chain.toggleCodeBlock().run(); break
+    case 'checklist': toggleChecklist(editor); break
     case 'bold': chain.toggleBold().run(); break
     case 'italic': chain.toggleItalic().run(); break
     case 'underline':
@@ -1100,6 +1056,26 @@ function runAction(action: string, editor: Editor, imageInput: HTMLInputElement,
     case 'undo': chain.undo().run(); break
     case 'redo': chain.redo().run(); break
   }
+}
+
+function toggleChecklist(editor: Editor) {
+  const removing = editor.isActive('ophxChecklist')
+  editor.chain().focus().command(({ commands, tr, state }) => {
+    if (!removing && !commands.wrapInList('ophxChecklist')) return false
+    const positions: number[] = []
+    tr.doc.nodesBetween(tr.selection.from, tr.selection.to, (node, pos, parent, index) => {
+      if (parent?.type.name === 'ophxChecklistItem' && index === 0 && node.isTextblock &&
+          (node.firstChild?.type.name === 'ophxCheckbox') === removing) positions.push(pos + 1)
+    })
+    if (removing && !commands.liftListItem('ophxChecklistItem')) return false
+    for (const pos of positions.reverse()) {
+      if (removing) {
+        const at = tr.mapping.map(pos)
+        if (tr.doc.nodeAt(at)?.type.name === 'ophxCheckbox') tr.delete(at, at + 1)
+      } else tr.insert(pos, state.schema.nodes.ophxCheckbox.create())
+    }
+    return true
+  }).run()
 }
 
 function adjustIndent(editor: Editor, delta: number): void {
