@@ -363,6 +363,20 @@ class OphxWidget extends HTMLElement {
 new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadowRoot })
 ```
 
+## Независимая прокрутка
+
+Задайте высоту контейнера и передайте редактору элементы `#editor`, `#toolbar` и `#panel` через параметры `element`, `toolbar` и `panel`. Панель инструментов остаётся над документом. Содержимое правой панели прокручивается отдельно от документа.
+
+```html
+<div style="display: flex; height: 70dvh">
+  <div class="ophx-editor-column" style="flex: 1">
+    <div id="toolbar"></div>
+    <div id="editor" class="ophx-document-scroll"></div>
+  </div>
+  <div id="panel"></div>
+</div>
+```
+
 ## API
 
 ### `new OphxEditor(options)`

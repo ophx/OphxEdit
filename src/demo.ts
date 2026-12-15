@@ -97,7 +97,10 @@ function renderShell(s: DemoStrings): string {
       <section class="document-panel" aria-label="${s.document}">
         <div class="document-meta"><span>${s.workArea}</span><span id="word-count"></span></div>
         <div class="editor-card editor-shell">
-          <div class="editor-main"><div id="toolbar"></div><div id="editor"></div></div>
+          <div class="editor-main ophx-editor-column">
+            <div id="toolbar"></div>
+            <div id="editor" class="ophx-document-scroll"></div>
+          </div>
           <div id="panel"></div>
         </div>
         <div class="hint-row"><span>${s.hint}</span><span>${s.autosave}</span></div>

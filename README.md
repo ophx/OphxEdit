@@ -363,6 +363,20 @@ The toolbar popovers (table, image, link, label) mount into the same root as the
 new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadowRoot })
 ```
 
+## Independent scrolling
+
+Set a height on the container and pass `#editor`, `#toolbar` and `#panel` as the `element`, `toolbar` and `panel` options. The toolbar stays above the document. The sidebar content scrolls independently of the document.
+
+```html
+<div style="display: flex; height: 70dvh">
+  <div class="ophx-editor-column" style="flex: 1">
+    <div id="toolbar"></div>
+    <div id="editor" class="ophx-document-scroll"></div>
+  </div>
+  <div id="panel"></div>
+</div>
+```
+
 ## API
 
 ### `new OphxEditor(options)`
