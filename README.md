@@ -440,7 +440,7 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 
 ## Heading numbering and hierarchy
 
-Headings H2–H6 are numbered automatically. H1 is the document title. **Number headings** in the **Style** tab works independently of table and figure numbering. Explicit section settings take precedence. Numbers appear in the document and outline without becoming part of the heading text. Built-in OPHX styles display numbers through CSS. Saving the setting requires an active stylesheet.
+Headings H2–H6 are numbered automatically. H1 is the document title. In the **Style** tab, choose Arabic numerals (4.3.1), Roman numerals (IV.III.I) or **No numbering**. Heading numbering is independent of table and figure numbering. Explicit section settings take precedence. Numbers appear in the document and outline without becoming part of the heading text. Built-in OPHX styles display numbers through CSS. Saving the setting requires an active stylesheet.
 
 The left arrow promotes the current heading (H3 to H2), and the right arrow demotes it (H3 to H4). Other headings keep their levels. Skipped levels have a zero counter. In lists, the right arrow nests an item under its previous sibling, and the left arrow lifts a nested item. Top-level items remain in the list.
 

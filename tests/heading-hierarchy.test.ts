@@ -53,14 +53,17 @@ it('preserves the independent heading setting and respects section overrides', a
   create('<h2>A</h2><section data-autonumbers="false"><h2>B</h2>' +
     '<section data-autonumbers="true"><h2>C</h2></section></section><h2>D</h2>')
   expect(numbers()).toEqual(['1.', undefined, '2.', '3.'])
-  const toggle = document.querySelector<HTMLInputElement>('[name=headingNumbering]')!
-  toggle.click()
+  const select = document.querySelector<HTMLSelectElement>('[name=headingNumbering]')!
+  expect(select.value).toBe('decimal')
+  select.value = ''
+  select.dispatchEvent(new Event('change'))
   expect(numbers()).toEqual([undefined, undefined, '1.', undefined])
   const file = await instance.saveOphx()
   await instance.loadOphx(file)
-  expect(toggle.checked).toBe(false)
+  expect(select.value).toBe('')
   expect(numbers()).toEqual([undefined, undefined, '1.', undefined])
-  toggle.click()
+  select.value = 'decimal'
+  select.dispatchEvent(new Event('change'))
   const restored = await importOphx(await instance.saveOphx())
   expect(restored.styles['default.css']).toContain('counter(ophx-h2) "." counter(ophx-h3)')
   expect(restored.html).not.toContain('1.')
@@ -97,4 +100,39 @@ it('protects the title, plain paragraphs, level bounds and non-editable modes', 
     instance.setMode(mode)
     expect(arrow('indent').disabled).toBe(true)
   }
+})
+
+it('numbers each heading level in Roman numerals independently of captions', async () => {
+  create('<h2>A</h2>'.repeat(4) + '<h3>B</h3>'.repeat(3) + '<h4>C</h4>')
+  const heading = document.querySelector<HTMLSelectElement>('select[name=headingNumbering]')!
+  const caption = document.querySelector<HTMLSelectElement>('select[name=captionStyle]')!
+  const choose = (select: HTMLSelectElement, value: string) => {
+    select.value = value
+    select.dispatchEvent(new Event('change'))
+  }
+  choose(caption, 'decimal')
+  choose(heading, 'upper-roman')
+  expect(numbers().slice(-2)).toEqual(['IV.III', 'IV.III.I'])
+  instance.undo()
+  expect(heading.value).toBe('decimal')
+  expect(numbers().at(-1)).toBe('4.3.1')
+  instance.redo()
+  await instance.loadOphx(await instance.saveOphx())
+  expect(heading.value).toBe('upper-roman')
+  expect(caption.value).toBe('decimal')
+  expect(numbers().at(-1)).toBe('IV.III.I')
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.styles['default.css'].match(/counter\(ophx-h6, upper-roman\)/g)).toHaveLength(1)
+  expect(saved.html).not.toContain('IV.III')
+  instance.setMode('view')
+  expect(heading.disabled).toBe(true)
+  expect(caption.disabled).toBe(true)
+})
+
+it.each([true, false])('reads the old boolean JSON numbering setting %s', enabled => {
+  create('<h2>A</h2>')
+  const json = instance.getJSON()
+  json.attrs = { ...json.attrs, headingNumbering: enabled }
+  instance.setContent(json)
+  expect(numbers()).toEqual([enabled ? '1.' : undefined])
 })

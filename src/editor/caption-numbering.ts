@@ -1,4 +1,5 @@
-import { headingsOff } from './heading-numbering.js'
+import { roman } from './number-format.js'
+import { headingFormat, headingsOff, romanHeadings } from './heading-numbering.js'
 import type { Node } from '@tiptap/pm/model'
 import { sectionSettings } from './section-attributes.js'
 import { Extension } from '@tiptap/core'
@@ -9,7 +10,7 @@ export const CaptionNumbering = Extension.create({
   addGlobalAttributes() {
     return [{
       types: ['doc'],
-      attributes: { headingNumbering: { default: true, rendered: false }, captionStyle: { default: null, rendered: false } },
+      attributes: { headingNumbering: { default: 'decimal', rendered: false }, captionStyle: { default: null, rendered: false } },
     }]
   },
 })
@@ -28,21 +29,6 @@ figure > figcaption::before { content: "${ru ? 'Рисунок' : 'Figure'} " co
 }
 
 const styles = ['ru-decimal', 'ru-upper-roman', 'en-decimal', 'en-upper-roman']
-
-function roman(value: number) {
-  if (value > 3999) return String(value)
-  let result = ''
-  for (const [amount, letters] of [
-    [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
-    [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'],
-  ] as const) {
-    while (value >= amount) {
-      result += letters
-      value -= amount
-    }
-  }
-  return result
-}
 
 export function numberedCaption(kind: 'table' | 'figure', title: string, index: number, style: string) {
   const ru = style.startsWith('ru-')
@@ -79,7 +65,9 @@ function withoutCaptions(css: string) {
 }
 
 export function readHeadingNumbering(css = '') {
-  return !withoutCaptions(css).endsWith(headingsOff)
+  const base = withoutCaptions(css)
+  if (base.endsWith(headingsOff)) return ''
+  return base.endsWith(romanHeadings) ? 'upper-roman' : 'decimal'
 }
 
 export function readCaptionStyle(css = '') {
@@ -103,8 +91,11 @@ export function withCaptionStyle(options: OphxExportOptions, doc: Node, lang: st
   const name = options.activeStylesheet === undefined ? Object.keys(files)[0] : options.activeStylesheet
   if (!name || !Object.hasOwn(files, name)) return options
   const css = withoutCaptions(files[name])
-  const base = css.endsWith(headingsOff) ? css.slice(0, -headingsOff.length) : css
+  const previous = [headingsOff, romanHeadings].find(block => css.endsWith(block))
+  const base = previous ? css.slice(0, -previous.length) : css
+  const format = headingFormat(doc.attrs.headingNumbering)
+  const headings = format === 'upper-roman' ? romanHeadings : format ? '' : headingsOff
   const effective = style || (hasForcedCaption(doc) && (lang === 'ru' ? 'ru-decimal' : 'en-decimal'))
   const suffix = effective && styles.includes(effective) ? rules(effective, !style) : ''
-  return { ...options, styles: { ...files, [name]: base + (doc.attrs.headingNumbering ? '' : headingsOff) + suffix } }
+  return { ...options, styles: { ...files, [name]: base + headings + suffix } }
 }

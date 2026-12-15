@@ -61,6 +61,8 @@ export interface OphxLocale {
     tableActions: string
     editGroup?: string
     tableGroup?: string
+    decimalNumbers?: string
+    romanNumbers?: string
     noNumbers?: string
     headingNumbering?: string
     numbering?: string
@@ -244,8 +246,10 @@ export const ophxEnLocale: OphxLocale = {
     tableActions: 'Table actions',
     editGroup: 'Edit',
     tableGroup: 'Table',
-    noNumbers: 'Off',
-    headingNumbering: 'Number headings',
+    decimalNumbers: 'Arabic',
+    romanNumbers: 'Roman',
+    noNumbers: 'No numbering',
+    headingNumbering: 'Heading numbering',
     numbering: 'Table and figure numbering',
     styleTab: 'Style',
     removeCaption: 'Remove caption',
@@ -422,6 +426,8 @@ export const ophxRuLocale: OphxLocale = {
     tableActions: 'Действия с таблицей',
     editGroup: 'Правка',
     tableGroup: 'Таблица',
+    decimalNumbers: 'Арабские',
+    romanNumbers: 'Римские',
     noNumbers: 'Без нумерации',
     headingNumbering: 'Нумерация заголовков',
     numbering: 'Нумерация таблиц и рисунков',

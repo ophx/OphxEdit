@@ -15,7 +15,7 @@ function create(content = table) {
   instance = new OphxEditor({ element, panel, locale: 'ru', content, editableStorageKey: null })
   instance.editor.view.setProps({ handleScrollToSelection: () => true })
   panel.querySelector<HTMLButtonElement>('[data-tab="style"]')!.click()
-  return panel.querySelector<HTMLSelectElement>('[data-pane="style"] select')!
+  return panel.querySelector<HTMLSelectElement>('[data-pane="style"] select[name="captionStyle"]')!
 }
 
 function style(select: HTMLSelectElement, value: string) {

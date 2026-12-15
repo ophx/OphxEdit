@@ -1,4 +1,4 @@
-import { headingNumbers } from './heading-numbering.js'
+import { headingFormat, headingNumbers } from './heading-numbering.js'
 import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
@@ -123,39 +123,45 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   const stylePane = ownerDocument.createElement('div')
   stylePane.className = 'ophx-panel__pane'
   stylePane.dataset.pane = 'style'
-  const label = ownerDocument.createElement('label')
-  label.textContent = locale.toolbar.numbering!
-  const select = ownerDocument.createElement('select')
-  for (const [value, text] of [['', locale.toolbar.noNumbers!], ['decimal', '1, 2, 3'], ['upper-roman', 'I, II, III']]) {
-    const option = ownerDocument.createElement('option')
-    option.value = value
-    option.textContent = text
-    select.append(option)
+  function numberingSelect(name: 'headingNumbering' | 'captionStyle', title: string) {
+    const label = ownerDocument.createElement('label')
+    label.textContent = title
+    const field = ownerDocument.createElement('span')
+    field.className = 'ophx-panel__numbering'
+    const select = ownerDocument.createElement('select')
+    select.name = name
+    const t = locale.toolbar
+    const headings = name === 'headingNumbering'
+    for (const [value, text] of [
+      ['', t.noNumbers!],
+      ['decimal', t.decimalNumbers + (headings ? ' (1.2.3)' : ' (1, 2, 3)')],
+      ['upper-roman', t.romanNumbers + (headings ? ' (I.II.III)' : ' (I, II, III)')],
+    ]) {
+      const option = ownerDocument.createElement('option')
+      option.value = value
+      option.textContent = text
+      select.append(option)
+    }
+    select.onchange = () => {
+      if (!canEditStructure(editor)) return
+      const lang = editor.view.dom.lang === 'ru' ? 'ru' : 'en'
+      const value = headings ? select.value : select.value ? lang + '-' + select.value : null
+      editor.view.dispatch(closeHistory(editor.state.tr).setDocAttribute(name, value))
+    }
+    field.append(select)
+    label.append(field)
+    stylePane.append(label)
+    return select
   }
-  const headingLabel = ownerDocument.createElement('label')
-  const headingToggle = ownerDocument.createElement('input')
-  headingToggle.type = 'checkbox'
-  headingToggle.name = 'headingNumbering'
-  headingLabel.append(headingToggle, ' ' + locale.toolbar.headingNumbering!)
-  headingToggle.onchange = () => {
-    if (!canEditStructure(editor)) return
-    editor.view.dispatch(closeHistory(editor.state.tr).setDocAttribute('headingNumbering', headingToggle.checked))
-  }
+  const headingSelect = numberingSelect('headingNumbering', locale.toolbar.headingNumbering!)
+  const captionSelect = numberingSelect('captionStyle', locale.toolbar.numbering!)
   function syncStyle() {
-    headingToggle.checked = editor.state.doc.attrs.headingNumbering
-    headingToggle.disabled = !canEditStructure(editor)
-    select.value = editor.state.doc.attrs.captionStyle?.slice(3) ?? ''
-    select.disabled = !canEditStructure(editor)
-  }
-  select.onchange = () => {
-    if (!canEditStructure(editor)) return
-    const lang = editor.view.dom.lang === 'ru' ? 'ru' : 'en'
-    const style = select.value ? lang + '-' + select.value : null
-    editor.view.dispatch(closeHistory(editor.state.tr).setDocAttribute('captionStyle', style))
+    const { attrs } = editor.state.doc
+    headingSelect.value = headingFormat(attrs.headingNumbering)
+    captionSelect.value = attrs.captionStyle?.slice(3) ?? ''
+    headingSelect.disabled = captionSelect.disabled = !canEditStructure(editor)
   }
   syncStyle()
-  label.append(select)
-  stylePane.append(headingLabel, label)
   body.append(stylePane)
 
   const attributesPane = ownerDocument.createElement('div')

@@ -543,7 +543,7 @@ export class OphxEditor {
     captionStyle: string | null = content && typeof content === 'object' && !Array.isArray(content)
       ? content.attrs?.captionStyle ?? null : null,
     headingNumbering = content && typeof content === 'object' && !Array.isArray(content)
-      ? content.attrs?.headingNumbering ?? true : true): void {
+      ? content.attrs?.headingNumbering ?? 'decimal' : 'decimal'): void {
     const storage = this.editor.storage.ophxTemplateFill
     storage.bypass = true
     try {

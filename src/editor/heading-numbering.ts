@@ -1,5 +1,12 @@
 import type { Node } from '@tiptap/pm/model'
+import { roman } from './number-format.js'
 import { sectionSettings } from './section-attributes.js'
+
+// Older JSON documents stored a checkbox value.
+export function headingFormat(value: unknown) {
+  if (value === false || value === '') return ''
+  return value === 'upper-roman' ? 'upper-roman' : 'decimal'
+}
 
 // ProseMirror documents are immutable. Share the same numbering between the
 // view, outline and toolbar, even when some headings are folded or excluded.
@@ -9,14 +16,16 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
   const cached = cache.get(doc)
   if (cached) return cached
   const numbers = new Map<number, string>()
+  const format = headingFormat(doc.attrs.headingNumbering)
+  const numeral = format === 'upper-roman' ? roman : String
   const counters = [0, 0, 0, 0, 0]
   doc.descendants((node, pos) => {
     if (node.type.name !== 'heading') return !node.isTextblock
     const index = node.attrs.level - 2
-    if (index < 0 || !(sectionSettings(doc.resolve(pos)).autonumbers ?? doc.attrs.headingNumbering)) return false
+    if (index < 0 || !(sectionSettings(doc.resolve(pos)).autonumbers ?? format)) return false
     counters[index]++
     counters.fill(0, index + 1)
-    numbers.set(pos, counters.slice(0, index + 1).join('.') + (index === 0 ? '.' : ''))
+    numbers.set(pos, counters.slice(0, index + 1).map(numeral).join('.') + (index === 0 ? '.' : ''))
     return false
   })
   cache.set(doc, numbers)
@@ -26,7 +35,8 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
 // Standalone OPHX styles use CSS counters. No generated number enters document.html.
 const levels = [2, 3, 4, 5, 6]
 const names = levels.map(level => 'ophx-h' + level)
-export const headingCss = `
+function headingRules(style: string) {
+  return `
 body { counter-set: ${names.join(' ')}; }
 body section:is([data-autonumbers="false"], [autonumbers="false"]) {
   --ophx-heading-step: 0; --ophx-heading-display: none; --ophx-heading-reset: none;
@@ -36,10 +46,13 @@ body section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""
 }
 ${levels.map((level, index) => {
   const reset = names.slice(index + 1).join(' ')
-  const prefix = names.slice(0, index + 1).map(name => 'counter(' + name + ')').join(' "." ')
+  const prefix = names.slice(0, index + 1).map(name => 'counter(' + name + style + ')').join(' "." ')
   return `body h${level} { counter-increment: ${names[index]} var(--ophx-heading-step, 1);${reset ? ' counter-set: var(--ophx-heading-reset, ' + reset + ');' : ''} }
 body h${level}::before { display: var(--ophx-heading-display, inline); content: ${prefix} "${index ? '' : '.'} "; }`
 }).join('\n')}
 `
+}
 
+export const headingCss = headingRules('')
+export const romanHeadings = headingRules(', upper-roman')
 export const headingsOff = '\nbody { --ophx-heading-step: 0; --ophx-heading-display: none; --ophx-heading-reset: none; }\n'

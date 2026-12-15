@@ -21,7 +21,7 @@ function items(kind: string) {
   return Array.from(panel.querySelectorAll<HTMLButtonElement>(`details[data-kind="${kind}"] button`))
 }
 function style(value: string) {
-  const select = panel.querySelector<HTMLSelectElement>('[data-pane="style"] select')!
+  const select = panel.querySelector<HTMLSelectElement>('[data-pane="style"] select[name="captionStyle"]')!
   select.value = value
   select.dispatchEvent(new Event('change'))
 }
