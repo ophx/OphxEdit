@@ -1,3 +1,4 @@
+import { documentProperties } from './document-properties.js'
 import { headingNumbers } from './heading-numbering.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
 import { glossaryEntries, openGlossary } from './glossary.js'
@@ -192,7 +193,38 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   ownerDocument.addEventListener('click', outsideMenus)
 
   formatWrap.append(formatButton, formatMenu)
-  tools.append(formatWrap)
+  const properties = documentProperties.get(editor)
+  const selectors = ownerDocument.createElement('div')
+  selectors.className = 'ophx-toolbar__selectors'
+  const stylesheet = ownerDocument.createElement('select')
+  stylesheet.className = 'ophx-toolbar__stylesheet'
+  stylesheet.setAttribute('aria-label', locale.toolbar.stylesheet ?? 'CSS')
+  const refreshStyles = () => {
+    if (!properties) return
+    const { styles, activeStylesheet } = properties.read()
+    stylesheet.replaceChildren()
+    for (const name of ['', ...Object.keys(styles ?? {})]) {
+      const option = ownerDocument.createElement('option')
+      option.value = name
+      option.textContent = name || locale.toolbar.noStyle || '—'
+      stylesheet.append(option)
+    }
+    stylesheet.value = activeStylesheet ?? ''
+    stylesheet.title = stylesheet.selectedOptions[0]?.textContent ?? ''
+  }
+  if (properties) {
+    refreshStyles()
+    stylesheet.addEventListener('change', () => {
+      const activeStylesheet = stylesheet.value || null
+      if (canEditStructure(editor) && activeStylesheet !== properties.read().activeStylesheet) {
+        properties.write({ activeStylesheet })
+      }
+    })
+    editor.view.dom.addEventListener('ophx:propertieschange', refreshStyles)
+    selectors.append(stylesheet)
+  }
+  selectors.append(formatWrap)
+  tools.append(selectors)
 
   const buttons = new Map<string, HTMLButtonElement>()
   for (const item of getButtons(locale)) {
@@ -846,6 +878,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const refresh = () => {
     const editable = canEditStructure(editor)
+    stylesheet.disabled = !editable
     formatButton.disabled = !editable
     for (const [action, button] of buttons) {
       if (action !== 'toc') button.disabled = !editable
@@ -919,6 +952,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   refresh()
   return () => {
     ownerDocument.removeEventListener('click', outsideMenus)
+    editor.view.dom.removeEventListener('ophx:propertieschange', refreshStyles)
     layout.destroy()
     editor.off('transaction', handleTransaction)
     editor.off('selectionUpdate', handleSelectionUpdate)

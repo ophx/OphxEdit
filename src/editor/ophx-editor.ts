@@ -9,7 +9,7 @@ import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
 import { OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
 import { VideoPreview } from './video-preview.js'
-import { defaultDocumentStyles } from './document-styles.js'
+import { defaultDocumentStyles, mountDocumentPreview } from './document-styles.js'
 import { Editor, type Content, type EditorOptions } from '@tiptap/core'
 import { StarterKit } from '@tiptap/starter-kit'
 import { Underline } from '@tiptap/extension-underline'
@@ -58,6 +58,8 @@ export interface OphxFieldValue {
 }
 
 export interface OphxEditorOptions {
+  /** Stylesheets for new documents, with the first file active by default. */
+  styles?: Record<string, string>
   /** Container for the document: an element or a CSS selector. */
   element: HTMLElement | string
   /**
@@ -158,7 +160,15 @@ const DEFAULT_EDITABLE_STORAGE_KEY = 'ophx-editor-editable'
 export class OphxEditor {
   readonly editor: Editor
   private readonly videoPreview = new VideoPreview()
-  private archiveDefaults: OphxExportOptions | null = null
+  private readonly initialStyles: OphxExportOptions
+  private readonly preview: ReturnType<typeof mountDocumentPreview>
+  private archiveDefaults: OphxExportOptions
+
+  private refreshStyles() {
+    const { styles, activeStylesheet } = this.archiveDefaults
+    this.preview.update(activeStylesheet ? styles?.[activeStylesheet] ?? '' : '')
+    this.editor.view.dom.dispatchEvent(new Event('ophx:propertieschange'))
+  }
   private readonly editableStorageKey: string | null
   private readonly unmountGlossarySuggestions: () => void
   private readonly unmountTableResize: () => void
@@ -201,6 +211,9 @@ export class OphxEditor {
   }
 
   constructor(options: OphxEditorOptions) {
+    const styles = options.styles && Object.keys(options.styles).length ? { ...options.styles } : defaultDocumentStyles()
+    this.initialStyles = { styles, activeStylesheet: Object.keys(styles)[0] }
+    this.archiveDefaults = this.initialStyles
     this.editableStorageKey = options.editableStorageKey === undefined
       ? DEFAULT_EDITABLE_STORAGE_KEY
       : options.editableStorageKey
@@ -297,6 +310,18 @@ export class OphxEditor {
       this.unmountTableMenu = mountTableMenu(this.editor, popoverContainer, this.locale,
         message => this.emitError('runtime', 'CLIPBOARD_UNAVAILABLE', message))
     }
+    this.preview = mountDocumentPreview(this.editor.view.dom)
+    this.refreshStyles()
+    documentProperties.set(this.editor, {
+      read: () => this.archiveDefaults,
+      write: patch => {
+        this.archiveDefaults = { ...this.archiveDefaults, ...patch }
+        if ('activeStylesheet' in patch) this.refreshStyles()
+        this.revision += 1
+        this.updateDirty()
+        this.emit('change', { revision: this.revision, origin: 'user', dirty: this.dirty })
+      },
+    })
     if (options.toolbar) {
       this.unmountToolbar = mountToolbar(
         resolveElement(options.toolbar, 'toolbar'),
@@ -304,15 +329,6 @@ export class OphxEditor {
         { ...options.toolbarOptions, popoverContainer, locale: this.locale },
       )
     }
-    documentProperties.set(this.editor, {
-      read: () => this.archiveDefaults ?? {},
-      write: patch => {
-        this.archiveDefaults = { ...this.archiveDefaults, ...patch }
-        this.revision += 1
-        this.updateDirty()
-        this.emit('change', { revision: this.revision, origin: 'user', dirty: this.dirty })
-      },
-    })
     if (options.panel) {
       this.unmountPanel = mountPanel(
         resolveElement(options.panel, 'panel'),
@@ -494,8 +510,8 @@ export class OphxEditor {
   }
 
   setContent(content: Content, options: OphxSetContentOptions = {}): void {
-    this.archiveDefaults = null
-    this.editor.view.dom.dispatchEvent(new Event('ophx:propertieschange'))
+    this.archiveDefaults = this.initialStyles
+    this.refreshStyles()
     const emitUpdate = options.emitUpdate ?? false
     if (emitUpdate) this.runWithOrigin('api', () => this.replaceDocument(content, true))
     else this.replaceDocument(content, false)
@@ -644,12 +660,13 @@ export class OphxEditor {
         metaXml: document.metaXml,
         filename: document.filename,
         title: document.title,
-        styles: document.styles,
-        activeStylesheet: document.activeStylesheet,
+        ...(Object.keys(document.styles).length
+          ? { styles: document.styles, activeStylesheet: document.activeStylesheet }
+          : { styles: defaultDocumentStyles(), activeStylesheet: 'default.css' }),
         bodyContentEditable: document.bodyContentEditable,
         assets: document.assets,
       }
-      this.editor.view.dom.dispatchEvent(new Event('ophx:propertieschange'))
+      this.refreshStyles()
       this.savedRevision = this.revision
       this.updateDirty()
       this.initFieldTracking()
@@ -725,6 +742,7 @@ export class OphxEditor {
     this.unmountPanel?.()
     this.unmountPanel = null
     this.editor.view.dom.removeEventListener('keydown', this.handleKeydown)
+    this.preview.destroy()
     documentProperties.delete(this.editor)
     this.editor.destroy()
     this.videoPreview.clear()

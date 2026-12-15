@@ -16,11 +16,11 @@ it('previews archive alternatives and saves the selected style or no style', asy
     const input = document.querySelector<HTMLInputElement>('#file-input')!
     Object.defineProperty(input, 'files', { value: [toOphxFile(blob, 'example.ophx')] })
     input.dispatchEvent(new Event('change'))
-    const select = document.querySelector<HTMLSelectElement>('#theme-select')!
+    const select = document.querySelector<HTMLSelectElement>('#toolbar .ophx-toolbar__stylesheet')!
     await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual(['', ...Object.keys(styles)]))
     expect(select.disabled).toBe(false)
     expect(select.value).toBe('modern.css')
-    const preview = document.querySelector('[data-ophx-demo-theme]')!
+    const preview = document.querySelector('[data-ophx-preview-style]')!
     expect(preview.textContent).toContain('red')
     for (const name of ['Печать.css', '']) {
       select.value = name
@@ -38,4 +38,35 @@ it('previews archive alternatives and saves the selected style or no style', asy
     download.mockRestore()
     localStorage.clear()
   }
+})
+
+it('isolates toolbar styles, tracks changes and resets the selection on replacement', async () => {
+  document.body.innerHTML = '<div id="bar"></div><div id="first"></div><div id="second"></div><p>Host</p>'
+  const first = new OphxEditor({ element: '#first', toolbar: '#bar', content: '<p>First</p>' })
+  const second = new OphxEditor({ element: '#second', content: '<p>Second</p>' })
+  try {
+    const select = document.querySelector<HTMLSelectElement>('#bar .ophx-toolbar__stylesheet')!
+    expect(select.value).toBe('default.css')
+    const styles = { 'a.css': '', 'b.css': 'body, p { color: red }' }
+    await first.loadOphx(await exportOphx('<p>First</p>', { styles, activeStylesheet: null }))
+    expect(select.value).toBe('')
+    expect(first.isDirty).toBe(false)
+    select.value = 'b.css'
+    select.dispatchEvent(new Event('change'))
+    expect(first.isDirty).toBe(true)
+    const color = (selector: string) => getComputedStyle(document.querySelector(selector)!).color
+    expect(color('#first p')).toBe('rgb(255, 0, 0)')
+    expect(color('#second p')).not.toBe(color('#first p'))
+    expect(color('body > p')).not.toBe(color('#first p'))
+    expect((await importOphx(await first.saveOphx())).activeStylesheet).toBe('b.css')
+    first.setContent('<p>New</p>')
+    expect(Array.from(select.options, o => o.value)).toEqual(['', 'default.css'])
+    expect(select.value).toBe('default.css')
+    first.setMode('view')
+    expect(select.disabled).toBe(true)
+  } finally {
+    first.destroy()
+    second.destroy()
+  }
+  expect(document.querySelector('[data-ophx-preview-style]')).toBeNull()
 })

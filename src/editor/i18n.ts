@@ -28,6 +28,8 @@ export interface OphxLocale {
     undo: string
     redo: string
     style: string
+    stylesheet?: string
+    noStyle?: string
     styleParagraph: string
     technicalText?: string
     inlineCode?: string
@@ -213,6 +215,8 @@ export const ophxEnLocale: OphxLocale = {
     undo: 'Undo (⌘/Ctrl+Z)',
     redo: 'Redo (⌘/Ctrl+Shift+Z)',
     style: 'Text style',
+    stylesheet: 'Document stylesheet',
+    noStyle: 'No style',
     styleParagraph: 'Paragraph',
     technicalText: 'Technical text',
     inlineCode: 'Inline code (⌘/Ctrl+E)',
@@ -393,6 +397,8 @@ export const ophxRuLocale: OphxLocale = {
     undo: 'Отменить (⌘/Ctrl+Z)',
     redo: 'Повторить (⌘/Ctrl+Shift+Z)',
     style: 'Стиль текста',
+    stylesheet: 'Стиль документа',
+    noStyle: 'Без стиля',
     styleParagraph: 'Обычный текст',
     technicalText: 'Технический текст',
     inlineCode: 'Код в строке (⌘/Ctrl+E)',

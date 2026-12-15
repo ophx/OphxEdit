@@ -320,11 +320,36 @@
   border-color: #1e88c4;
   box-shadow: 0 0 0 2px rgba(30, 136, 196, 0.16);
 }
-.ophx-toolbar__style-wrap {
+.ophx-toolbar__selectors {
+  display: inline-flex;
+  align-items: center;
   flex: none;
+  max-width: calc(100% - 34px);
+}
+.ophx-toolbar__stylesheet {
+  box-sizing: border-box;
+  width: 126px;
+  min-width: 0;
+  height: 33px;
+  padding: 0 8px;
+  border: 1px solid #d8dce6;
+  border-radius: 7px;
+  background: #fff;
+  color: #2d313b;
+  font: 500 13px "Segoe UI", Tahoma, sans-serif;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ophx-toolbar__stylesheet:focus-visible { outline: 2px solid #228ac6; }
+.ophx-toolbar__stylesheet:disabled { opacity: .5; cursor: default; }
+.ophx-toolbar__stylesheet + .ophx-toolbar__style-wrap {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid #d8dce6;
+}
+.ophx-toolbar__style-wrap {
   position: relative;
   min-width: 0;
-  max-width: calc(100% - 34px);
   width: 152px;
   display: inline-flex;
 }
