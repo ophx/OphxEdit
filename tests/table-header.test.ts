@@ -12,11 +12,15 @@ function create(content = table) {
   const element = document.createElement('div')
   document.body.append(toolbar, element)
   instance = new OphxEditor({ toolbar, element, content, locale: 'ru', editableStorageKey: null })
+  instance.editor.view.coordsAtPos = () => new DOMRect()
   return instance.editor
 }
 
 function toggle() {
-  return document.querySelector<HTMLInputElement>('[data-command="toggleHeaderRow"]')!
+  if (!document.querySelector('.ophx-table-menu')) {
+    instance.editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }))
+  }
+  return document.querySelector<HTMLButtonElement>('[data-command="toggleHeaderRow"]')!
 }
 
 function parsed(html: string) {
@@ -32,10 +36,10 @@ it('toggles the first row from the body and keeps content, widths, spans and ali
   const editor = create()
   editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize - 4)
   const pos = editor.state.selection.from
-  expect(toggle().checked).toBe(false)
+  expect(toggle().getAttribute('aria-checked')).toBe('false')
   expect(toggle().disabled).toBe(false)
   toggle().click()
-  expect(toggle().checked).toBe(true)
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
   expect(editor.state.selection.from).toBe(pos)
   const blob = await instance.saveOphx({ specVersion: '0.4.7' })
   const doc = parsed(await readZipEntryText(blob, 'document.html'))
@@ -43,10 +47,10 @@ it('toggles the first row from the body and keeps content, widths, spans and ali
   expect(doc.querySelectorAll('tbody tr')).toHaveLength(2)
   await instance.loadOphx(blob)
   editor.commands.setTextSelection(4)
-  expect(toggle().parentElement?.parentElement?.hidden).toBe(false)
-  expect(toggle().checked).toBe(true)
+  expect(toggle().getAttribute('role')).toBe('menuitemcheckbox')
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
   toggle().click()
-  expect(toggle().checked).toBe(false)
+  expect(toggle().getAttribute('aria-checked')).toBe('false')
   const result = parsed(instance.getHTML())
   expect(result.querySelector('thead, th')).toBeNull()
   expect(result.querySelectorAll('tbody tr')).toHaveLength(3)
@@ -58,9 +62,9 @@ it('updates checkbox state on undo and redo without changing body header cells',
   toggle().click()
   expect(parsed(instance.getHTML()).querySelectorAll('thead th')).toHaveLength(2)
   instance.undo()
-  expect(toggle().checked).toBe(false)
+  expect(toggle().getAttribute('aria-checked')).toBe('false')
   instance.redo()
-  expect(toggle().checked).toBe(true)
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
   expect(parsed(instance.getHTML()).querySelector('tbody th')?.textContent).toBe('Label')
 })
 

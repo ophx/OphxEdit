@@ -3,7 +3,6 @@ import { closeHistory } from '@tiptap/pm/history'
 import { createLinkTargets, type LinkTarget } from './link-targets.js'
 import { TextSelection } from '@tiptap/pm/state'
 import { anchorId, applyLink, canReplaceCaption, linkCaption } from './link-caption.js'
-import { headerState } from './table-header.js'
 import { getMarkRange, type Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { canEditStructure } from './extensions.js'
@@ -388,111 +387,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (!path.includes(tablePopover) && !path.includes(tableButton)) closeTablePopover()
   }
   document.addEventListener('click', handleTableOutsideClick)
-
-  const tableContextPopover = ownerDocument.createElement('div')
-  tableContextPopover.className = 'ophx-table-context'
-  tableContextPopover.setAttribute('role', 'toolbar')
-  tableContextPopover.setAttribute('aria-label', locale.toolbar.tableActions)
-  tableContextPopover.hidden = true
-  tableContextPopover.innerHTML = `
-    <button type="button" data-command="addRow" aria-label="${locale.toolbar.addRow}" title="${locale.toolbar.addRow}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H4zM4 10h16M10 4v12M12 20v-4M10 18h4"/></svg></button>
-    <button type="button" data-command="deleteRow" aria-label="${locale.toolbar.deleteRow}" title="${locale.toolbar.deleteRow}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H4zM4 10h16M10 4v12M10 20h4"/></svg></button>
-    <span class="ophx-table-context__divider" aria-hidden="true"></span>
-    <button type="button" data-command="addColumn" aria-label="${locale.toolbar.addColumn}" title="${locale.toolbar.addColumn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M20 12h-4M18 10v4"/></svg></button>
-    <button type="button" data-command="deleteColumn" aria-label="${locale.toolbar.deleteColumn}" title="${locale.toolbar.deleteColumn}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v16H4zM10 4v16M18 10v4"/></svg></button>
-    <span class="ophx-table-context__divider" aria-hidden="true"></span>
-    <button type="button" data-command="mergeCells"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H3v16h6M15 4h6v16h-6M5 12h5m-3-3 3 3-3 3M19 12h-5m3-3-3 3 3 3"/></svg></button>
-    <button type="button" data-command="splitCell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M10 12H5m3-3-3 3 3 3M14 12h5m-3-3 3 3-3 3"/></svg></button>
-  `
-  const headerLabel = ownerDocument.createElement('label')
-  headerLabel.className = 'ophx-table-context__header'
-  headerLabel.title = locale.toolbar.repeatHeader ?? locale.toolbar.headerRow
-  const headerCheck = ownerDocument.createElement('input')
-  headerCheck.type = 'checkbox'
-  headerCheck.dataset.command = 'toggleHeaderRow'
-  headerLabel.append(headerCheck, locale.toolbar.headerRow)
-  tableContextPopover.append(headerLabel)
-  headerCheck.addEventListener('change', () => {
-    editor.commands.toggleHeaderRow()
-    headerCheck.checked = headerState(editor.state)?.enabled ?? false
-    editor.commands.focus(undefined, { scrollIntoView: false })
-  })
-  const mergeButton = tableContextPopover.querySelector<HTMLButtonElement>('[data-command="mergeCells"]')!
-  const splitButton = tableContextPopover.querySelector<HTMLButtonElement>('[data-command="splitCell"]')!
-  mergeButton.title = locale.toolbar.mergeCells!
-  splitButton.title = locale.toolbar.splitCell!
-  for (const button of [mergeButton, splitButton]) button.setAttribute('aria-label', button.title)
-  popoverContainer.append(tableContextPopover)
-
-  const activeTableElement = (): HTMLTableElement | null => {
-    const { $from } = editor.state.selection
-    for (let depth = $from.depth; depth > 0; depth -= 1) {
-      if ($from.node(depth).type.name !== 'table') continue
-      const dom = editor.view.nodeDOM($from.before(depth))
-      return dom instanceof HTMLTableElement ? dom : dom instanceof HTMLElement ? dom.querySelector('table') : null
-    }
-    return null
-  }
-
-  const positionTableContextPopover = () => {
-    if (tableContextPopover.hidden) return
-    const table = activeTableElement()
-    if (!table) return
-    const rect = table.getBoundingClientRect()
-    const padding = 8
-    const width = tableContextPopover.offsetWidth
-    const height = tableContextPopover.offsetHeight
-    const left = Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding))
-    const above = rect.top - height - 8 >= padding
-    const top = above ? rect.top - height - 8 : Math.min(rect.bottom + 8, window.innerHeight - height - padding)
-    tableContextPopover.style.left = `${left}px`
-    tableContextPopover.style.top = `${Math.max(padding, top)}px`
-  }
-
-  const syncTableContextPopover = () => {
-    if (!canEditStructure(editor) || !editor.isActive('table')) {
-      headerCheck.disabled = true
-      headerCheck.checked = false
-      tableContextPopover.hidden = true
-      window.removeEventListener('resize', positionTableContextPopover)
-      document.removeEventListener('scroll', positionTableContextPopover, true)
-      return
-    }
-    const header = headerState(editor.state)
-    headerCheck.checked = header?.enabled ?? false
-    headerCheck.disabled = !header?.available
-    mergeButton.disabled = !editor.can().mergeCells()
-    splitButton.disabled = !editor.can().splitCell()
-    tableContextPopover.hidden = false
-    positionTableContextPopover()
-    window.addEventListener('resize', positionTableContextPopover)
-    document.addEventListener('scroll', positionTableContextPopover, true)
-  }
-
-  tableContextPopover.addEventListener('mousedown', (event) => event.preventDefault())
-  tableContextPopover.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-command]')
-    if (!button || button.disabled || !canEditStructure(editor)) return
-    const command = button.dataset.command
-    if (command === 'mergeCells' || command === 'splitCell') {
-      if (editor.commands[command]()) editor.commands.focus()
-      return
-    }
-    const chain = editor.chain().focus()
-    if (command === 'addRow') chain.addRowAfter().run()
-    else if (command === 'deleteRow') chain.deleteRow().run()
-    else if (command === 'addColumn') chain.addColumnAfter().run()
-    else if (command === 'deleteColumn') chain.deleteColumn().run()
-  })
-  const handleTableContextOutsideClick = (event: MouseEvent) => {
-    if (tableContextPopover.hidden) return
-    const path = event.composedPath()
-    const table = activeTableElement()
-    if (!path.includes(tableContextPopover) && !(table && path.includes(table))) {
-      tableContextPopover.hidden = true
-    }
-  }
-  document.addEventListener('click', handleTableContextOutsideClick)
 
   const imagePopover = ownerDocument.createElement('div')
   imagePopover.className = 'ophx-image-popover'
@@ -1027,7 +921,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     // Undo/redo stay available while filling a template.
     buttons.get('undo')!.disabled = !editor.isEditable || !editor.can().undo()
     buttons.get('redo')!.disabled = !editor.isEditable || !editor.can().redo()
-    syncTableContextPopover()
     if (!editable || !editor.isActive('image')) closeImagePopover()
     else if (imagePopover.hidden) openImagePopover()
     else {
@@ -1088,10 +981,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     document.removeEventListener('click', handleTableOutsideClick)
     closeTablePopover()
     tablePopover.remove()
-    document.removeEventListener('click', handleTableContextOutsideClick)
-    window.removeEventListener('resize', positionTableContextPopover)
-    document.removeEventListener('scroll', positionTableContextPopover, true)
-    tableContextPopover.remove()
     document.removeEventListener('click', handleImageOutsideClick)
     closeImagePopover()
     imagePopover.remove()

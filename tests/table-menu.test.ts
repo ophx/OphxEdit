@@ -191,3 +191,45 @@ it('keeps the menu inside the viewport after resize', () => {
   expect(menu()?.style.left).toBe('74px')
   expect(menu()?.style.top).toBe('54px')
 })
+
+it('shows only the context menu and switches between the three flyouts', () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar })
+  select(0, 1)
+  expect(document.querySelector('.ophx-table-context')).toBeNull()
+  expect(menu()).toBeNull()
+  open(1)
+  const entries = Array.from(menu()!.querySelectorAll<HTMLButtonElement>(':scope > button'))
+  expect(entries.map(entry => entry.textContent)).toEqual([
+    'Копировать (Ctrl+C)', 'Вырезать (Ctrl+X)', 'Вставить (Ctrl+V)',
+    'Строка заголовка', 'Подпись таблицы', 'Ячейки', 'Вставить', 'Удалить',
+  ])
+  const cells = button('mergeCells').parentElement!
+  const insert = button('addRowBefore').parentElement!
+  expect(cells.hidden).toBe(true)
+  entries[5].dispatchEvent(new MouseEvent('mouseenter'))
+  expect(cells.hidden).toBe(false)
+  expect(insert.hidden).toBe(true)
+  entries[6].dispatchEvent(new MouseEvent('mouseenter'))
+  expect(insert.hidden).toBe(false)
+  expect(cells.hidden).toBe(true)
+  expect(editor.view.dom.querySelectorAll('.selectedCell')).toHaveLength(2)
+})
+
+it('navigates into and out of a submenu with the keyboard', () => {
+  const editor = create()
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect())
+  const key = (target: EventTarget, key: string) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, cancelable: true }))
+  key(editor.view.dom, 'ContextMenu')
+  key(document.activeElement!, 'End')
+  const trigger = document.activeElement!
+  expect(trigger.textContent).toBe('Удалить')
+  key(trigger, 'ArrowRight')
+  expect(document.activeElement).toBe(button('deleteRow'))
+  key(document.activeElement!, 'ArrowLeft')
+  expect(document.activeElement).toBe(trigger)
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  key(trigger, 'Escape')
+  expect(menu()).toBeNull()
+})

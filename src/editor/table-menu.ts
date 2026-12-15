@@ -45,6 +45,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   let listeners: AbortController | undefined
 
   function close() {
+    collapse()
     listeners?.abort()
     listeners = undefined
     menu.remove()
@@ -55,12 +56,49 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     editor.view.focus()
   }
 
-  function group(label: string) {
-    const title = doc.createElement('div')
-    title.className = 'ophx-table-menu__group'
-    title.textContent = label
-    title.setAttribute('role', 'presentation')
-    menu.append(title)
+  let active: { trigger: HTMLButtonElement; panel: HTMLElement } | undefined
+
+  function collapse() {
+    if (!active) return
+    active.trigger.setAttribute('aria-expanded', 'false')
+    active.panel.hidden = true
+    active = undefined
+  }
+
+  function submenu(label: string, ...items: HTMLButtonElement[]) {
+    const trigger = doc.createElement('button')
+    trigger.type = 'button'
+    trigger.tabIndex = -1
+    trigger.textContent = label
+    trigger.setAttribute('role', 'menuitem')
+    trigger.setAttribute('aria-haspopup', 'menu')
+    trigger.setAttribute('aria-expanded', 'false')
+    const panel = doc.createElement('div')
+    panel.setAttribute('role', 'menu')
+    panel.setAttribute('aria-label', label)
+    panel.className = 'ophx-table-menu__submenu'
+    panel.hidden = true
+    panel.append(...items)
+    menu.append(trigger, panel)
+
+    const expand = () => {
+      collapse()
+      trigger.setAttribute('aria-expanded', 'true')
+      panel.hidden = false
+      active = { trigger, panel }
+      const box = menu.getBoundingClientRect()
+      const left = box.right + panel.offsetWidth <= win.innerWidth - 6
+        ? box.right - 2 : box.left - panel.offsetWidth + 2
+      panel.style.left = Math.max(6, left) + 'px'
+      panel.style.top = Math.max(6, Math.min(trigger.getBoundingClientRect().top - 5,
+        win.innerHeight - panel.offsetHeight - 6)) + 'px'
+    }
+    trigger.onmouseenter = expand
+    trigger.onmousedown = event => event.preventDefault()
+    trigger.onclick = () => {
+      expand()
+      panel.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true })
+    }
   }
 
   function item(action: TableAction | ClipboardAction | 'tableCaption', label: string, enabled: boolean, checked?: boolean) {
@@ -89,6 +127,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
         editor.commands[action]()
       }
     })
+    button.onmouseenter = () => { if (button.parentElement === menu) collapse() }
     menu.append(button)
     return button
   }
@@ -144,30 +183,32 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const clipboard = win.navigator.clipboard
     const writable = !state.selection.empty && (typeof clipboard?.writeText === 'function' ||
       (typeof clipboard?.write === 'function' && typeof win.ClipboardItem === 'function'))
-    group(t.editGroup!)
-    item('cut', t.cut!, writable)
-    item('copy', t.copy!, writable)
-    const paste = item('paste', t.paste!, !!(clipboard?.read || clipboard?.readText))
+    item('copy', t.copy! + ' (Ctrl+C)', writable)
+    item('cut', t.cut! + ' (Ctrl+X)', writable)
+    const paste = item('paste', t.paste! + ' (Ctrl+V)', !!(clipboard?.read || clipboard?.readText))
     void clipboardHasText(win.navigator).then(hasText => {
       if (hasText === false) paste.disabled = true
     })
-    group(t.tableGroup!)
-    item('tableCaption', t.tableCaption!, true)
-    item('addRowBefore', t.addRowBefore!, true)
-    item('addRowAfter', t.addRow, true)
-    item('addColumnBefore', t.addColumnBefore!, true)
-    item('addColumnAfter', t.addColumn, true)
-    item('deleteRow', t.deleteRow, rect.bottom - rect.top < rect.map.height)
-    item('deleteColumn', t.deleteColumn, rect.right - rect.left < rect.map.width)
-    item('deleteTable', t.deleteTable!, true)
+    menu.append(doc.createElement('hr'))
     item('toggleHeaderRow', t.headerRow, header.available, header.enabled)
-    group(t.cellsGroup!)
-    item('mergeCells', t.mergeCells!, editor.can().mergeCells())
-    item('splitCell', t.splitCell!, editor.can().splitCell())
+    item('tableCaption', t.tableCaption!, true)
+    submenu(t.cellsGroup!,
+      item('mergeCells', t.mergeCells!, editor.can().mergeCells()),
+      item('splitCell', t.splitCell!, editor.can().splitCell()))
+    submenu(t.insertGroup!,
+      item('addRowBefore', t.addRowBefore!, true),
+      item('addRowAfter', t.addRow, true),
+      item('addColumnBefore', t.addColumnBefore!, true),
+      item('addColumnAfter', t.addColumn, true))
+    submenu(t.deleteGroup!,
+      item('deleteRow', t.deleteRow, rect.bottom - rect.top < rect.map.height),
+      item('deleteColumn', t.deleteColumn, rect.right - rect.left < rect.map.width),
+      item('deleteTable', t.deleteTable!, true))
 
     container.append(menu)
     const clamp = (value: number, max: number) => Math.max(6, Math.min(value, max - 6))
     const position = () => {
+      collapse()
       menu.style.left = clamp(x, win.innerWidth - menu.offsetWidth) + 'px'
       menu.style.top = clamp(y, win.innerHeight - menu.offsetHeight) + 'px'
     }
@@ -182,14 +223,25 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     win.addEventListener('resize', position, { signal })
     win.addEventListener('blur', close, { signal })
     doc.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
+      const focused = event.composedPath()[0]
+      if (active && (event.key === 'ArrowLeft' || event.key === 'Escape')) {
+        event.preventDefault()
+        active.trigger.focus()
+        collapse()
+      } else if (event.key === 'ArrowRight' && focused instanceof HTMLButtonElement &&
+          menu.contains(focused) && focused.hasAttribute('aria-haspopup')) {
+        event.preventDefault()
+        focused.click()
+      } else if (event.key === 'Escape') {
         event.preventDefault()
         dismiss()
       } else if (menu.querySelector('form')) {
         return
       } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
         event.preventDefault()
-        const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:enabled'))
+        const scope = active && focused instanceof Element && active.panel.contains(focused) ? active.panel : menu
+        if (scope === menu) collapse()
+        const buttons = Array.from(scope.querySelectorAll<HTMLButtonElement>(':scope > button:enabled'))
         const index = buttons.findIndex(button => button.matches(':focus'))
         const last = buttons.length - 1
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
@@ -197,7 +249,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
         buttons[next]?.focus()
       } else if (event.key === 'Tab') close()
     }, { capture: true, signal })
-    if (keyboard) menu.querySelector<HTMLButtonElement>('button:enabled')?.focus()
+    if (keyboard) menu.querySelector<HTMLButtonElement>(':scope > button:enabled')?.focus()
   }
 
   function context(event: MouseEvent) {

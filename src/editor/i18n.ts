@@ -59,6 +59,8 @@ export interface OphxLocale {
     removeCaption?: string
     saveCaption?: string
     tableCaption?: string
+    insertGroup?: string
+    deleteGroup?: string
     cellsGroup?: string
     cut?: string
     copy?: string
@@ -231,6 +233,8 @@ export const ophxEnLocale: OphxLocale = {
     removeCaption: 'Remove caption',
     saveCaption: 'Save',
     tableCaption: 'Table caption',
+    insertGroup: 'Insert',
+    deleteGroup: 'Delete',
     cellsGroup: 'Cells',
     cut: 'Cut',
     copy: 'Copy',
@@ -398,6 +402,8 @@ export const ophxRuLocale: OphxLocale = {
     removeCaption: 'Удалить подпись',
     saveCaption: 'Сохранить',
     tableCaption: 'Подпись таблицы',
+    insertGroup: 'Вставить',
+    deleteGroup: 'Удалить',
     cellsGroup: 'Ячейки',
     cut: 'Вырезать',
     copy: 'Копировать',

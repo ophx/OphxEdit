@@ -426,7 +426,7 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 
 ## Repeating table headers in print
 
-Place the caret in any cell and select **Header row** in the floating toolbar. The first row becomes the table header and is saved in `thead`. Clear the checkbox to move the row back to `tbody`. Custom toolbars can call `editor.editor.commands.toggleHeaderRow()`.
+Right-click any cell and select **Header row**. The first row becomes the table header and is saved in `thead`. Clear the checkbox to move the row back to `tbody`. Custom toolbars can call `editor.editor.commands.toggleHeaderRow()`.
 
 The switch is disabled for one-row tables, existing multi-row headers and cells spanning the first two rows. Include the library CSS when printing the editor. In exported documents, repetition depends on browser support for `thead` and the selected document stylesheet.
 
@@ -484,7 +484,7 @@ Clipboard access depends on browser or WebView permissions. Text-only clipboard 
 
 ## Merge and split cells
 
-Drag across a rectangle of cells and choose **Merge cells** on the floating table toolbar. The editor combines content in row order. Place the caret inside a merged cell and choose **Split cell** to keep all content in the first cell and leave the others empty. Undo the merge to restore the original distribution.
+Drag across a rectangle of cells, right-click the selection and choose **Cells → Merge cells**. The editor combines content in row order. Right-click a merged cell and choose **Cells → Split cell** to keep all content in the first cell and leave the others empty. Undo the merge to restore the original distribution.
 
 A merge must stay within the header or body group. Custom toolbars can use `editor.editor.can().mergeCells()`, `editor.editor.commands.mergeCells()` and the corresponding `splitCell()` methods. After reopening, the editor uses unmerged rows to recover column widths. If no individual widths remain, it divides the merged width evenly.
 

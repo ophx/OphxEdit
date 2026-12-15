@@ -15,6 +15,7 @@ function create(content = table, locale: 'ru' | 'en' = 'ru') {
   const element = document.createElement('div')
   document.body.append(toolbar, element)
   instance = new OphxEditor({ toolbar, element, content, locale, editableStorageKey: null })
+  instance.editor.view.coordsAtPos = () => new DOMRect()
   return instance.editor
 }
 
@@ -25,7 +26,12 @@ function select(anchor: number, head: number) {
 }
 
 function button(name: string) {
-  return document.querySelector<HTMLButtonElement>(`.ophx-table-context [data-command="${name}"]`)!
+  if (!document.querySelector('.ophx-table-menu')) {
+    instance.editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }))
+  }
+  const group = document.querySelector<HTMLButtonElement>('.ophx-table-menu [aria-haspopup]')!
+  if (group.getAttribute('aria-expanded') === 'false') group.click()
+  return document.querySelector<HTMLButtonElement>(`.ophx-table-menu [data-command="${name}"]`)!
 }
 
 function cells() {
@@ -38,11 +44,11 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-it('merges a reverse rectangle from the toolbar and splits into four cells', () => {
+it('merges a reverse rectangle from the context menu and splits into four cells', () => {
   const editor = create()
   select(4, 0)
   expect(editor.view.dom.querySelectorAll('.selectedCell')).toHaveLength(4)
-  expect(button('mergeCells').title).toBe('Объединить ячейки')
+  expect(button('mergeCells').textContent).toBe('Объединить ячейки')
   expect(button('mergeCells').disabled).toBe(false)
   expect(button('splitCell').disabled).toBe(true)
   button('mergeCells').click()
@@ -64,7 +70,7 @@ it('merges a reverse rectangle from the toolbar and splits into four cells', () 
 it('does not merge a single cell or split a regular cell', () => {
   const editor = create(table, 'en')
   select(0, 0)
-  expect(button('splitCell').title).toBe('Split cell')
+  expect(button('splitCell').textContent).toBe('Split cell')
   expect(button('mergeCells').disabled).toBe(true)
   expect(button('splitCell').disabled).toBe(true)
   expect(editor.commands.mergeOrSplit()).toBe(false)
@@ -121,7 +127,7 @@ it.each(['view', 'fill'] as const)('prevents commands in %s mode', mode => {
   expect(editor.can().mergeCells()).toBe(false)
   expect(editor.commands.mergeCells()).toBe(false)
   expect(cells()).toHaveLength(9)
-  expect(button('mergeCells').parentElement!.hidden).toBe(true)
+  expect(document.querySelector('.ophx-table-menu')).toBeNull()
 })
 
 it('rejects a selection that cuts through an existing span', () => {
