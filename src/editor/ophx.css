@@ -29,7 +29,7 @@
 .ophx-editor-surface h6 { font-size: 1em; }
 .ophx-editor-surface .ophx-heading {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 7px;
 }
 /* The editor counts folded headings too. Override standalone stylesheet counters. */
@@ -37,7 +37,6 @@
 .ophx-editor-surface .ophx-heading[data-heading-number]::before {
   display: inline;
   content: attr(data-heading-number);
-  align-self: flex-start;
 }
 .ophx-panel__heading[data-heading-number]::before,
 .ophx-toc__item[data-heading-number]::before {
@@ -45,6 +44,7 @@
   content: attr(data-heading-number) " ";
 }
 .ophx-heading__toggle {
+  align-self: center;
   display: inline-grid;
   flex: 0 0 24px;
   order: 2;
