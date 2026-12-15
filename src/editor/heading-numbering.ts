@@ -19,15 +19,25 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
   const numbers = new Map<number, string>()
   const format = headingFormat(doc.attrs.headingNumbering)
   const numeral = format === 'upper-roman' ? roman : String
-  const counters = [0, 0, 0, 0, 0]
+  const counters = [0, 0, 0, 0, 0, 0]
+  // H1 is normally a document title. Only an explicit section flag starts
+  // a numbered H1 hierarchy, leaving ordinary documents rooted at H2.
+  let firstLevel = 2
   doc.descendants((node, pos) => {
     if (isTocSection(node)) return false
     if (node.type.name !== 'heading') return !node.isTextblock
-    const index = node.attrs.level - 2
-    if (index < 0 || !(sectionSettings(doc.resolve(pos)).autonumbers ?? format)) return false
+    const level = node.attrs.level
+    const { autonumbers } = sectionSettings(doc.resolve(pos))
+    if (level === 1) {
+      if (firstLevel === 1) counters.fill(0, 1)
+      firstLevel = autonumbers === true ? 1 : 2
+      if (firstLevel === 2) return false
+    }
+    if (!(autonumbers ?? format)) return false
+    const index = level - 1
     counters[index]++
     counters.fill(0, index + 1)
-    numbers.set(pos, counters.slice(0, index + 1).map(numeral).join('.') + (index === 0 ? '.' : ''))
+    numbers.set(pos, counters.slice(firstLevel - 1, level).map(numeral).join('.') + (level === firstLevel ? '.' : ''))
     return false
   })
   cache.set(doc, numbers)

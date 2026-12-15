@@ -374,3 +374,54 @@ it('inserts a contents section from a blank line without a toolbar or headings',
   expect(editor.view.dom.querySelector('p + p + section[data-type="toc"] > h2')).toBeTruthy()
   expect(editor.view.dom.querySelector('ul')).toBeNull()
 })
+
+it('refreshes the existing contents immediately when explicitly including the document title', async () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const panel = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, panel, content: '<section data-include-toc="false"><h1>Title</h1></section>' +
+    '<section data-type="toc"><h2>Contents</h2></section><h2>Intro</h2>' })
+  const labels = () => Array.from(editor.view.dom.querySelectorAll('section[data-type="toc"] a'), a => a.textContent)
+  openHeading()
+  button('includeToc').click()
+  expect(labels()).toEqual(['Title', 'Intro'])
+  expect(panel.querySelector('.ophx-panel__heading')?.textContent).toBe('Title')
+  expect(editor.view.dom.querySelector('h1')!.hasAttribute('id')).toBe(false)
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  expect(labels()).toEqual(['Title', 'Intro'])
+  editor.view.dom.querySelector<HTMLAnchorElement>('a[href="#top"]')!.click()
+  expect(editor.state.selection.$from.parent.textContent).toBe('Title')
+  openHeading()
+  button('includeToc').click()
+  expect(labels()).toEqual(['Intro'])
+  editor.commands.undo()
+  expect(labels()).toEqual(['Title', 'Intro'])
+})
+
+it('numbers an explicitly enabled H1 and its children in the document and both outlines', async () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const panel = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, panel, content: '<section data-include-toc="true"><h1>Title</h1>' +
+    '<h2>A</h2><h3>B</h3></section><h2>C</h2><p></p>' })
+  toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  const check = (expected: string[]) => {
+    const numbers = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-heading-number]'),
+      el => el.getAttribute('data-heading-number'))
+    expect(numbers(editor.view.dom)).toEqual(expected)
+    expect(numbers(panel)).toEqual(expected)
+    expect(Array.from(editor.view.dom.querySelectorAll('[data-toc-number]'),
+      el => el.getAttribute('data-toc-number'))).toEqual(expected)
+  }
+  check(['1.', '1.1', '2.'])
+  openHeading()
+  button('autonumbers').click()
+  check(['1.', '1.1', '1.1.1', '1.2'])
+  const select = panel.querySelector<HTMLSelectElement>('select[name="headingNumbering"]')!
+  select.value = 'upper-roman'
+  select.dispatchEvent(new Event('change'))
+  check(['I.', 'I.I', 'I.I.I', 'I.II'])
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  check(['I.', 'I.I', 'I.I.I', 'I.II'])
+  openHeading()
+  button('autonumbers').click()
+  check(['I.'])
+})

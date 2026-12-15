@@ -1,3 +1,4 @@
+import type { Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Node as ModelNode } from '@tiptap/pm/model'
@@ -15,14 +16,24 @@ interface Entry {
 }
 
 export function insertOrUpdateToc(editor: Editor, locale: OphxLocale) {
-  const { doc, selection, schema } = editor.state
+  if (!canEditStructure(editor)) return
+  const tr = closeHistory(editor.state.tr)
+  const at = updateContents(tr, locale, true)
+  if (tr.docChanged) editor.view.dispatch(tr)
+  if (at !== undefined) navigateTo(editor, at + 1)
+}
+
+// Apply section settings and refresh an existing outline in the same undo step.
+export function updateContents(tr: Transaction, locale: OphxLocale, create = false) {
+  const { doc, selection } = tr
+  const { schema } = doc.type
   const ids = new Map<string, number>()
   let existing: number | undefined
   doc.descendants((node, pos) => {
     if (isTocSection(node)) existing ??= pos
     if (node.attrs.id && !ids.has(node.attrs.id)) ids.set(node.attrs.id, pos)
   })
-  if (!canEditStructure(editor)) return
+  if (existing === undefined && !create) return
 
   const current = existing === undefined ? null : doc.nodeAt(existing)
   const links = new Map<string, ModelNode>()
@@ -30,7 +41,6 @@ export function insertOrUpdateToc(editor: Editor, locale: OphxLocale) {
     if (node.type === schema.nodes.ophxTocLink) links.set(node.attrs.href, node)
   })
 
-  const tr = closeHistory(editor.state.tr)
   const root: Entry[] = []
   const tables: Entry[] = []
   const figures: Entry[] = []
@@ -40,10 +50,12 @@ export function insertOrUpdateToc(editor: Editor, locale: OphxLocale) {
     if (isTocSection(node)) return false
     const { level } = node.attrs
     const caption = captionInfo(node)
-    if (caption ? !caption.title : node.type !== schema.nodes.heading || level < 2) return
-    if (sectionSettings(doc.resolve(pos)).includeToc === false) return
-    let id = node.attrs.id
-    if (!id || ids.get(id) !== pos) {
+    if (caption ? !caption.title : node.type !== schema.nodes.heading) return
+    const { includeToc } = sectionSettings(doc.resolve(pos))
+    if (includeToc === false || (level === 1 && !includeToc)) return
+    // OPHX reserves heading IDs for H2–H6. The document title uses the top fragment.
+    let id = level === 1 ? 'top' : node.attrs.id
+    if (level !== 1 && (!id || ids.get(id) !== pos)) {
       do { id = 'ophx-section-' + serial++ } while (ids.has(id))
       ids.set(id, pos)
       tr.setNodeAttribute(pos, 'id', id)
@@ -98,6 +110,5 @@ export function insertOrUpdateToc(editor: Editor, locale: OphxLocale) {
   const at = existing ?? (selection.$from.depth ? selection.$from.after(1) : doc.content.size)
   if (!current) tr.insert(at, section)
   else if (!current.eq(section)) tr.replaceWith(at + 1, at + current.nodeSize - 1, blocks)
-  if (tr.docChanged) editor.view.dispatch(tr)
-  navigateTo(editor, at + 1)
+  return at
 }

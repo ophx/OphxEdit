@@ -1,3 +1,4 @@
+import { updateContents } from './toc-command.js'
 import type { Editor } from '@tiptap/core'
 import { Fragment, type Mark, type Node as ModelNode } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
@@ -163,6 +164,7 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
       if (!editable || !canEditStructure(editor)) return
       status.textContent = ''
       const tr = closeHistory(editor.state.tr)
+      let refreshContents = false
       for (const { inputs, node, pos, target } of sections) {
         if (editor.state.doc.nodeAt(pos) !== node) return
         for (const [field, input] of inputs) {
@@ -178,6 +180,7 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
           }
           const flag = field.key === 'includeToc' || field.key === 'autonumbers'
           const attr = !value ? null : field.numeric ? Number(value) : flag ? value === 'true' : value
+          if (field.key === 'includeToc') refreshContents = true
           tr.setNodeAttribute(pos, field.key, attr)
         }
         const attrs = tr.doc.nodeAt(pos)!.attrs
@@ -187,6 +190,7 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
           return
         }
       }
+      if (refreshContents) updateContents(tr, locale)
       if (tr.docChanged) editor.view.dispatch(tr)
     }
     return form

@@ -52,5 +52,11 @@ export function navigateToId(editor: Editor, id: string) {
     if (found !== undefined) return false
     if (node.attrs.id === id) found = pos
   })
+  if (found === undefined && id === 'top') {
+    editor.state.doc.descendants((node, pos) => {
+      if (found !== undefined) return false
+      if (node.type.name === 'heading' && node.attrs.level === 1) found = pos
+    })
+  }
   if (found !== undefined) navigateTo(editor, found)
 }

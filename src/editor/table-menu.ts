@@ -1,3 +1,4 @@
+import { updateContents } from './toc-command.js'
 import { tableCaptionSeed } from './caption-numbering.js'
 import { glossaryActions, glossaryRow } from './glossary.js'
 import { headingSection } from './section-menu.js'
@@ -192,7 +193,9 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       const current = headingSection(editor.state)
       if (!current) return
       if (action === 'section' ? !current.canToggle : !current.wrapped) return
-      editor.view.dispatch(action === 'section' ? current.toggle() : current[action].toggle())
+      const tr = action === 'section' ? current.toggle() : current[action].toggle()
+      if (action === 'includeToc') updateContents(tr, locale)
+      editor.view.dispatch(tr)
       editor.view.focus()
     }
     menu.append(doc.createElement('hr'))
