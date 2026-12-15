@@ -5,7 +5,7 @@ import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
 import { captionInfo, numberedCaption } from './caption-numbering.js'
-import { glossaryEntries, openGlossary } from './glossary.js'
+import { glossaryEntries, insertGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
 import { sectionSettings } from './section-attributes.js'
@@ -355,7 +355,10 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     action.className = 'ophx-panel__heading'
     action.textContent = entries.length ? locale.panel.goGlossary! : locale.panel.createGlossary!
     action.disabled = !entries.length && !canEditStructure(editor)
-    action.onclick = () => { openGlossary(editor, entries[0]?.pos) }
+    action.onclick = () => {
+      if (entries.length) navigateTo(editor, entries[0].pos)
+      else insertGlossary(editor)
+    }
     glossaryPane.append(action)
     for (const entry of entries) {
       if (!entry.term) continue
@@ -365,7 +368,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       const term = ownerDocument.createElement('strong')
       term.textContent = entry.term
       button.append(term, entry.definition ? ' — ' + entry.definition : '')
-      button.onclick = () => { openGlossary(editor, entry.pos) }
+      button.onclick = () => navigateTo(editor, entry.pos)
       glossaryPane.append(button)
     }
     if (!entries.some(entry => entry.term)) {

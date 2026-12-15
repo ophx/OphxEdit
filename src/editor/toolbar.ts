@@ -3,7 +3,7 @@ import { navigateTo, navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
 import { headingNumbers } from './heading-numbering.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
-import { openGlossary } from './glossary.js'
+import { insertGlossary } from './glossary.js'
 import { editorShortcuts } from './shortcuts.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { createLinkTargets, type LinkTarget } from './link-targets.js'
@@ -1080,7 +1080,7 @@ function findInsertedImagePosition(previousDoc: Transaction['before'], currentDo
 function runAction(action: string, editor: Editor): void {
   const chain = editor.chain().focus()
   switch (action) {
-    case 'glossary': openGlossary(editor); break
+    case 'glossary': insertGlossary(editor); break
     case 'highlight': chain.toggleMark('label').run(); break
     case 'blockquote': chain.toggleBlockquote().run(); break
     case 'pre': chain.toggleCodeBlock().run(); break

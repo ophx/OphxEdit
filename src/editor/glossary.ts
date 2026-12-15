@@ -24,7 +24,7 @@ export function glossaryEntries(doc: ModelNode) {
       entries.push({
         term: child.textContent.trim(),
         definition: node.child(index + 1).textContent.trim(),
-        pos: pos + offset + 2,
+        pos: pos + offset + 1,
       })
     })
     return false
@@ -32,9 +32,8 @@ export function glossaryEntries(doc: ModelNode) {
   return entries
 }
 
-export function openGlossary(editor: Editor, pos?: number) {
+export function insertGlossary(editor: Editor) {
   const { state } = editor
-  if (pos != null) return move(editor, state.tr, pos)
   if (!canEditStructure(editor) || editor.isActive('ophxGlossary')) return false
   const { $from } = state.selection
   // Insert after the top-level block, keeping the paragraph or section intact.

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { importOphx, exportOphx } from '../src/editor/ophx-archive.js'
 
@@ -56,6 +56,25 @@ it('lists entries in multiple glossaries and jumps without inserting another sec
   expect(editor.getHTML()).toBe(before)
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   expect(editor.getHTML()).toBe(before)
+})
+
+it.each(['edit', 'view'] as const)('aligns the chosen glossary term at the top without selecting text in %s mode', mode => {
+  const editor = create('<p>Intro</p><dl><caption>Terms</caption><dthd>Name</dthd><ddhd>Meaning</ddhd>' +
+    '<dt>A</dt><dd>First</dd><dt>B</dt><dd>Last</dd></dl>')
+  instance.setMode(mode)
+  const terms = editor.view.dom.querySelectorAll('dt')
+  for (const term of terms) term.scrollIntoView = vi.fn()
+  editor.commands.setTextSelection({ from: 1, to: 4 })
+  buttons()[2].click()
+  expect(terms[1].scrollIntoView).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' })
+  expect(editor.state.selection.empty).toBe(true)
+  expect(editor.state.selection.$from.parentOffset).toBe(0)
+  expect(editor.state.selection.$from.parent.textContent).toBe('B')
+  if (mode === 'view') expect(document.activeElement).toBe(terms[1])
+  else expect(editor.view.hasFocus()).toBe(true)
+  buttons()[0].click()
+  expect(terms[0].scrollIntoView).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' })
+  expect(instance.isDirty).toBe(false)
 })
 
 it('prevents creation in view and fill modes', () => {
