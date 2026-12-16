@@ -35,6 +35,14 @@ for (const [name, { OphxEditor }] of Object.entries(builds)) {
     assert.match(editor.getHTML(), /colspan="2"/)
     assert.equal(editor.editor.commands.splitCell(), true)
     assert.doesNotMatch(editor.getHTML(), /colspan/)
+    if (name !== 'standalone') {
+      // The host and editor must use the same ProseMirror selection classes.
+      const { GapCursor } = name === 'ESM' ? await import('@tiptap/pm/gapcursor') : require('@tiptap/pm/gapcursor')
+      editor.setContent('<hgroup><h1>Title</h1></hgroup>')
+      const { view } = editor.editor
+      view.dispatch(view.state.tr.setSelection(new GapCursor(view.state.doc.resolve(0))))
+      assert.equal(view.state.selection.from, 2)
+    }
     console.log(name, 'OK')
   } finally {
     editor.destroy()
