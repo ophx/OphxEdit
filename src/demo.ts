@@ -83,6 +83,8 @@ function htmlToText(html: string): string {
 }
 
 interface DemoDraft {
+  title?: string
+  filename?: string
   html: string
   styles: Record<string, string>
   activeStylesheet: string | null
@@ -94,14 +96,19 @@ function readDraft(): Partial<DemoDraft> {
   // Earlier versions stored just the HTML.
   if (!stored.startsWith('{')) return { html: stored }
   try {
-    const { html, styles, activeStylesheet } = JSON.parse(stored)
+    const { html, title, filename, styles, activeStylesheet } = JSON.parse(stored)
     if (typeof html !== 'string') return {}
+    const draft = {
+      html,
+      title: typeof title === 'string' && title.trim() ? title : undefined,
+      filename: typeof filename === 'string' && filename.trim() ? safeFilename(filename) : undefined,
+    }
     if (!styles || typeof styles !== 'object' || Array.isArray(styles) ||
         !Object.keys(styles).length || !Object.entries(styles).every(([name, css]) =>
-          /\.css$/i.test(name) && typeof css === 'string')) return { html }
+          /\.css$/i.test(name) && typeof css === 'string')) return draft
     if (activeStylesheet !== null && (typeof activeStylesheet !== 'string' ||
-        !Object.hasOwn(styles, activeStylesheet))) return { html }
-    return { html, styles, activeStylesheet }
+        !Object.hasOwn(styles, activeStylesheet))) return draft
+    return { ...draft, styles, activeStylesheet }
   } catch {
     return {}
   }
@@ -123,7 +130,10 @@ function initDemo(): void {
   app.innerHTML = renderShell(s)
 
   let bodyContentEditable: 'true' | 'false' | undefined = activeTemplate ? 'false' : undefined
-  let archiveFilename = activeTemplate ? safeFilename(activeTemplate.title) : safeFilename(s.documentName)
+  const title = document.querySelector<HTMLElement>('#document-title')!
+  let documentTitle = activeTemplate?.title ?? draft.title
+  title.textContent = documentTitle ?? s.newDocument
+  let archiveFilename = activeTemplate ? safeFilename(activeTemplate.title) : draft.filename
 
   const editor = new OphxEditor({
     element: '#editor',
@@ -140,7 +150,9 @@ function initDemo(): void {
     const label = document.querySelector('#saved-label')!
     const status = document.querySelector('#status-message')!
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ html: editor.getHTML(), styles, activeStylesheet }))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        html: editor.getHTML(), title: documentTitle, filename: archiveFilename, styles, activeStylesheet,
+      }))
       label.textContent = s.savedLocally
       status.textContent = message
       return true
@@ -195,7 +207,8 @@ function initDemo(): void {
       activeTemplateId = template.id
       localStorage.setItem(TEMPLATE_KEY, template.id)
       editor.setContent(template.html)
-      title.textContent = template.title
+      documentTitle = template.title
+      title.textContent = documentTitle
       archiveFilename = safeFilename(template.title)
       bodyContentEditable = 'false'
       saveDraft()
@@ -205,9 +218,7 @@ function initDemo(): void {
     templateList.append(button)
   }
 
-  const title = document.querySelector<HTMLElement>('#document-title')!
   const fileInput = document.querySelector<HTMLInputElement>('#file-input')!
-  if (activeTemplate) title.textContent = activeTemplate.title
 
   document.querySelector('#open-document')!.addEventListener('click', () => fileInput.click())
   fileInput.addEventListener('change', async () => {
@@ -222,7 +233,8 @@ function initDemo(): void {
       updateCounts()
       bodyContentEditable = ophxDocument.bodyContentEditable
       archiveFilename = safeFilename(ophxDocument.filename)
-      title.textContent = ophxDocument.title
+      documentTitle = ophxDocument.title
+      title.textContent = documentTitle
       saveDraft(s.opened)
     } catch (error) {
       window.alert(error instanceof Error ? error.message : s.openFailed)
@@ -232,7 +244,7 @@ function initDemo(): void {
 
   document.querySelector('#save-document')!.addEventListener('click', async () => {
     await editor.downloadOphx({
-      filename: archiveFilename,
+      filename: archiveFilename ?? safeFilename(s.documentName),
       title: title.textContent ?? s.documentName,
       bodyContentEditable,
     })

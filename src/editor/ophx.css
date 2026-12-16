@@ -769,17 +769,17 @@
   border: 1px solid #e0e3eb;
   border-radius: 0;
   background: #fff;
-  overflow: hidden;
+  flex: none;
+  overflow: visible;
   font: 13px/1.4 "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-  transition: width 0.15s ease;
 }
 .ophx-panel[data-collapsed="true"] { width: 44px; }
-.ophx-panel[data-resizing="true"] { transition: none; user-select: none; }
+.ophx-panel[data-resizing="true"] { user-select: none; }
 .ophx-panel__resize {
   position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 1;
-  width: 7px;
+  inset: 0 auto 0 -6px;
+  z-index: 2;
+  width: 12px;
   cursor: col-resize;
   touch-action: none;
   user-select: none;
@@ -787,17 +787,18 @@
 .ophx-panel__resize::before {
   content: "";
   position: absolute;
-  left: 0;
+  left: 5px;
   top: 0;
   bottom: 0;
-  width: 3px;
+  width: 1px;
   background: transparent;
 }
 .ophx-panel__resize:hover::before,
 .ophx-panel__resize:focus-visible::before,
 .ophx-panel[data-resizing="true"] .ophx-panel__resize::before { background: #1e88c4; }
-.ophx-panel__resize:focus-visible { outline: 2px solid #1e88c4; outline-offset: -2px; }
+.ophx-panel__resize:focus { outline: none; }
 .ophx-panel__header {
+  overflow: hidden;
   flex: none;
   gap: 2px;
   background: #f8f9fb;
@@ -820,6 +821,7 @@
   color: #6b7080;
   cursor: pointer;
 }
+.ophx-panel__tab[data-tab="attributes"] { display: none; }
 .ophx-panel__toggle svg,
 .ophx-panel__tab svg { width: 16px; height: 16px; }
 .ophx-panel__toggle:hover,

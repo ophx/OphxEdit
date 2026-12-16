@@ -22,6 +22,8 @@ export function mountPanelResize(host: HTMLElement, editorRoot: HTMLElement, lab
   let width = preferred
   let maximum = maxWidth
   let minimum = minWidth
+  let lastGestureMoved = false
+  let suppressReset = false
   let cancel: (() => void) | undefined
 
   function apply(value: number) {
@@ -49,13 +51,28 @@ export function mountPanelResize(host: HTMLElement, editorRoot: HTMLElement, lab
     if (handle.hidden || cancel || event.button !== 0 || !event.isPrimary) return
     event.preventDefault()
     const { pointerId, clientX } = event
-    const initial = width
+    // Use the rendered size, including a partially expanded panel, and convert
+    // viewport coordinates to layout pixels for scaled editor containers.
+    const rendered = host.getBoundingClientRect().width
+    const scale = rendered && host.offsetWidth ? rendered / host.offsetWidth : 1
+    const initial = rendered ? rendered / scale : width
+    let moved = false
+    function dragWidth(x: number) {
+      if (Math.abs(x - clientX) >= 2) moved = true
+      return initial + (clientX - x) / scale
+    }
     const controller = new win.AbortController()
     const { signal } = controller
     host.dataset.resizing = 'true'
     handle.focus({ preventScroll: true })
     // Only native pointer events have an active pointer that the browser can capture.
-    if (event.isTrusted) handle.setPointerCapture?.(pointerId)
+    if (event.isTrusted && handle.setPointerCapture && handle.isConnected) {
+      try {
+        handle.setPointerCapture(pointerId)
+      } catch (error) {
+        if (!(error instanceof win.DOMException && error.name === 'NotFoundError')) throw error
+      }
+    }
     function finish() {
       controller.abort()
       cancel = undefined
@@ -66,18 +83,24 @@ export function mountPanelResize(host: HTMLElement, editorRoot: HTMLElement, lab
       apply(preferred)
       finish()
     }
+    // Keep tracking on the window even if the pointer leaves the handle or
+    // another control takes capture. A lost capture alone is not a cancellation.
+    const tracking = { signal, capture: true }
     win.addEventListener('pointermove', e => {
-      if (e.pointerId === pointerId) apply(initial + clientX - e.clientX)
-    }, { signal })
+      if (e.pointerId === pointerId) apply(dragWidth(e.clientX))
+    }, tracking)
     win.addEventListener('pointerup', e => {
       if (e.pointerId !== pointerId) return
-      commit(initial + clientX - e.clientX)
+      const final = dragWidth(e.clientX)
+      suppressReset = moved || lastGestureMoved
+      lastGestureMoved = moved
+      if (moved) commit(final)
+      else apply(preferred)
       finish()
-    }, { signal })
+    }, tracking)
     win.addEventListener('pointercancel', e => {
       if (e.pointerId === pointerId) cancel?.()
-    }, { signal })
-    handle.addEventListener('lostpointercapture', cancel, { signal })
+    }, tracking)
     win.addEventListener('blur', cancel, { signal })
     win.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
@@ -86,7 +109,9 @@ export function mountPanelResize(host: HTMLElement, editorRoot: HTMLElement, lab
       }
     }, { signal })
   }
-  handle.ondblclick = () => commit(defaultWidth)
+  handle.ondblclick = () => {
+    if (!cancel && !suppressReset) commit(defaultWidth)
+  }
   handle.onkeydown = event => {
     if (handle.hidden || cancel || event.ctrlKey || event.metaKey || event.altKey) return
     const step = event.shiftKey ? 40 : 10

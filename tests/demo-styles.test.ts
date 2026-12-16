@@ -6,7 +6,8 @@ import { toOphxFile } from './helpers/zip.js'
 it('previews archive alternatives and saves the selected style or no style', async () => {
   document.body.innerHTML = '<div id="app"></div>'
   const styles = { 'modern.css': 'body { color: red }', 'Печать.css': 'body { color: blue }' }
-  const blob = await exportOphx('<p>Example</p>', { styles, specVersion: '0.4.7' })
+  const title = 'Отчёт за год'
+  const blob = await exportOphx('<p>Example</p>', { title, styles, specVersion: '0.4.7' })
   const downloads: Promise<Blob>[] = []
   const download = vi.spyOn(OphxEditor.prototype, 'downloadOphx').mockImplementation(async function (this: OphxEditor, options) {
     downloads.push(this.saveOphx(options))
@@ -31,6 +32,7 @@ it('previews archive alternatives and saves the selected style or no style', asy
       expect(draft.activeStylesheet).toBe(name || null)
       // Changing language rebuilds the demo from the same draft as a page reload.
       document.querySelector<HTMLButtonElement>('.lang-switch button[aria-checked="false"]')!.click()
+      expect(document.querySelector('#document-title')!.textContent).toBe(title)
       select = picker()
       preview = document.querySelector('[data-ophx-preview-style]')!
       expect(Array.from(select.options, o => o.value)).toEqual(['', ...Object.keys(styles)])
@@ -39,6 +41,8 @@ it('previews archive alternatives and saves the selected style or no style', asy
       else expect(preview.textContent).toBe('')
       document.querySelector<HTMLButtonElement>('#save-document')!.click()
       const doc = await importOphx(await downloads.shift()!)
+      expect(doc.title).toBe(title)
+      expect(download).toHaveBeenLastCalledWith(expect.objectContaining({ filename: 'example' }))
       expect(doc.styles).toEqual(styles)
       expect(doc.activeStylesheet).toBe(name || null)
       expect(doc.specVersion).toBe('0.4.7')
