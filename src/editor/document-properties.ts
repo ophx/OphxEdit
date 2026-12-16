@@ -3,12 +3,10 @@ import type { OphxLocale } from './i18n.js'
 import { canEditStructure } from './extensions.js'
 import { OPHX_SPEC_VERSION, type OphxExportOptions } from './ophx-archive.js'
 
-type Properties = Pick<OphxExportOptions, 'title' | 'filename' | 'specVersion' | 'metaXml' | 'styles' | 'activeStylesheet'>
-
 // Metadata belongs to the archive, outside the editable HTML and clipboard.
 export const documentProperties = new WeakMap<Editor, {
-  read: () => Properties
-  write: (patch: Pick<Properties, 'title' | 'metaXml' | 'styles' | 'activeStylesheet'>) => void
+  read: () => OphxExportOptions
+  write: (patch: Pick<OphxExportOptions, 'title' | 'metaXml' | 'styles' | 'activeStylesheet'>) => void
 }>()
 
 export function mountProperties(host: HTMLElement, editor: Editor, locale: OphxLocale, statistics: HTMLElement) {

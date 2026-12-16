@@ -1,0 +1,82 @@
+import type { OphxSetContentOptions } from './editor/ophx-editor.js'
+
+export const STORAGE_KEY = 'ophx-editor-content'
+
+interface Draft extends OphxSetContentOptions {
+  html?: string
+  templateId?: string | null
+}
+
+// Imported archive entries are immutable byte arrays. Encode once per file, not per keystroke.
+const encoded = new WeakMap<Uint8Array, string>()
+function encode(bytes: Uint8Array) {
+  const cached = encoded.get(bytes)
+  if (cached !== undefined) return cached
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  }
+  const value = btoa(binary)
+  encoded.set(bytes, value)
+  return value
+}
+
+export function storeDraft(draft: Draft & { html: string }) {
+  const assets = Object.fromEntries(Object.entries(draft.assets ?? {}).map(([name, data]) => {
+    if (data instanceof Blob) throw new Error('Expected imported archive bytes')
+    const value = encode(data instanceof Uint8Array ? data : new Uint8Array(data))
+    // Images already appear in the HTML as data URLs. Reference the bytes in the same snapshot.
+    const index = draft.html.indexOf(';base64,' + value + '"')
+    return [name, index < 0 ? value : [index + 8, value.length]]
+  }))
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, assets }))
+}
+
+function readAssets(html: string, assets: unknown) {
+  if (!assets || typeof assets !== 'object' || Array.isArray(assets)) return undefined
+  return Object.fromEntries(Object.entries(assets).map(([name, entry]) => {
+    let value = entry
+    if (Array.isArray(entry)) {
+      const [start, size] = entry
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(size) ||
+          start < 0 || size < 0 || start + size > html.length) throw new Error('Invalid asset reference')
+      value = html.slice(start, start + size)
+    }
+    if (typeof value !== 'string') throw new Error('Invalid asset data')
+    const bytes = Uint8Array.from(atob(value), c => c.charCodeAt(0))
+    encoded.set(bytes, value)
+    return [name, bytes]
+  }))
+}
+
+export function readDraft(): Draft {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (!stored) return {}
+    if (!stored.startsWith('{')) return { html: stored }
+    const { html, title, filename, styles, activeStylesheet, specVersion, metaXml, bodyContentEditable,
+      assets, templateId, headingNumbering, captionStyle } = JSON.parse(stored)
+    if (typeof html !== 'string') return {}
+    const draft: Draft = {
+      html,
+      title: typeof title === 'string' ? title : undefined,
+      filename: typeof filename === 'string' && filename.trim() ? filename : undefined,
+      templateId: templateId === null || typeof templateId === 'string' ? templateId : undefined,
+      specVersion: [null, '0.2.0', '0.3.0', '0.4.6', '0.4.7'].includes(specVersion) ? specVersion : undefined,
+      metaXml: typeof metaXml === 'string' ? metaXml : undefined,
+      bodyContentEditable: ['true', 'false'].includes(bodyContentEditable) ? bodyContentEditable : undefined,
+      headingNumbering: ['', 'decimal', 'upper-roman'].includes(headingNumbering) ? headingNumbering : undefined,
+      captionStyle: [null, 'ru-decimal', 'ru-upper-roman', 'en-decimal', 'en-upper-roman'].includes(captionStyle)
+        ? captionStyle : undefined,
+      assets: readAssets(html, assets),
+    }
+    if (!styles || typeof styles !== 'object' || Array.isArray(styles) ||
+        !Object.keys(styles).length || !Object.entries(styles).every(([name, css]) =>
+          /\.css$/i.test(name) && typeof css === 'string')) return draft
+    if (activeStylesheet !== null && (typeof activeStylesheet !== 'string' ||
+        !Object.hasOwn(styles, activeStylesheet))) return draft
+    return { ...draft, styles, activeStylesheet }
+  } catch {
+    return {}
+  }
+}

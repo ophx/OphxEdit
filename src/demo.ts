@@ -1,3 +1,4 @@
+import { readDraft, storeDraft } from './demo-draft.js'
 import { documentProperties } from './editor/document-properties.js'
 import './demo.css'
 import { mountToolbar, OphxEditor, type OphxEditorMode } from './index'
@@ -5,8 +6,24 @@ import { getDemoTemplates, type DemoLang } from './demo-templates'
 import { STRINGS, WELCOME, readLang, writeLang, type DemoStrings } from './demo-i18n'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
-const STORAGE_KEY = 'ophx-editor-content'
 const TEMPLATE_KEY = 'ophx-demo-template'
+const MODE_KEY = 'ophx-editor-editable'
+
+function readPreference(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function readDemoMode(): OphxEditorMode | undefined {
+  const value = readPreference(MODE_KEY)
+  if (value === 'edit' || value === 'fill' || value === 'view') return value
+  // Older demos stored a boolean.
+  if (value === 'false') return 'view'
+  if (value === 'true') return 'edit'
+}
 
 function renderShell(s: DemoStrings): string {
   return `
@@ -82,44 +99,11 @@ function htmlToText(html: string): string {
   return (div.textContent ?? '').replace(/\s+/g, ' ').trim()
 }
 
-interface DemoDraft {
-  title?: string
-  filename?: string
-  html: string
-  styles: Record<string, string>
-  activeStylesheet: string | null
-}
-
-function readDraft(): Partial<DemoDraft> {
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (!stored) return {}
-  // Earlier versions stored just the HTML.
-  if (!stored.startsWith('{')) return { html: stored }
-  try {
-    const { html, title, filename, styles, activeStylesheet } = JSON.parse(stored)
-    if (typeof html !== 'string') return {}
-    const draft = {
-      html,
-      title: typeof title === 'string' ? title : undefined,
-      filename: typeof filename === 'string' && filename.trim() ? safeFilename(filename) : undefined,
-    }
-    if (!styles || typeof styles !== 'object' || Array.isArray(styles) ||
-        !Object.keys(styles).length || !Object.entries(styles).every(([name, css]) =>
-          /\.css$/i.test(name) && typeof css === 'string')) return draft
-    if (activeStylesheet !== null && (typeof activeStylesheet !== 'string' ||
-        !Object.hasOwn(styles, activeStylesheet))) return draft
-    return { ...draft, styles, activeStylesheet }
-  } catch {
-    return {}
-  }
-}
-
-let activeTemplateId: string | null = localStorage.getItem(TEMPLATE_KEY)
-
 function initDemo(): void {
   const lang = readLang()
   const s = STRINGS[lang]
   const draft = readDraft()
+  let activeTemplateId = draft.templateId === undefined ? readPreference(TEMPLATE_KEY) : draft.templateId
   const text = htmlToText(draft.html ?? '')
   let isUntouched = draft.html === undefined || (!draft.styles &&
     (text === htmlToText(WELCOME.en) || text === htmlToText(WELCOME.ru)))
@@ -129,7 +113,6 @@ function initDemo(): void {
 
   app.innerHTML = renderShell(s)
 
-  let bodyContentEditable: 'true' | 'false' | undefined = activeTemplate ? 'false' : undefined
   const title = document.querySelector<HTMLElement>('#document-title')!
   const documentTitle = draft.title ?? activeTemplate?.title
   title.textContent = documentTitle ?? s.newDocument
@@ -137,28 +120,33 @@ function initDemo(): void {
 
   const editor = new OphxEditor({
     element: '#editor',
+    mode: readDemoMode(),
     panel: '#panel',
     locale: lang,
-    content: activeTemplate?.html ?? (isUntouched ? WELCOME[lang] : draft.html),
+    content: isUntouched ? WELCOME[lang] : undefined,
   })
-  if (activeTemplate) {
-    editor.setContent(activeTemplate.html, { title: documentTitle, filename: archiveFilename })
-  } else if (draft.html !== undefined && !isUntouched) {
-    editor.setContent(draft.html, {
-      title: documentTitle, filename: archiveFilename,
-      styles: draft.styles, activeStylesheet: draft.activeStylesheet,
+  editor.on('modeChange', ({ mode }) => {
+    try {
+      localStorage.setItem(MODE_KEY, mode)
+    } catch {
+      // Mode switching still works when storage is disabled.
+    }
+  })
+  if (!isUntouched || activeTemplate) {
+    editor.setContent(draft.html ?? activeTemplate!.html, {
+      ...draft, title: documentTitle, filename: archiveFilename,
+      bodyContentEditable: draft.bodyContentEditable ?? (activeTemplate ? 'false' : undefined),
     })
   }
 
   function saveDraft(message = s.allChangesSaved) {
-    const { title: currentTitle, filename, styles, activeStylesheet } = documentProperties.get(editor.editor)!.read()
-    title.textContent = currentTitle ?? s.newDocument
+    const properties = documentProperties.get(editor.editor)!.read()
+    title.textContent = properties.title ?? s.newDocument
     const label = document.querySelector('#saved-label')!
     const status = document.querySelector('#status-message')!
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        html: editor.getHTML(), title: currentTitle, filename, styles, activeStylesheet,
-      }))
+      const { headingNumbering, captionStyle } = editor.editor.state.doc.attrs
+      storeDraft({ ...properties, html: editor.getHTML(), templateId: activeTemplateId, headingNumbering, captionStyle })
       label.textContent = s.savedLocally
       status.textContent = message
       return true
@@ -211,9 +199,7 @@ function initDemo(): void {
       if (editor.getText().trim() && !window.confirm(s.confirmReplace(template.title))) return
       isUntouched = false
       activeTemplateId = template.id
-      localStorage.setItem(TEMPLATE_KEY, template.id)
-      editor.setContent(template.html, { title: template.title, filename: safeFilename(template.title) })
-      bodyContentEditable = 'false'
+      editor.setContent(template.html, { title: template.title, filename: safeFilename(template.title), bodyContentEditable: 'false' })
       saveDraft()
       setMode('fill')
       updateCounts()
@@ -228,13 +214,11 @@ function initDemo(): void {
     const file = fileInput.files?.[0]
     if (!file) return
     try {
-      const ophxDocument = await editor.loadOphx(file)
+      await editor.loadOphx(file)
       isUntouched = false
       activeTemplateId = null
-      localStorage.removeItem(TEMPLATE_KEY)
       syncModeSwitch()
       updateCounts()
-      bodyContentEditable = ophxDocument.bodyContentEditable
       saveDraft(s.opened)
     } catch (error) {
       window.alert(error instanceof Error ? error.message : s.openFailed)
@@ -247,7 +231,6 @@ function initDemo(): void {
     await editor.downloadOphx({
       filename: safeFilename(properties.filename ?? s.documentName),
       title: properties.title ?? s.newDocument,
-      bodyContentEditable,
     })
     document.querySelector('#status-message')!.textContent = s.exported
   })
@@ -293,7 +276,7 @@ function initDemo(): void {
     button.addEventListener('click', () => {
       const next = button.dataset.lang as DemoLang
       if (next === lang) return
-      if (!activeTemplateId && !isUntouched && !saveDraft()) return
+      if (!isUntouched && !saveDraft()) return
       writeLang(next)
       unmountToolbar()
       editor.destroy()

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OPHX_API_VERSION, OphxEditor } from '../src/editor/ophx-editor.js'
 import { createZip, toOphxFile } from './helpers/zip.js'
 
@@ -35,6 +35,29 @@ afterEach(() => {
   editors.length = 0
   document.body.innerHTML = ''
   localStorage.clear()
+})
+
+it('leaves storage to the host even when a legacy mode key is supplied', async () => {
+  localStorage.setItem('ophx-editor-editable', 'view')
+  const read = vi.spyOn(Storage.prototype, 'getItem')
+  const write = vi.spyOn(Storage.prototype, 'setItem')
+  try {
+    const editor = createEditor()
+    expect(editor.mode).toBe('edit')
+    editor.setMode('view')
+    const second = new OphxEditor({ element: document.createElement('div'), mode: 'fill', editableStorageKey: 'legacy' })
+    editors.push(second)
+    expect(second.mode).toBe('fill')
+    second.setMode('edit')
+    await second.loadOphx(await ophx20('<p>Example</p>'))
+    second.editor.commands.insertContent('Text')
+    await second.saveOphx()
+    expect(read).not.toHaveBeenCalled()
+    expect(write).not.toHaveBeenCalled()
+  } finally {
+    read.mockRestore()
+    write.mockRestore()
+  }
 })
 
 describe('OphxEditor event model', () => {

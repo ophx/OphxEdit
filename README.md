@@ -7,7 +7,7 @@ A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](
 - Headings, lists, indentation, tables, images with text wrapping, links and colored labels.
 - Markdown-like input: `# ` makes a heading, `- ` a bullet list, `1. ` a numbered list.
 - A formatting toolbar and keyboard shortcuts for search, undo and redo.
-- Three modes: edit, template fill (only fields change) and view. The selected mode is remembered across reloads.
+- Three modes: edit, template fill (only fields change) and view.
 - Template fields: fillable places in a document, value collection, required-field checking.
 
 ![Editor with a toolbar and a contract template in fill mode](https://raw.githubusercontent.com/ophx/OphxEdit/main/docs/screenshot-en.png)
@@ -35,7 +35,6 @@ const editor = new OphxEditor({
   element: '#editor',   // element or CSS selector
   toolbar: '#toolbar',  // optional: built-in toolbar
   content: '<h1>Document</h1><p>Start writing…</p>',
-  onUpdate: () => localStorage.setItem('draft', editor.getHTML()),
 })
 ```
 
@@ -72,13 +71,9 @@ editor.mode             // 'edit' | 'fill' | 'view'
 
 `setEditable(true)` and `setEditable(false)` still work as `setMode('edit')` and `setMode('view')`.
 
-The mode is stored in `localStorage` and restored after reload.
+The host application controls document and preference storage. The library works in memory. The demo saves drafts and the selected mode in `localStorage`.
 
-| Option | Behavior |
-| --- | --- |
-| `mode: 'fill'` | Initial mode when no stored value exists. |
-| `editableStorageKey: 'my-key'` | Custom `localStorage` key, e.g. one per document. |
-| `editableStorageKey: null` | Don't persist the mode: always use `mode`. |
+As of 0.6.0, `editableStorageKey` is deprecated and ignored. To restore a mode, pass `mode` when creating the editor and persist changes with `editor.on('modeChange', ({ mode }) => …)`.
 
 ### Localization
 
@@ -195,7 +190,6 @@ const editor = new OphxEditor({
   element: '#editor',
   toolbar: '#toolbar',
   mode: 'fill',
-  editableStorageKey: null,   // forms usually set the mode explicitly
   content: templateHtml,
 })
 
@@ -389,9 +383,8 @@ Set a height on the container and pass `#editor`, `#toolbar` and `#panel` as the
 | `contextMenu` | `boolean` | `true` | Enable the table context menu in edit mode. |
 | `content` | `string \| JSON` | `'<p></p>'` | Initial content. |
 | `placeholder` | `string` | locale default | Placeholder for an empty document. |
-| `mode` | `'edit' \| 'fill' \| 'view'` | `'edit'` | Initial mode when none is stored. |
+| `mode` | `'edit' \| 'fill' \| 'view'` | `'edit'` | Initial mode. |
 | `editable` | `boolean` | `true` | Legacy shortcut: `false` equals `mode: 'view'`. |
-| `editableStorageKey` | `string \| null` | `'ophx-editor-editable'` | `localStorage` key for the mode; `null` disables persistence. |
 | `onUpdate` | `({ editor }) => void` | — | Called on every document change. |
 | `extensions` | `Extension[]` | `[]` | Extra Tiptap extensions. |
 | `popoverContainer` | `ShadowRoot \| HTMLElement` | editor's shadow root or `document.body` | Where toolbar popovers (table, image, link, label) mount. |

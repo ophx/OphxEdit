@@ -87,16 +87,13 @@ export interface OphxEditorOptions {
   content?: Content
   placeholder?: string
   /**
-   * Initial mode when nothing is stored yet: 'edit' (default), 'fill' (only template fields
+   * Initial mode: 'edit' (default), 'fill' (only template fields
    * are editable) or 'view' (read-only).
    */
   mode?: OphxEditorMode
   /** Legacy shortcut: false is the same as mode: 'view'. Ignored when `mode` is set. */
   editable?: boolean
-  /**
-   * localStorage key used to remember the mode across reloads.
-   * Defaults to 'ophx-editor-editable'. Pass null to disable persistence.
-   */
+  /** @deprecated Ignored. Pass mode and handle modeChange in the host application. */
   editableStorageKey?: string | null
   onUpdate?: EditorOptions['onUpdate']
   extensions?: NonNullable<EditorOptions['extensions']>
@@ -114,12 +111,10 @@ export interface OphxEditorOptions {
 /** edit: full editing; fill: only template fields (.ophx-field) can change; view: read-only. */
 export type OphxEditorMode = 'edit' | 'fill' | 'view'
 
-export interface OphxSetContentOptions {
-  title?: string
-  filename?: string
-  /** Restore document styles together with HTML, including an explicit no-style choice. */
-  styles?: Record<string, string>
-  activeStylesheet?: string | null
+export interface OphxSetContentOptions extends OphxExportOptions {
+  /** Explicit draft settings override numbering inferred from the stylesheet. */
+  headingNumbering?: string
+  captionStyle?: string | null
   /** Emit Tiptap's update event after replacing the document. Defaults to false. */
   emitUpdate?: boolean
 }
@@ -164,8 +159,6 @@ function defaultPopoverContainer(element: HTMLElement): ShadowRoot | HTMLElement
   return Shadow && root instanceof Shadow ? root : element.ownerDocument.body
 }
 
-const DEFAULT_EDITABLE_STORAGE_KEY = 'ophx-editor-editable'
-
 /** A framework-neutral Tiptap editor wrapper. UI is intentionally optional. */
 export class OphxEditor {
   readonly editor: Editor
@@ -179,7 +172,6 @@ export class OphxEditor {
     this.preview.update(activeStylesheet ? styles?.[activeStylesheet] ?? '' : '')
     this.editor.view.dom.dispatchEvent(new Event('ophx:propertieschange'))
   }
-  private readonly editableStorageKey: string | null
   private readonly unmountGlossarySuggestions: () => void
   private readonly unmountTableResize: () => void
   private readonly unmountTablePrinting: () => void
@@ -224,12 +216,8 @@ export class OphxEditor {
     const styles = options.styles && Object.keys(options.styles).length ? { ...options.styles } : defaultDocumentStyles()
     this.initialStyles = { styles, activeStylesheet: Object.keys(styles)[0] }
     this.archiveDefaults = this.initialStyles
-    this.editableStorageKey = options.editableStorageKey === undefined
-      ? DEFAULT_EDITABLE_STORAGE_KEY
-      : options.editableStorageKey
     this.locale = resolveLocale(options.locale, options.translations)
-    const initialMode: OphxEditorMode = this.readStoredMode()
-      ?? options.mode
+    const initialMode: OphxEditorMode = options.mode
       ?? (options.editable === false ? 'view' : 'edit')
     const editorElement = resolveElement(options.element, 'element')
     // A native mouse press can select the atomic list before a click reaches the link.
@@ -562,13 +550,17 @@ export class OphxEditor {
       ...(names.length ? { styles, activeStylesheet: active } : this.initialStyles),
       title: options.title,
       filename: options.filename,
+      specVersion: options.specVersion,
+      metaXml: options.metaXml,
+      bodyContentEditable: options.bodyContentEditable,
+      assets: options.assets,
     }
     this.refreshStyles()
     const emitUpdate = options.emitUpdate ?? false
     const css = active ? styles?.[active] : undefined
-    const replace = () => this.replaceDocument(content, emitUpdate, {},
-      css === undefined ? undefined : readCaptionStyle(css),
-      css === undefined ? undefined : readHeadingNumbering(css))
+    const replace = () => this.replaceDocument(content, emitUpdate, options.assets,
+      options.captionStyle !== undefined ? options.captionStyle : css === undefined ? undefined : readCaptionStyle(css),
+      options.headingNumbering ?? (css === undefined ? undefined : readHeadingNumbering(css)))
     if (emitUpdate) this.runWithOrigin('api', replace)
     else replace()
   }
@@ -610,11 +602,10 @@ export class OphxEditor {
     return this.setMode(editable ? 'edit' : 'view', 'api')
   }
 
-  /** Switch between full editing, template filling and read-only view. The mode is remembered. */
+  /** Switch between full editing, template filling and read-only view. */
   setMode(mode: OphxEditorMode, origin: OphxModeOrigin = 'api'): this {
     const previousMode = this.mode
     this.applyMode(mode)
-    this.writeStoredMode(mode)
     if (mode !== previousMode) {
       this.emit('modeChange', { mode, previousMode, origin })
     }
@@ -648,27 +639,6 @@ export class OphxEditor {
         }).run())
     } finally {
       storage.bypass = false
-    }
-  }
-
-  private readStoredMode(): OphxEditorMode | null {
-    if (!this.editableStorageKey) return null
-    try {
-      const value = localStorage.getItem(this.editableStorageKey)
-      if (value === 'edit' || value === 'fill' || value === 'view') return value
-      // Values written by versions before 0.3.0.
-      return value === 'true' ? 'edit' : value === 'false' ? 'view' : null
-    } catch {
-      return null
-    }
-  }
-
-  private writeStoredMode(mode: OphxEditorMode): void {
-    if (!this.editableStorageKey) return
-    try {
-      localStorage.setItem(this.editableStorageKey, mode)
-    } catch {
-      // Storage may be unavailable (private mode, blocked site data).
     }
   }
 

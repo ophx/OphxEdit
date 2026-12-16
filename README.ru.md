@@ -7,7 +7,7 @@ WYSIWYM-редактор документов для браузера на ба�
 - Заголовки, списки, отступы, таблицы, изображения с обтеканием, ссылки и цветные метки.
 - Markdown-подобный ввод: `# ` даёт заголовок, `- ` маркированный список, `1. ` нумерованный.
 - Панель форматирования и горячие клавиши поиска, отмены и повтора.
-- Три режима: редактирование, заполнение шаблона (меняются только поля) и просмотр. Выбранный режим запоминается между перезагрузками.
+- Три режима: редактирование, заполнение шаблона (меняются только поля) и просмотр.
 - Поля шаблонов: заполняемые места в документе, сбор значений, проверка обязательных полей.
 
 ![Редактор с панелью инструментов и шаблоном договора в режиме заполнения](https://raw.githubusercontent.com/ophx/OphxEdit/main/docs/screenshot.png)
@@ -35,7 +35,6 @@ const editor = new OphxEditor({
   element: '#editor',   // элемент или CSS-селектор
   toolbar: '#toolbar',  // необязательно: встроенная панель инструментов
   content: '<h1>Документ</h1><p>Начните писать…</p>',
-  onUpdate: () => localStorage.setItem('draft', editor.getHTML()),
 })
 ```
 
@@ -72,13 +71,9 @@ editor.mode             // 'edit' | 'fill' | 'view'
 
 `setEditable(true)` и `setEditable(false)` по-прежнему работают как `setMode('edit')` и `setMode('view')`.
 
-Режим сохраняется в `localStorage` и восстанавливается после перезагрузки.
+Хранением документов и настроек управляет приложение. Библиотека работает в памяти. Демо сохраняет черновик и режим в `localStorage`.
 
-| Опция | Поведение |
-| --- | --- |
-| `mode: 'fill'` | Начальный режим, если сохранённого значения ещё нет. |
-| `editableStorageKey: 'my-key'` | Свой ключ `localStorage`, например отдельный для каждого документа. |
-| `editableStorageKey: null` | Не запоминать режим: всегда используется `mode`. |
+В версии 0.6.0 параметр `editableStorageKey` устарел и игнорируется. Для восстановления режима передайте `mode` при создании редактора и сохраняйте изменения в обработчике `editor.on('modeChange', ({ mode }) => …)`.
 
 ### Локализация интерфейса
 
@@ -195,7 +190,6 @@ const editor = new OphxEditor({
   element: '#editor',
   toolbar: '#toolbar',
   mode: 'fill',
-  editableStorageKey: null,   // для форм режим обычно задаёт приложение, а не прошлый визит
   content: templateHtml,
 })
 
@@ -389,9 +383,8 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 | `contextMenu` | `boolean` | `true` | Включить контекстное меню таблицы в режиме редактирования. |
 | `content` | `string \| JSON` | `'<p></p>'` | Начальное содержимое. |
 | `placeholder` | `string` | из локали | Подсказка в пустом документе. |
-| `mode` | `'edit' \| 'fill' \| 'view'` | `'edit'` | Начальный режим, если нет сохранённого. |
+| `mode` | `'edit' \| 'fill' \| 'view'` | `'edit'` | Начальный режим. |
 | `editable` | `boolean` | `true` | Устаревший вариант: `false` равно `mode: 'view'`. |
-| `editableStorageKey` | `string \| null` | `'ophx-editor-editable'` | Ключ `localStorage` для режима; `null` отключает хранение. |
 | `onUpdate` | `({ editor }) => void` | — | Вызывается при каждом изменении документа. |
 | `extensions` | `Extension[]` | `[]` | Дополнительные расширения Tiptap. |
 | `popoverContainer` | `ShadowRoot \| HTMLElement` | shadow root элемента редактора или `document.body` | Куда монтировать поповеры панели (таблица, изображение, ссылка, метка). |
