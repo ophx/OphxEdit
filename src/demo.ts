@@ -100,7 +100,7 @@ function readDraft(): Partial<DemoDraft> {
     if (typeof html !== 'string') return {}
     const draft = {
       html,
-      title: typeof title === 'string' && title.trim() ? title : undefined,
+      title: typeof title === 'string' ? title : undefined,
       filename: typeof filename === 'string' && filename.trim() ? safeFilename(filename) : undefined,
     }
     if (!styles || typeof styles !== 'object' || Array.isArray(styles) ||
@@ -131,9 +131,9 @@ function initDemo(): void {
 
   let bodyContentEditable: 'true' | 'false' | undefined = activeTemplate ? 'false' : undefined
   const title = document.querySelector<HTMLElement>('#document-title')!
-  let documentTitle = activeTemplate?.title ?? draft.title
+  const documentTitle = draft.title ?? activeTemplate?.title
   title.textContent = documentTitle ?? s.newDocument
-  let archiveFilename = activeTemplate ? safeFilename(activeTemplate.title) : draft.filename
+  const archiveFilename = draft.filename ?? (activeTemplate ? safeFilename(activeTemplate.title) : undefined)
 
   const editor = new OphxEditor({
     element: '#editor',
@@ -141,17 +141,23 @@ function initDemo(): void {
     locale: lang,
     content: activeTemplate?.html ?? (isUntouched ? WELCOME[lang] : draft.html),
   })
-  if (!activeTemplate && draft.styles) {
-    editor.setContent(draft.html!, { styles: draft.styles, activeStylesheet: draft.activeStylesheet })
+  if (activeTemplate) {
+    editor.setContent(activeTemplate.html, { title: documentTitle, filename: archiveFilename })
+  } else if (draft.html !== undefined && !isUntouched) {
+    editor.setContent(draft.html, {
+      title: documentTitle, filename: archiveFilename,
+      styles: draft.styles, activeStylesheet: draft.activeStylesheet,
+    })
   }
 
   function saveDraft(message = s.allChangesSaved) {
-    const { styles, activeStylesheet } = documentProperties.get(editor.editor)!.read()
+    const { title: currentTitle, filename, styles, activeStylesheet } = documentProperties.get(editor.editor)!.read()
+    title.textContent = currentTitle ?? s.newDocument
     const label = document.querySelector('#saved-label')!
     const status = document.querySelector('#status-message')!
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        html: editor.getHTML(), title: documentTitle, filename: archiveFilename, styles, activeStylesheet,
+        html: editor.getHTML(), title: currentTitle, filename, styles, activeStylesheet,
       }))
       label.textContent = s.savedLocally
       status.textContent = message
@@ -206,10 +212,7 @@ function initDemo(): void {
       isUntouched = false
       activeTemplateId = template.id
       localStorage.setItem(TEMPLATE_KEY, template.id)
-      editor.setContent(template.html)
-      documentTitle = template.title
-      title.textContent = documentTitle
-      archiveFilename = safeFilename(template.title)
+      editor.setContent(template.html, { title: template.title, filename: safeFilename(template.title) })
       bodyContentEditable = 'false'
       saveDraft()
       setMode('fill')
@@ -232,9 +235,6 @@ function initDemo(): void {
       syncModeSwitch()
       updateCounts()
       bodyContentEditable = ophxDocument.bodyContentEditable
-      archiveFilename = safeFilename(ophxDocument.filename)
-      documentTitle = ophxDocument.title
-      title.textContent = documentTitle
       saveDraft(s.opened)
     } catch (error) {
       window.alert(error instanceof Error ? error.message : s.openFailed)
@@ -243,9 +243,10 @@ function initDemo(): void {
   })
 
   document.querySelector('#save-document')!.addEventListener('click', async () => {
+    const properties = documentProperties.get(editor.editor)!.read()
     await editor.downloadOphx({
-      filename: archiveFilename ?? safeFilename(s.documentName),
-      title: title.textContent ?? s.documentName,
+      filename: safeFilename(properties.filename ?? s.documentName),
+      title: properties.title ?? s.newDocument,
       bodyContentEditable,
     })
     document.querySelector('#status-message')!.textContent = s.exported

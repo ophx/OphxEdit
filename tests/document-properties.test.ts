@@ -42,7 +42,9 @@ it('refreshes after load, keeps statistics and leaves untouched XML byte-identic
   expect(panel.textContent).toContain('sample.ophx')
   expect(panel.textContent).toContain('0.4.7')
   expect(title().value).toBe('Отчёт')
-  expect(panel.querySelector('.ophx-panel__stats')).not.toBeNull()
+  const stats = panel.querySelector('.ophx-panel__stats')!
+  const heading = panel.querySelector('.ophx-panel__properties strong')!
+  expect(stats.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(forms()).toHaveLength(3)
   expect(instance.isDirty).toBe(false)
   const change = vi.fn()

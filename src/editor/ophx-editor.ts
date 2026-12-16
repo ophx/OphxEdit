@@ -115,6 +115,8 @@ export interface OphxEditorOptions {
 export type OphxEditorMode = 'edit' | 'fill' | 'view'
 
 export interface OphxSetContentOptions {
+  title?: string
+  filename?: string
   /** Restore document styles together with HTML, including an explicit no-style choice. */
   styles?: Record<string, string>
   activeStylesheet?: string | null
@@ -556,7 +558,11 @@ export class OphxEditor {
     const names = Object.keys(styles ?? {})
     const active = options.activeStylesheet === undefined ? names[0] : options.activeStylesheet
     if (active != null && !names.includes(active)) throw new Error('Unknown document stylesheet')
-    this.archiveDefaults = names.length ? { styles, activeStylesheet: active } : this.initialStyles
+    this.archiveDefaults = {
+      ...(names.length ? { styles, activeStylesheet: active } : this.initialStyles),
+      title: options.title,
+      filename: options.filename,
+    }
     this.refreshStyles()
     const emitUpdate = options.emitUpdate ?? false
     const css = active ? styles?.[active] : undefined

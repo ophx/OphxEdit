@@ -6,8 +6,8 @@ import { toOphxFile } from './helpers/zip.js'
 it('previews archive alternatives and saves the selected style or no style', async () => {
   document.body.innerHTML = '<div id="app"></div>'
   const styles = { 'modern.css': 'body { color: red }', 'Печать.css': 'body { color: blue }' }
-  const title = 'Отчёт за год'
-  const blob = await exportOphx('<p>Example</p>', { title, styles, specVersion: '0.4.7' })
+  const title = 'Обновлённый отчёт'
+  const blob = await exportOphx('<p>Example</p>', { title: 'Отчёт за год', styles, specVersion: '0.4.7' })
   const downloads: Promise<Blob>[] = []
   const download = vi.spyOn(OphxEditor.prototype, 'downloadOphx').mockImplementation(async function (this: OphxEditor, options) {
     downloads.push(this.saveOphx(options))
@@ -20,6 +20,11 @@ it('previews archive alternatives and saves the selected style or no style', asy
     const picker = () => document.querySelector<HTMLSelectElement>('#toolbar .ophx-toolbar__stylesheet')!
     let select = picker()
     await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual(['', ...Object.keys(styles)]))
+    const titleField = () => document.querySelector<HTMLInputElement>('#panel input[name=title]')!
+    expect(titleField().value).toBe('Отчёт за год')
+    titleField().value = title
+    titleField().dispatchEvent(new Event('input', { bubbles: true }))
+    expect(JSON.parse(localStorage.getItem('ophx-editor-content')!).title).toBe(title)
     expect(select.disabled).toBe(false)
     expect(select.value).toBe('modern.css')
     let preview = document.querySelector('[data-ophx-preview-style]')!
@@ -32,6 +37,7 @@ it('previews archive alternatives and saves the selected style or no style', asy
       expect(draft.activeStylesheet).toBe(name || null)
       // Changing language rebuilds the demo from the same draft as a page reload.
       document.querySelector<HTMLButtonElement>('.lang-switch button[aria-checked="false"]')!.click()
+      expect(titleField().value).toBe(title)
       expect(document.querySelector('#document-title')!.textContent).toBe(title)
       select = picker()
       preview = document.querySelector('[data-ophx-preview-style]')!

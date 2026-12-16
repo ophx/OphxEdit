@@ -11,9 +11,12 @@ export const documentProperties = new WeakMap<Editor, {
   write: (patch: Pick<Properties, 'title' | 'metaXml' | 'styles' | 'activeStylesheet'>) => void
 }>()
 
-export function mountProperties(host: HTMLElement, editor: Editor, locale: OphxLocale) {
+export function mountProperties(host: HTMLElement, editor: Editor, locale: OphxLocale, statistics: HTMLElement) {
   const source = documentProperties.get(editor)
-  if (!source) return () => {}
+  if (!source) {
+    host.append(statistics)
+    return () => {}
+  }
   const doc = host.ownerDocument
   const t = locale.panel
   const root = editor.view.dom
@@ -55,7 +58,7 @@ export function mountProperties(host: HTMLElement, editor: Editor, locale: OphxL
     version.textContent = 'OPHX · ' + (data.specVersion === null ? t.legacy : data.specVersion ?? OPHX_SPEC_VERSION)
     const heading = doc.createElement('strong')
     heading.textContent = t.customProperties!
-    host.replaceChildren(title.wrapper, filename, version, heading)
+    host.replaceChildren(title.wrapper, filename, version, statistics, heading)
 
     function persist() {
       const declaration = data.metaXml?.match(/^<\?xml\s[^?]*\?>\s*/)?.[0] ?? ''

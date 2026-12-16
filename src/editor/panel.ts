@@ -106,9 +106,9 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   body.append(propsPane)
   const properties = ownerDocument.createElement('div')
   properties.className = 'ophx-panel__properties'
-  const unmountProperties = mountProperties(properties, editor, locale)
   const statistics = ownerDocument.createElement('div')
-  propsPane.append(properties, statistics)
+  const unmountProperties = mountProperties(properties, editor, locale, statistics)
+  propsPane.append(properties)
 
   const glossaryPane = ownerDocument.createElement('div')
   glossaryPane.className = 'ophx-panel__pane'
