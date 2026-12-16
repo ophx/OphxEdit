@@ -411,17 +411,7 @@ export class OphxEditor {
   }
 
   on<K extends OphxEventName>(event: K, handler: OphxEventHandler<K>): Unsubscribe {
-    if (event === 'ready' && this.readyEmitted) {
-      const readyHandler = handler as OphxEventHandler<'ready'>
-      queueMicrotask(() => {
-        try {
-          readyHandler({ apiVersion: OPHX_API_VERSION })
-        } catch {
-          // A late `ready` subscriber must not throw into the microtask queue.
-        }
-      })
-      return () => {}
-    }
+    if (this.destroyed) return () => {}
     let set = this.handlers.get(event)
     if (!set) {
       set = new Set()
@@ -429,6 +419,12 @@ export class OphxEditor {
     }
     if (set.has(handler)) return () => this.off(event, handler)
     set.add(handler)
+    if (event === 'ready' && this.readyEmitted && set.size === 1) {
+      // Batch late subscribers so off() and destroy() can still cancel them.
+      queueMicrotask(() => {
+        if (this.handlers.get('ready') === set) this.emit('ready', { apiVersion: OPHX_API_VERSION })
+      })
+    }
     let active = true
     return () => {
       if (!active) return
@@ -473,10 +469,15 @@ export class OphxEditor {
   }
 
   private emit<K extends OphxEventName>(event: K, payload: OphxEventMap[K]): void {
-    if (this.destroyed) return
     const set = this.handlers.get(event)
     if (!set) return
-    for (const handler of Array.from(set)) {
+    const listeners = Array.from(set)
+    if (event === 'ready') {
+      this.handlers.delete(event)
+      set.clear()
+    }
+    for (const handler of listeners) {
+      if (this.destroyed && event !== 'destroyed') break
       try {
         handler(payload)
       } catch {
@@ -830,6 +831,7 @@ export class OphxEditor {
 
   destroy(): void {
     if (this.destroyed) return
+    this.destroyed = true
     this.imagePaste.abort()
     this.unmountGlossarySuggestions()
     this.unmountTableMenu?.()
@@ -846,7 +848,6 @@ export class OphxEditor {
     this.editor.destroy()
     this.videoPreview.clear()
     this.emit('destroyed', undefined)
-    this.destroyed = true
     this.handlers.clear()
   }
 }

@@ -79,6 +79,42 @@ describe('OphxEditor event model', () => {
     expect(calls).toBe(1)
   })
 
+  it('cancels late ready notifications on unsubscribe, off and destruction', async () => {
+    const editor = createEditor()
+    await flush()
+    const cancelled = vi.fn()
+    const removed = vi.fn()
+    const late = vi.fn()
+    editor.on('ready', cancelled)()
+    editor.on('ready', removed)
+    editor.off('ready', removed)
+    editor.on('ready', late)
+    editor.on('ready', late)
+    await flush()
+    expect(cancelled).not.toHaveBeenCalled()
+    expect(removed).not.toHaveBeenCalled()
+    expect(late).toHaveBeenCalledOnce()
+    editor.once('ready', late)
+    editor.destroy()
+    editor.on('ready', late)
+    await flush()
+    expect(late).toHaveBeenCalledOnce()
+  })
+
+  it('allows destruction from a destroyed listener without re-entering cleanup', () => {
+    const editor = createEditor()
+    const save = vi.fn()
+    editor.on('saveRequest', save)
+    const destroyed = vi.fn(() => {
+      editor.requestSave()
+      editor.destroy()
+    })
+    editor.on('destroyed', destroyed)
+    editor.destroy()
+    expect(save).not.toHaveBeenCalled()
+    expect(destroyed).toHaveBeenCalledOnce()
+  })
+
   it('on/off/once and unsubscribe', () => {
     const editor = createEditor()
     let calls = 0
