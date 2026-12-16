@@ -171,3 +171,40 @@ describe('aggregated preflight diagnostics', () => {
     expect(message).toContain('badattr')
   })
 })
+
+it.each(['0.2.0', '0.3.0', '0.4.7'])('preserves %s document properties and resources across an edit and two saves', async specVersion => {
+  const styles = { 'print.css': 'p { color: black }', 'screen.css': 'p { color: navy }' }
+  const metaXml = '<metadata><!--keep--><meta property="author">Writer</meta><custom/></metadata>'
+  const bytes = new Uint8Array([137, 80, 78, 71, 0, 255])
+  const file = await createZip([
+    { name: 'mimetype', content: 'application/vnd.ophx', method: 'STORE' },
+    { name: 'ophx.xml', content: MANIFEST.replace('0.2.0', specVersion) },
+    ...(specVersion === '0.2.0' ? [] : [{ name: 'meta.xml', content: metaXml }]),
+    { name: 'document.html', content: `<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
+      <title>Report &amp; notes</title><link rel="stylesheet" href="screen.css"></head>
+      <body><h2 id="intro">Introduction</h2><p><a href="#intro">Back</a></p>
+      <img src="logo%20blue.png" alt="Logo"><p>Notes</p></body></html>` },
+    ...Object.entries(styles).map(([name, content]) => ({ name, content })),
+    { name: 'logo blue.png', content: bytes },
+  ])
+  const instance = createEditor()
+  await instance.loadOphx(file)
+  instance.editor.commands.insertContentAt(instance.editor.state.doc.content.size - 1, ' edited')
+  const first = await instance.saveOphx()
+  const reopened = await instance.loadOphx(first)
+  const html = await readZipEntryText(first, 'document.html')
+  const doc = parseHtml(html)
+  expect(doc.documentElement.lang).toBe('en-GB')
+  expect(doc.querySelector('h2')?.id).toBe('intro')
+  expect(doc.querySelector('a')?.getAttribute('href')).toBe('#intro')
+  expect(doc.querySelector('img')?.getAttribute('src')).toBe('logo%20blue.png')
+  expect(doc.body.lastElementChild?.textContent).toBe('Notes edited')
+  expect(reopened).toMatchObject({ specVersion, title: 'Report & notes', activeStylesheet: 'screen.css' })
+  expect(reopened.styles).toEqual(styles)
+  expect(reopened.assets).toEqual({ 'logo blue.png': bytes })
+  expect(reopened.metaXml).toBe(specVersion === '0.2.0' ? undefined : metaXml)
+  const second = await instance.saveOphx()
+  expect(await readZipEntryText(second, 'document.html')).toBe(html)
+  expect(parseHtml(await readZipEntryText(await instance.saveOphx({ language: 'fr' }), 'document.html')).documentElement.lang).toBe('fr')
+  expect(await readZipEntryText(await instance.saveOphx(), 'document.html')).toBe(html)
+})

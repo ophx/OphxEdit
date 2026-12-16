@@ -31,6 +31,8 @@ export function readOphxMetadata(xml: string) {
 const OPHX_MIMETYPE = 'application/vnd.ophx'
 
 export interface OphxDocument {
+  /** Language from the source HTML root, independent of the editor UI locale. */
+  language?: string
   /** Sanitized body HTML ready for the Tiptap schema. */
   html: string
   title: string
@@ -56,6 +58,8 @@ export interface OphxDocument {
 }
 
 export interface OphxExportOptions {
+  /** Override the document language written to <html lang>. */
+  language?: string
   specVersion?: string | null
   metaXml?: string
   /** Basename used for the outer .ophx file name (not the internal HTML). */
@@ -229,7 +233,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const styleLinks = activeStylesheet
     ? `<link rel="stylesheet" href="${escapeHtml(encodeURIComponent(activeStylesheet))}">`
     : ''
-  const language = document.documentElement.lang || 'ru'
+  const language = options.language?.trim() || document.documentElement.lang || 'ru'
   const bodyEditable = options.bodyContentEditable
     ? ` contenteditable="${options.bodyContentEditable}"`
     : ''
@@ -303,6 +307,7 @@ async function importVersionedArchive(zip: JSZip, file: Blob, entries: ZipEntryR
   const filename = preferredFilename(file, parsed.title)
   return {
     html: parsed.html,
+    language: parsed.language,
     title: parsed.title || filename,
     filename,
     styles: parsed.styles,
@@ -330,6 +335,7 @@ async function importLegacy(zip: JSZip): Promise<OphxDocument> {
   const parsed = await parseDocument(await htmlFile.async('string'), zip, 'legacy')
   return {
     html: parsed.html,
+    language: parsed.language,
     title: parsed.title || documentName,
     filename: documentName,
     styles: parsed.styles,
@@ -342,6 +348,7 @@ async function importLegacy(zip: JSZip): Promise<OphxDocument> {
 }
 
 interface ParsedDocument {
+  language?: string
   html: string
   title: string
   styles: Record<string, string>
@@ -444,6 +451,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'le
   const styleEntries = Object.entries(styles)
   return {
     html: document.body.innerHTML,
+    language: document.documentElement.lang || undefined,
     title: document.querySelector('title')?.textContent?.trim() ?? '',
     styles,
     css: styleEntries[0]?.[1] ?? '',

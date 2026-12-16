@@ -574,6 +574,7 @@ doc.bodyContentEditable // 'false' for a template, undefined otherwise
 {
   filename,            // archive basename, without `.ophx`
   title,               // document <title>
+  language,            // document language, e.g. en-GB. Defaults to the original language
   styles,              // { 'name.css': 'css…' } — all CSS files
   activeStylesheet,    // which CSS to link: undefined = first, null = none
   assets,              // media files by name

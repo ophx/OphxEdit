@@ -581,6 +581,7 @@ export class OphxEditor {
       title: options.title,
       filename: options.filename,
       specVersion: options.specVersion,
+      language: options.language,
       metaXml: options.metaXml,
       bodyContentEditable: options.bodyContentEditable,
       assets: options.assets,
@@ -713,6 +714,7 @@ export class OphxEditor {
       if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
       this.archiveDefaults = {
         specVersion: document.specVersion,
+        language: document.language,
         metaXml: document.metaXml,
         filename: document.filename,
         title: document.title,
@@ -837,6 +839,7 @@ function mergeArchiveDefaults(
 
   return {
     specVersion: options.specVersion ?? defaults?.specVersion,
+    language: options.language ?? defaults?.language,
     metaXml: options.metaXml ?? defaults?.metaXml,
     filename: options.filename ?? defaults?.filename,
     title: options.title ?? defaults?.title,

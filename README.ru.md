@@ -574,6 +574,7 @@ doc.bodyContentEditable // 'false' для шаблона, undefined иначе
 {
   filename,            // имя архива без `.ophx`
   title,               // <title> документа
+  language,            // язык документа, например en-GB. По умолчанию сохраняется исходный язык
   styles,              // { 'имя.css': 'css…' } — все CSS-файлы
   activeStylesheet,    // какой CSS подключить: undefined = первый, null = ни один
   assets,              // медиафайлы по имени

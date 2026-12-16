@@ -54,11 +54,12 @@ export function readDraft(): Draft {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (!stored) return {}
     if (!stored.startsWith('{')) return { html: stored }
-    const { html, title, filename, styles, activeStylesheet, specVersion, metaXml, bodyContentEditable,
+    const { html, title, language, filename, styles, activeStylesheet, specVersion, metaXml, bodyContentEditable,
       assets, templateId, headingNumbering, captionStyle } = JSON.parse(stored)
     if (typeof html !== 'string') return {}
     const draft: Draft = {
       html,
+      language: typeof language === 'string' ? language : undefined,
       title: typeof title === 'string' ? title : undefined,
       filename: typeof filename === 'string' && filename.trim() ? filename : undefined,
       templateId: templateId === null || typeof templateId === 'string' ? templateId : undefined,

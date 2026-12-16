@@ -14,7 +14,7 @@ it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'])('restores a %s draft before export
     '<metadata><!--keep--><meta property="author">Автор</meta><custom/></metadata>'
   const assets = { 'logo.png': new Uint8Array([137, 80, 78, 71, 0, 255]), 'clip.mp4': new Uint8Array([0, 12, 233]) }
   const file = await exportOphx('<p>Привет</p><img src="logo.png"><video controls src="clip.mp4"></video>', {
-    specVersion, metaXml, assets, bodyContentEditable: 'false', title: 'Отчёт',
+    specVersion, metaXml, assets, bodyContentEditable: 'false', title: 'Отчёт', language: 'ru-RU',
   })
   const instance = new OphxEditor({ element: document.createElement('div'), editableStorageKey: null })
   try {
@@ -26,7 +26,7 @@ it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'])('restores a %s draft before export
     instance.setContent(draft.html!, draft)
     expect(instance.editor.state.doc.attrs).toMatchObject({ headingNumbering: 'upper-roman', captionStyle: 'ru-decimal' })
     const reopened = await importOphx(await instance.saveOphx())
-    expect(reopened).toMatchObject({ specVersion, bodyContentEditable: 'false', title: 'Отчёт' })
+    expect(reopened).toMatchObject({ specVersion, bodyContentEditable: 'false', title: 'Отчёт', language: 'ru-RU' })
     expect(reopened.metaXml).toBe(metaXml)
     expect(reopened.assets).toEqual(assets)
   } finally {
