@@ -1,5 +1,5 @@
 import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
-import { clipboardImages, pasteImages } from './image-paste.js'
+import { imageFiles, mountImageDrop, pasteImages } from './image-paste.js'
 import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
 import { tocNumbering } from './toc-numbering.js'
 import { focusSection } from './section-focus.js'
@@ -181,6 +181,7 @@ export class OphxEditor {
   }
   private imagePaste = new AbortController()
   private readonly unmountGlossarySuggestions: () => void
+  private readonly unmountImageDrop: () => void
   private readonly unmountTableResize: () => void
   private readonly unmountTablePrinting: () => void
   private readonly unmountTableMenu?: () => void
@@ -243,9 +244,10 @@ export class OphxEditor {
       navigateToId(this.editor, anchorId(link.getAttribute('href')!))
       return true
     }
-    const paste = (files: File[], html: string) => pasteImages(this.editor, files, html, this.imagePaste.signal,
-      options.toolbarOptions?.onInsertImage, error => this.emitError('image', 'IMAGE_PASTE_FAILED',
-        error instanceof Error ? error.message : String(error)))
+    const paste = (files: File[], html: string, dropPos?: number) => pasteImages(
+      this.editor, files, html, this.imagePaste.signal, options.toolbarOptions?.onInsertImage,
+      error => this.emitError('image', dropPos == null ? 'IMAGE_PASTE_FAILED' : 'IMAGE_DROP_FAILED',
+        error instanceof Error ? error.message : String(error)), dropPos)
     this.editor = new Editor({
       element: editorElement,
       content: typeof options.content === 'string' ? prepareContent(options.content) : options.content ?? '<p></p>',
@@ -326,7 +328,7 @@ export class OphxEditor {
           paste: (_, event) => {
             const data = event.clipboardData
             if (!data) return false
-            const files = clipboardImages(data)
+            const files = imageFiles(data)
             if (!files.length || !paste(files, data.getData('text/html'))) return false
             event.preventDefault()
             return true
@@ -361,6 +363,7 @@ export class OphxEditor {
     this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
     const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
+    this.unmountImageDrop = mountImageDrop(this.editor, popoverContainer, paste)
     this.unmountGlossarySuggestions = mountGlossarySuggestions(this.editor, popoverContainer, this.locale.panel)
     if (options.contextMenu !== false) {
       this.unmountTableMenu = mountTableMenu(this.editor, popoverContainer, this.locale,
@@ -786,6 +789,7 @@ export class OphxEditor {
     this.imagePaste.abort()
     this.unmountGlossarySuggestions()
     this.unmountTableMenu?.()
+    this.unmountImageDrop()
     this.unmountTableResize()
     this.unmountTablePrinting()
     this.unmountToolbar?.()

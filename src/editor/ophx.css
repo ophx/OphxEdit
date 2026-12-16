@@ -1293,3 +1293,28 @@
   cursor: pointer;
 }
 .ophx-panel [data-pane="attributes"] button:hover { background: #0e5680; }
+
+.ophx-image-drop {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1.5px dashed #2496d0;
+  border-radius: 6px;
+  background: rgba(215, 241, 255, 0.8);
+  color: #147fb7;
+}
+.ophx-image-drop svg { width: 26px; height: 26px; max-width: 90%; max-height: 90%; }
+.ophx-image-drop.is-blocked {
+  border: 0;
+  border-radius: 50%;
+  background: #d63549;
+  color: white;
+  box-shadow: 0 0 0 2px white, 0 2px 6px rgba(24, 32, 48, 0.18);
+}
+.ophx-image-drop.is-blocked svg { width: 18px; height: 18px; }
+.ophx-image-drop.is-blocked g,
+.ophx-image-drop:not(.is-blocked) svg > path { display: none; }

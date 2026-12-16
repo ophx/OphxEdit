@@ -145,7 +145,9 @@ Copying a cell range provides both HTML and tab-separated text. Place the cursor
 
 Paste screenshots and image files with Ctrl+V, Cmd+V or **Paste** in the context menu. The editor embeds the bytes in memory and packages them as separate files with unique names in `.ophx`. Mixed HTML follows the usual rich text paste path. Remote image links remain links.
 
-To handle image files yourself, provide `toolbarOptions.onInsertImage`. It receives each file from the picker or clipboard and takes responsibility for insertion. It also works without a toolbar.
+Drag one or more local images into the document in edit mode. Images are inserted at the drop position in file order and can be undone together. Drops into code blocks or in view and fill modes are ignored.
+
+To handle image files yourself, provide `toolbarOptions.onInsertImage`. It receives each file from the picker, clipboard or file drop and takes responsibility for insertion. It also works without a toolbar.
 
 ```ts
 const editor = new OphxEditor({

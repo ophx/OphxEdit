@@ -88,3 +88,115 @@ it('accepts a bitmap through the context menu', async () => {
   document.querySelector<HTMLButtonElement>('[data-command=paste]')!.click()
   await vi.waitFor(() => expect(editor.getHTML()).toContain('data:image/png;base64,'))
 })
+
+function drop(files: File[], pos: number | null, target: Element = instance.editor.view.dom) {
+  const view = instance.editor.view
+  const coords = vi.spyOn(view, 'posAtCoords').mockReturnValue(pos == null ? null : { pos, inside: -1 })
+  const event = new MouseEvent('drop', { bubbles: true, cancelable: true, clientX: 45, clientY: 72 })
+  Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } })
+  target.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+  return coords
+}
+
+it('drops image files in order at the pointer without replacing the old selection', async () => {
+  const editor = create()
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  const before = editor.getHTML()
+  const second = new File([png], 'second.png', { type: 'image/png' })
+  expect(drop([png, new File(['abc'], 'other.txt'), second], 7))
+    .toHaveBeenCalledWith({ left: 45, top: 72 })
+  await vi.waitFor(() => expect(editor.view.dom.querySelectorAll('img')).toHaveLength(2))
+  expect(editor.getHTML()).toMatch(/^<p>Before<\/p><img .*screen.png.*<img .*second.png.*<p>After<\/p>$/)
+  instance.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('positions the caret for the host callback before handling a dropped image', () => {
+  const onInsertImage = vi.fn(() => instance.editor.state.selection.from)
+  create({ toolbarOptions: { onInsertImage } })
+  drop([png], 7)
+  expect(onInsertImage).toHaveBeenCalledExactlyOnceWith(png)
+  expect(onInsertImage).toHaveReturnedWith(7)
+})
+
+it.each(['view', 'fill'] as const)('prevents opening files without modifying the document in %s mode', mode => {
+  const onInsertImage = vi.fn()
+  create({ mode, toolbarOptions: { onInsertImage } })
+  drop([png], 7)
+  expect(onInsertImage).not.toHaveBeenCalled()
+  expect(instance.getHTML()).toBe('<p>BeforeAfter</p>')
+})
+
+it('checks the drop target instead of the current selection for code blocks', () => {
+  const onInsertImage = vi.fn()
+  const editor = create({ content: '<p>abc</p><pre><code>xyz</code></pre>', toolbarOptions: { onInsertImage } })
+  drop([png], 7)
+  drop([png], null)
+  expect(onInsertImage).not.toHaveBeenCalled()
+  editor.commands.setTextSelection(7)
+  drop([png], 2)
+  expect(onInsertImage).toHaveBeenCalledExactlyOnceWith(png)
+})
+
+const table = '<table><caption>Caption</caption><tbody><tr><td>A</td><td>B</td></tr></tbody></table>'
+
+it('blocks browser navigation on a table caption or frame even when the node view stops events', () => {
+  const onInsertImage = vi.fn()
+  const editor = create({ content: table, toolbarOptions: { onInsertImage } })
+  for (const selector of ['caption span', 'table', '.tableWrapper']) {
+    const target = editor.view.dom.querySelector(selector)!
+    target.addEventListener('drop', event => event.stopPropagation())
+    drop([png], 4, target)
+  }
+  expect(onInsertImage).not.toHaveBeenCalled()
+})
+
+it('keeps an image in the targeted cell when its padding resolves to another cell', async () => {
+  const editor = create({ content: table })
+  const cell = editor.view.dom.querySelector('td:last-child')!
+  drop([png], 4, cell)
+  await vi.waitFor(() => expect(editor.view.dom.querySelector('td:last-child img')).toBeTruthy())
+  expect(editor.view.dom.querySelectorAll('img')).toHaveLength(1)
+  expect(editor.view.dom.querySelector('td:first-child')?.textContent).toBe('A')
+})
+
+function dragOver(target: Element) {
+  const event = new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 45, clientY: 72 })
+  const data = { types: ['Files'], items: [{ kind: 'file', type: 'image/png' }], dropEffect: 'none' }
+  Object.defineProperty(event, 'dataTransfer', { value: data })
+  target.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+  return data.dropEffect
+}
+
+it('keeps one preview inside the cell and switches it to a cross over the caption', () => {
+  const { view } = create({ content: table })
+  vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: 4, inside: 2 })
+  vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: 40, right: 40, top: 60, bottom: 80 })
+  const cell = view.dom.querySelector('td')!
+  vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(new DOMRect(30, 50, 100, 44))
+  expect(dragOver(cell)).toBe('copy')
+  expect(document.querySelector('.ophx-image-drop:not(.is-blocked)')).toBeTruthy()
+  const preview = document.querySelector<HTMLElement>('.ophx-image-drop')!
+  expect(preview.style.width).toBe('92px')
+  expect(preview.style.height).toBe('36px')
+  expect(preview.style.left).toBe('34px')
+  expect(preview.style.top).toBe('54px')
+  expect(dragOver(view.dom.querySelector('caption span')!)).toBe('none')
+  expect(document.querySelector('.ophx-image-drop.is-blocked')).toBe(preview)
+  expect(document.querySelector('.ophx-image-drop-caret')).toBeNull()
+  expect(dragOver(cell)).toBe('copy')
+  expect(document.querySelectorAll('.ophx-image-drop')).toHaveLength(1)
+  cell.dispatchEvent(new MouseEvent('dragleave', { bubbles: true }))
+  expect(document.querySelector('.ophx-image-drop, .ophx-image-drop-caret')).toBeNull()
+})
+
+it('shows a prohibition sign over code and clears it on drop', () => {
+  const { view } = create({ content: '<pre><code>xyz</code></pre>' })
+  vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: 2, inside: 0 })
+  expect(dragOver(view.dom)).toBe('none')
+  expect(document.querySelector('.ophx-image-drop.is-blocked')).toBeTruthy()
+  drop([png], 2)
+  expect(document.querySelector('.ophx-image-drop')).toBeNull()
+})
