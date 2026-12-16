@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (Unreleased)
+## 0.6.0 (2026-12-16)
 
 ### Migration from 0.5.0
 
