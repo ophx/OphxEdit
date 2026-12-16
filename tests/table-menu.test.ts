@@ -376,20 +376,21 @@ it('inserts standalone contents from a blank line without a toolbar or headings'
   expect(editor.view.dom.querySelector('ul')).toBeNull()
 })
 
-it('refreshes the existing contents immediately when explicitly including the document title', async () => {
+it('refreshes the existing contents immediately when explicitly including the first section heading', async () => {
   const toolbar = document.body.appendChild(document.createElement('div'))
   const panel = document.body.appendChild(document.createElement('div'))
-  const editor = create({ toolbar, panel, content: '<section data-include-toc="false"><h1>Title</h1></section>' +
-    '<section data-type="toc"><h2>Contents</h2></section><h2>Intro</h2>' })
+  const editor = create({ toolbar, panel, content: '<section data-include-toc="false"><h2>Title</h2></section>' +
+    '<section data-type="toc"><h2>Contents</h2></section><h3>Intro</h3>' })
   const labels = () => Array.from(editor.view.dom.querySelectorAll('nav[data-type="toc"] a'), a => a.textContent)
   openHeading()
   button('includeToc').click()
   expect(labels()).toEqual(['Title', 'Intro'])
   expect(panel.querySelector('.ophx-panel__heading')?.textContent).toBe('Title')
-  expect(editor.view.dom.querySelector('h1')!.hasAttribute('id')).toBe(false)
+  const id = editor.view.dom.querySelector('h2')!.id
+  expect(id).toBeTruthy()
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   expect(labels()).toEqual(['Title', 'Intro'])
-  editor.view.dom.querySelector<HTMLAnchorElement>('a[href="#top"]')!.click()
+  editor.view.dom.querySelector<HTMLAnchorElement>(`a[href="#${id}"]`)!.click()
   expect(editor.state.selection.$from.parent.textContent).toBe('Title')
   openHeading()
   button('includeToc').click()
@@ -398,11 +399,11 @@ it('refreshes the existing contents immediately when explicitly including the do
   expect(labels()).toEqual(['Title', 'Intro'])
 })
 
-it('numbers an explicitly enabled H1 and its children in the document and both outlines', async () => {
+it('numbers an explicitly enabled H2 and its children in the document and both outlines', async () => {
   const toolbar = document.body.appendChild(document.createElement('div'))
   const panel = document.body.appendChild(document.createElement('div'))
-  const editor = create({ toolbar, panel, content: '<section data-include-toc="true"><h1>Title</h1>' +
-    '<h2>A</h2><h3>B</h3></section><h2>C</h2><p></p>' })
+  const editor = create({ toolbar, panel, content: '<section data-include-toc="true"><h2>Title</h2>' +
+    '<h3>A</h3><h4>B</h4></section><h2>C</h2><p></p>' })
   toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   const check = (expected: string[]) => {
     const numbers = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-heading-number]'),
@@ -412,20 +413,20 @@ it('numbers an explicitly enabled H1 and its children in the document and both o
     expect(Array.from(editor.view.dom.querySelectorAll('[data-toc-number]'),
       el => el.getAttribute('data-toc-number'))).toEqual(expected)
   }
-  check(['1.', '1.1', '1.1.1', '1.2'])
+  check(['1.', '1.1', '1.1.1', '2.'])
   openHeading()
   expect(button('autonumbers').getAttribute('aria-checked')).toBe('true')
   button('autonumbers').click()
   check(['1.'])
   openHeading()
   button('autonumbers').click()
-  check(['1.', '1.1', '1.1.1', '1.2'])
+  check(['1.', '1.1', '1.1.1', '2.'])
   const select = panel.querySelector<HTMLSelectElement>('select[name="headingNumbering"]')!
   select.value = 'upper-roman'
   select.dispatchEvent(new Event('change'))
-  check(['I.', 'I.I', 'I.I.I', 'I.II'])
+  check(['I.', 'I.I', 'I.I.I', 'II.'])
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
-  check(['I.', 'I.I', 'I.I.I', 'I.II'])
+  check(['I.', 'I.I', 'I.I.I', 'II.'])
   openHeading()
   button('autonumbers').click()
   check(['I.'])
@@ -457,7 +458,7 @@ it('keeps contents standalone until the user explicitly toggles a section', asyn
 
 it('shows effective numbering and contents defaults before creating a section', () => {
   const panel = document.body.appendChild(document.createElement('div'))
-  const editor = create({ panel, content: '<h1>Title</h1><h2>Part</h2>' })
+  const editor = create({ panel, content: '<h2>Title</h2><h3>Part</h3>' })
   const style = panel.querySelector<HTMLSelectElement>('select[name="headingNumbering"]')!
   for (const value of ['decimal', '', 'upper-roman']) {
     style.value = value

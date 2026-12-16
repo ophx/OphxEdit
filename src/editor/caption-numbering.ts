@@ -1,5 +1,5 @@
 import { roman } from './number-format.js'
-import { headingCss, headingFormat, headingNumbers, headingsOff, romanHeadings, romanTitleHeadings, titleHeadings } from './heading-numbering.js'
+import { headingFormat, headingsOff, romanHeadings, romanTitleHeadings, titleHeadings } from './heading-numbering.js'
 import type { Node } from '@tiptap/pm/model'
 import { sectionSettings } from './section-attributes.js'
 import { Extension } from '@tiptap/core'
@@ -121,10 +121,7 @@ export function withCaptionStyle(options: OphxExportOptions, doc: Node, lang: st
   let base = previous ? css.slice(0, -previous.length) : css
   if (previous === headingsOff && base.endsWith(titleHeadings)) base = base.slice(0, -titleHeadings.length)
   const format = headingFormat(doc.attrs.headingNumbering)
-  const hasTitle = Array.from(headingNumbers(doc).keys()).some(pos => doc.nodeAt(pos)?.attrs.level === 1)
-  const decimal = hasTitle && base.endsWith(headingCss) ? titleHeadings : ''
-  const roman = hasTitle ? romanTitleHeadings : romanHeadings
-  const headings = format === 'upper-roman' ? roman : decimal + (format ? '' : headingsOff)
+  const headings = format === 'upper-roman' ? romanHeadings : format ? '' : headingsOff
   const effective = style || (hasForcedCaption(doc) && (lang === 'ru' ? 'ru-decimal' : 'en-decimal'))
   const suffix = effective && styles.includes(effective) ? rules(effective, !style) : ''
   return { ...options, styles: { ...files, [name]: base + headings + suffix } }

@@ -44,7 +44,7 @@ it('uses Mac symbols for buttons, styles and link hover hints', () => {
   expect(button('bold').title).toBe('Bold (⌘B)')
   expect(Array.from(document.querySelectorAll('.ophx-panel__keys kbd'), key => key.textContent)).toContain('⇧⌘Z')
   expect(document.querySelector<HTMLElement>('[data-value="2"]')?.title).toContain('⌥⌘2')
-  expect(document.querySelector<HTMLElement>('[data-value="pre"]')?.title).toContain('⌥⌘C')
+  expect(document.querySelector<HTMLElement>('[data-action="pre"]')?.title).toContain('⌥⌘C')
   const link = editor.view.dom.querySelector('a')!
   link.dispatchEvent(new Event('pointerover', { bubbles: true }))
   expect(link.title).toContain('Right-click to edit')

@@ -25,7 +25,6 @@ export function editorShortcuts(doc: Document, t: OphxLocale['toolbar']) {
   add('bullet', t.bulletList, '8', 'Shift')
   add('ordered', t.orderedList, '7', 'Shift')
   add('p', t.styleParagraph, '0', 'Alt')
-  add('1', t.styleHeading1, '1', 'Alt')
   add('2', t.styleHeading2, '2', 'Alt')
   add('3', t.styleHeading3, '3', 'Alt')
   add('pre', t.codeBlock ?? t.technicalText ?? 'pre', 'C', 'Alt')

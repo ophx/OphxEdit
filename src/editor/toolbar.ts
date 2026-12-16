@@ -1,4 +1,4 @@
-import { inNumberedTitleHierarchy } from './heading-numbering.js'
+import { editTitleGroup } from './title-group.js'
 import { isTocSection } from './toc.js'
 import { insertOrUpdateToc, updateContents } from './toc-command.js'
 import { navigateToId } from './navigation.js'
@@ -170,22 +170,23 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const codeBlockLabel = locale.toolbar.codeBlock ?? 'pre'
   const formatOptions = [
+    { value: 'title', label: locale.toolbar.styleHeading1, className: 'ophx-toolbar__style-preview--h1' },
+    { value: 'subtitle', label: locale.toolbar.styleSubtitle!, className: 'ophx-toolbar__style-preview--p' },
     { value: 'p', label: locale.toolbar.styleParagraph, className: 'ophx-toolbar__style-preview--p' },
-    { value: '1', label: locale.toolbar.styleHeading1, className: 'ophx-toolbar__style-preview--h1' },
     { value: '2', label: locale.toolbar.styleHeading2, className: 'ophx-toolbar__style-preview--h2' },
     { value: '3', label: locale.toolbar.styleHeading3, className: 'ophx-toolbar__style-preview--h3' },
     ...[4, 5, 6].map(level => ({ value: String(level), label: format(locale.toolbar.styleHeading, { level }),
       className: 'ophx-toolbar__style-preview--h3' })),
-    { value: 'pre', label: codeBlockLabel, className: 'ophx-toolbar__style-preview--pre' },
   ]
 
   const applySelectedStyle = (value: string) => {
-    const level = Number(value)
-    const chain = editor.chain().focus()
-    if (value === 'p') chain.setParagraph().run()
-    else if (value === 'pre') {
-      if (!editor.isActive('codeBlock')) chain.setCodeBlock().run()
-    } else chain.setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run()
+    if (!canEditStructure(editor)) return
+    if (value === 'title' || value === 'subtitle') editTitleGroup(editor, value)
+    else if (!editor.isActive('ophxHgroup')) {
+      const chain = editor.chain().focus()
+      if (value === 'p') chain.setParagraph().run()
+      else chain.setHeading({ level: Number(value) as 2 | 3 | 4 | 5 | 6 }).run()
+    }
     closeMenu()
   }
 
@@ -926,12 +927,19 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (!editable && labelMode === 'edit') closeLabelPopover()
     else if (!labelPopover.hidden) positionLabelPopover()
     const heading = editor.getAttributes('heading').level as number | undefined
-    const styleValue = heading ? String(heading) : editor.isActive('codeBlock') ? 'pre' : 'p'
-    const styleLabel = heading ? format(locale.toolbar.styleHeading, { level: heading }) : locale.toolbar.styleParagraph
-    formatLabel.textContent = styleValue === 'pre' ? codeBlockLabel : styleLabel
+    const first = editor.state.doc.firstChild
+    const group = first?.type.name === 'ophxHgroup' ? first : null
+    const inGroup = editor.isActive('ophxHgroup')
+    const styleValue = inGroup ? (editor.isActive('documentTitle') ? 'title' : 'subtitle')
+      : heading ? String(heading) : 'p'
+    formatLabel.textContent = editor.isActive('codeBlock') ? codeBlockLabel
+      : formatOptions.find(item => item.value === styleValue)?.label ?? locale.toolbar.styleParagraph
 
     for (const option of formatMenu.querySelectorAll<HTMLButtonElement>('.ophx-toolbar__style-option')) {
-      const selected = option.dataset.value === styleValue
+      const value = option.dataset.value
+      const selected = value === styleValue
+      option.disabled = !editable || (inGroup ? !selected :
+        (value === 'title' && !!group) || (value === 'subtitle' && (!group || group.lastChild?.type.name === 'paragraph')))
       option.setAttribute('aria-selected', String(selected))
       option.classList.toggle('is-selected', selected)
     }
@@ -1044,6 +1052,10 @@ function runAction(action: string, editor: Editor, locale: OphxLocale): void {
     case 'highlight': chain.toggleMark('label').run(); break
     case 'blockquote': chain.toggleBlockquote().run(); break
     case 'pre':
+      if (!editor.state.selection.empty) {
+        chain.setCodeBlock().run()
+        break
+      }
       chain.insertContent({ type: 'codeBlock' }).command(({ tr }) => {
         // Splitting a paragraph can leave the selection in the trailing text.
         // Limit the search to the inserted range so existing blocks are skipped.
@@ -1143,13 +1155,8 @@ function hierarchyAction(editor: Editor, delta: -1 | 1) {
   if ($from.parent.type.name === 'heading') {
     const level = Number($from.parent.attrs.level)
     const next = level + delta
-    if (!$from.sameParent($to) || next < 1 || next > 6) return
+    if (!$from.sameParent($to) || next < 2 || next > 6) return
     const pos = $from.before()
-    if (level === 1 || next === 1) {
-      // Only a numbered H1 hierarchy has a level above H2. Document titles
-      // and the headings inside the generated outline are not part of it.
-      if (!inNumberedTitleHierarchy(editor.state.doc, pos)) return
-    }
     if (isTocSection($from.node(-1))) return
     return (locale: OphxLocale) => {
       const tr = closeHistory(editor.state.tr).setNodeAttribute(pos, 'level', next)

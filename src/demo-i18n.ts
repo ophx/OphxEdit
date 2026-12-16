@@ -86,7 +86,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     localVersion: 'Local version',
     allChangesSaved: 'All changes saved',
     spellcheck: 'EN · browser spellcheck',
-    hint: 'Tip: start a line with <kbd>#</kbd> for a heading or <kbd>-</kbd> for a list',
+    hint: 'Tip: start a line with <kbd>##</kbd> for a heading or <kbd>-</kbd> for a list',
     autosave: 'WYSIWYM · autosave',
     statusEdit: 'Edit mode: the whole document is editable',
     statusFill: 'Fill mode: only fields change, Tab — next field',
@@ -133,7 +133,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     localVersion: 'Локальная версия',
     allChangesSaved: 'Все изменения сохранены',
     spellcheck: 'RU · Проверка орфографии браузера',
-    hint: 'Подсказка: начните строку с <kbd>#</kbd> для заголовка или <kbd>-</kbd> для списка',
+    hint: 'Подсказка: начните строку с <kbd>##</kbd> для заголовка или <kbd>-</kbd> для списка',
     autosave: 'WYSIWYM · автосохранение',
     statusEdit: 'Режим редактирования: правится весь документ',
     statusFill: 'Режим заполнения: меняются только поля, Tab — следующее поле',
@@ -152,8 +152,8 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
 }
 
 export const WELCOME: Record<DemoLang, string> = {
-  en: `<h1>Welcome to ophx</h1><p>This is a portable WYSIWYM editor. Write text — familiar markers automatically turn into document structure.</p><h2>Start with an idea</h2><p>Select a fragment to format it as <strong>bold</strong>, <em>italic</em> or add a link. Headings build the table of contents, and lists and tables help structure your thoughts.</p><ul><li><p>Type <strong>#</strong> and a space at the start of a line for a heading</p></li><li><p>Type <strong>-</strong> or <strong>1.</strong> for a list</p></li></ul><h2>Everything in one archive</h2><p>Export the document to .ophx: it contains HTML, CSS and media files.</p>`,
-  ru: `<h1>Добро пожаловать в ophx</h1><p>Это переносимый WYSIWYM-редактор. Пишите текст — привычные маркеры автоматически превращаются в структуру документа.</p><h2>Начните с идеи</h2><p>Выделите фрагмент, чтобы оформить его как <strong>жирный</strong>, <em>курсив</em> или добавить ссылку. Заголовки формируют содержание, а списки и таблицы помогают структурировать мысли.</p><ul><li><p>Введите <strong>#</strong> и пробел в начале строки для заголовка</p></li><li><p>Введите <strong>-</strong> или <strong>1.</strong> для списка</p></li></ul><h2>Всё в одном архиве</h2><p>Экспортируйте документ в .ophx: внутри будут HTML, CSS и медиафайлы.</p>`,
+  en: `<h1>Welcome to ophx</h1><p>This is a portable WYSIWYM editor. Write text — familiar markers automatically turn into document structure.</p><h2>Start with an idea</h2><p>Select a fragment to format it as <strong>bold</strong>, <em>italic</em> or add a link. Headings build the table of contents, and lists and tables help structure your thoughts.</p><ul><li><p>Type <strong>##</strong> and a space at the start of a line for a heading</p></li><li><p>Type <strong>-</strong> or <strong>1.</strong> for a list</p></li></ul><h2>Everything in one archive</h2><p>Export the document to .ophx: it contains HTML, CSS and media files.</p>`,
+  ru: `<h1>Добро пожаловать в ophx</h1><p>Это переносимый WYSIWYM-редактор. Пишите текст — привычные маркеры автоматически превращаются в структуру документа.</p><h2>Начните с идеи</h2><p>Выделите фрагмент, чтобы оформить его как <strong>жирный</strong>, <em>курсив</em> или добавить ссылку. Заголовки формируют содержание, а списки и таблицы помогают структурировать мысли.</p><ul><li><p>Введите <strong>##</strong> и пробел в начале строки для заголовка</p></li><li><p>Введите <strong>-</strong> или <strong>1.</strong> для списка</p></li></ul><h2>Всё в одном архиве</h2><p>Экспортируйте документ в .ophx: внутри будут HTML, CSS и медиафайлы.</p>`,
 }
 
 const LANG_KEY = 'ophx-demo-lang'

@@ -545,20 +545,6 @@ export const OphxSection = Node.create<{ placeholder: string }>({
   },
 })
 
-/** <hgroup> block container (heading group). */
-export const OphxHgroup = Node.create({
-  name: 'ophxHgroup',
-  group: 'block',
-  content: 'block*',
-  defining: true,
-  isolating: true,
-  parseHTML() {
-    return [{ tag: 'hgroup' }]
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ['hgroup', HTMLAttributes, 0]
-  },
-})
 
 /** <ins> semantic "inserted" inline mark. */
 export const OphxIns = Mark.create({
@@ -793,6 +779,10 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
       ...this.parent?.(),
       labels: { ...ophxEnLocale.extensions },
     } as HeadingOptions & { labels: OphxExtensionLabels }
+  },
+  parseHTML() {
+    // Older documents used H1 for section headings. Keep their text and anchors.
+    return [...(this.parent?.() ?? []), { tag: 'h1', attrs: { level: 2 } }]
   },
   addAttributes() {
     return {
@@ -1086,7 +1076,7 @@ export const OphxEditability = Extension.create({
     return [
       {
         types: [
-          'paragraph', 'heading', 'blockquote', 'codeBlock', 'bulletList', 'orderedList',
+          'paragraph', 'heading', 'documentTitle', 'blockquote', 'codeBlock', 'bulletList', 'orderedList',
           'listItem', 'horizontalRule', 'image', 'table', 'tableRow', 'tableHeader', 'tableCell',
           'bold', 'italic', 'underline', 'strike', 'link', 'label',
           'code', 'sub', 'sup', 'small', 'q', 'cite', 'abbr', 'del', 'ins',

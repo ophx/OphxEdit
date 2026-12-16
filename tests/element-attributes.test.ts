@@ -111,13 +111,11 @@ it('reflects heading indentation immediately and clears it when reset', () => {
   expect(editor.view.dom.querySelector('h2')?.dataset.indent).toBeUndefined()
 })
 
-it('rejects new heading IDs at level one', () => {
-  const editor = create('<h1>Title</h1>')
-  const before = editor.getHTML()
-  field('id').value = 'new'
-  save()
-  expect(editor.getHTML()).toBe(before)
-  expect(pane.querySelector('[role=alert]')!.textContent).toContain('2–6')
+it('reserves level one for the document title', () => {
+  const editor = create('<h1>Title</h1><h2>Part</h2>')
+  expect(pane.querySelector('[name=id]')).toBeNull()
+  editor.commands.setTextSelection(10)
+  expect(field('level').querySelector('option[value="1"]')).toBeNull()
 })
 
 it.each([

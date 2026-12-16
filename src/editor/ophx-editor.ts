@@ -1,3 +1,4 @@
+import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
 import { tocNumbering } from './toc-numbering.js'
 import { focusSection } from './section-focus.js'
 import { navigateToId } from './navigation.js'
@@ -38,7 +39,6 @@ import {
   OphxCheckbox,
   OphxChecklist,
   OphxChecklistItem,
-  OphxHgroup,
   OphxIns,
   OphxStrike,
   OphxDelete,
@@ -145,6 +145,11 @@ export type OphxEventName = keyof OphxEventMap
 export type OphxEventHandler<K extends OphxEventName> = (payload: OphxEventMap[K]) => void
 export type Unsubscribe = () => void
 
+function prepareContent(html: string) {
+  // Close the group before a following body paragraph can be parsed as a subtitle.
+  return protectGlossaryCaptions(html).replace(/^(\s*)(<h1\b[^>]*>[\s\S]*?<\/h1\s*>)/i, '$1<hgroup>$2</hgroup>')
+}
+
 function resolveElement(target: HTMLElement | string, option: string): HTMLElement {
   if (typeof target !== 'string') return target
   const element = document.querySelector<HTMLElement>(target)
@@ -237,12 +242,14 @@ export class OphxEditor {
     }
     this.editor = new Editor({
       element: editorElement,
-      content: typeof options.content === 'string' ? protectGlossaryCaptions(options.content) : options.content ?? '<p></p>',
+      content: typeof options.content === 'string' ? prepareContent(options.content) : options.content ?? '<p></p>',
       editable: initialMode !== 'view',
       extensions: [
         CaptionNumbering,
-        StarterKit.configure({ code: false, codeBlock: false, heading: false, underline: false, link: false, strike: false, bulletList: false }),
-        CollapsibleHeading.configure({ levels: [1, 2, 3, 4, 5, 6], labels: this.locale.extensions }),
+        OphxDocumentRoot,
+        OphxDocumentTitle,
+        StarterKit.configure({ document: false, code: false, codeBlock: false, heading: false, underline: false, link: false, strike: false, bulletList: false }),
+        CollapsibleHeading.configure({ levels: [2, 3, 4, 5, 6], labels: this.locale.extensions }),
         ...tocNodes,
         OphxBulletList,
         Underline,
@@ -631,7 +638,7 @@ export class OphxEditor {
     this.editor.view.dom.style.removeProperty('--ophx-navigation-space')
     try {
       this.videoPreview.replace(assets, () => this.editor.chain()
-        .setContent(typeof content === 'string' ? protectGlossaryCaptions(content) : content, { emitUpdate })
+        .setContent(typeof content === 'string' ? prepareContent(content) : content, { emitUpdate })
         .command(({ tr }) => {
           if (tr.doc.attrs.headingNumbering !== headingNumbering) tr.setDocAttribute('headingNumbering', headingNumbering)
           if (tr.doc.attrs.captionStyle !== captionStyle) tr.setDocAttribute('captionStyle', captionStyle)

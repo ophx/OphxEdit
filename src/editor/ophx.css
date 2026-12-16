@@ -23,6 +23,7 @@
 }
 
 .ophx-editor-surface > *:first-child { margin-top: 0; }
+.ophx-editor-surface hgroup { text-align: center; }
 .ophx-editor-surface p { margin: 0 0 0.8em; }
 .ophx-editor-surface blockquote { margin: 0; padding-left: 16px; border-left: 2px solid #dce0e3; }
 .ophx-editor-surface h1, .ophx-editor-surface h2, .ophx-editor-surface h3,
@@ -471,7 +472,8 @@
   text-align: left;
   cursor: pointer;
 }
-.ophx-toolbar__style-option:hover,
+.ophx-toolbar__style-option:disabled { opacity: .45; cursor: default; }
+.ophx-toolbar__style-option:enabled:hover,
 .ophx-toolbar__style-option.is-selected {
   background: #f3f6fb;
   border-color: #e6eaf3;

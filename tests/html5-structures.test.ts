@@ -61,13 +61,14 @@ describe('OPHX HTML5 structures', () => {
     expect(section!.querySelector('p')?.textContent).toBe('Text')
   })
 
-  it('preserves an hgroup container and heading levels', async () => {
+  it('keeps only the title in hgroup when a section heading follows it', async () => {
     const editor = createEditor()
     await editor.loadOphx(toOphxFile(await ophx20('<hgroup><h1>Title</h1><h2>Subtitle</h2></hgroup>'), 'a.ophx'))
     const hgroup = parseHtml(editor.getHTML()).querySelector('hgroup')
     expect(hgroup).not.toBeNull()
     expect(hgroup!.querySelector('h1')?.textContent).toBe('Title')
-    expect(hgroup!.querySelector('h2')?.textContent).toBe('Subtitle')
+    expect(hgroup!.nextElementSibling?.tagName).toBe('H2')
+    expect(hgroup!.nextElementSibling?.textContent).toBe('Subtitle')
   })
 
   it('preserves the ins mark', async () => {

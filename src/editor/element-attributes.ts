@@ -36,7 +36,7 @@ function fields(locale: OphxLocale) {
     },
     heading: {
       label: t.heading!,
-      fields: [id, { key: 'level', label: t.level!, options: numbers(1, 6), numeric: true },
+      fields: [id, { key: 'level', label: t.level!, options: numbers(2, 6), numeric: true },
         { key: 'indent', label: t.headingIndent!, options: numbers(0, 8), numeric: true }],
     },
     table: {
@@ -189,12 +189,6 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
           const attr = !value ? null : field.numeric ? Number(value) : flag ? value === 'true' : value
           if (field.key === 'includeToc') refreshContents = true
           tr.setNodeAttribute(pos, field.key, attr)
-        }
-        const attrs = tr.doc.nodeAt(pos)!.attrs
-        if (node.type.name === 'heading' && attrs.level === 1 && attrs.id &&
-            (node.attrs.level !== 1 || attrs.id !== node.attrs.id)) {
-          status.textContent = t.headingId!
-          return
         }
       }
       if (refreshContents) updateContents(tr, locale)

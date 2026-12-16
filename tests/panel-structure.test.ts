@@ -2,7 +2,7 @@ import { GapCursor } from '@tiptap/pm/gapcursor'
 import { afterEach, expect, it } from 'vitest'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 
-const outline = '<p>Intro</p><h1>A</h1><h2>B</h2><h4>C</h4><h2>D</h2><h1>E</h1>'
+const outline = '<p>Intro</p><h2>A</h2><h3>B</h3><h5>C</h5><h3>D</h3><h2>E</h2>'
 let instance: OphxEditor
 let panel: HTMLElement
 
@@ -49,7 +49,7 @@ it('folds whole subtrees, remembers inner branches and never changes the documen
 })
 
 it('tracks duplicate headings through edits while another tab is open', () => {
-  const editor = create('<p>Start</p><h1>A</h1><h2>X</h2><h1>A</h1><h2>Y</h2>')
+  const editor = create('<p>Start</p><h2>A</h2><h3>X</h3><h2>A</h2><h3>Y</h3>')
   branches()[1].click()
   panel.querySelector<HTMLButtonElement>('[data-tab="props"]')!.click()
   editor.commands.insertContentAt(1, 'More ')
@@ -75,16 +75,16 @@ it('keeps title navigation separate from folding in view mode', () => {
 })
 
 it('does not make headings following an excluded sibling children of the previous section', () => {
-  create('<h1>One</h1><section data-include-toc="false"><h1>Hidden</h1></section><h2>Next</h2>')
+  create('<h2>One</h2><section data-include-toc="false"><h2>Hidden</h2></section><h3>Next</h3>')
   expect(visible()).toEqual(['One', 'Next'])
   expect(branches()).toHaveLength(0)
 })
 
 it('focuses a nested heading in a folded section without editing the document', () => {
-  const editor = create('<h1 data-collapsed="true">Parent</h1><h2>Child</h2><p>Text</p>')
+  const editor = create('<h2 data-collapsed="true">Parent</h2><h3>Child</h3><p>Text</p>')
   const before = editor.getHTML()
   panel.querySelectorAll<HTMLButtonElement>('.ophx-panel__heading')[1].click()
-  const heading = editor.view.dom.querySelector('h2')!
+  const heading = editor.view.dom.querySelector('h3')!
   expect(heading.classList.contains('ophx-collapsed-content')).toBe(false)
   expect(heading.classList.contains('ophx-navigation-target')).toBe(true)
   expect(editor.state.selection.empty).toBe(true)

@@ -34,6 +34,7 @@ export interface OphxLocale {
     style: string
     stylesheet?: string
     noStyle?: string
+    styleSubtitle?: string
     styleParagraph: string
     codeBlock?: string
     codeLanguage?: string
@@ -237,7 +238,8 @@ export const ophxEnLocale: OphxLocale = {
     style: 'Text style',
     stylesheet: 'Document stylesheet',
     noStyle: 'No style',
-    styleParagraph: 'Paragraph',
+    styleSubtitle: 'Subtitle',
+    styleParagraph: 'Text',
     codeBlock: 'Code block',
     codeLanguage: 'Language',
     codeLanguageUnset: 'Attribute not set',
@@ -247,10 +249,10 @@ export const ophxEnLocale: OphxLocale = {
     superscript: 'Superscript',
     smallText: 'Small print',
     inlineQuote: 'Inline quotation',
-    styleHeading1: 'Heading 1',
-    styleHeading2: 'Heading 2',
-    styleHeading3: 'Heading 3',
-    styleHeading: 'Heading {level}',
+    styleHeading1: 'Title H1',
+    styleHeading2: 'Heading H2',
+    styleHeading3: 'Heading H3',
+    styleHeading: 'Heading H{level}',
     history: 'Edit history',
     search: 'Search document…',
     moreTools: 'More tools',
@@ -435,7 +437,8 @@ export const ophxRuLocale: OphxLocale = {
     style: 'Стиль текста',
     stylesheet: 'Стиль документа',
     noStyle: 'Без стиля',
-    styleParagraph: 'Обычный текст',
+    styleSubtitle: 'Подзаголовок',
+    styleParagraph: 'Текст',
     codeBlock: 'Блок кода',
     codeLanguage: 'Язык',
     codeLanguageUnset: 'Атрибут не задан',
@@ -445,10 +448,10 @@ export const ophxRuLocale: OphxLocale = {
     superscript: 'Верхний индекс',
     smallText: 'Мелкий текст',
     inlineQuote: 'Цитата в строке',
-    styleHeading1: 'Заголовок 1',
-    styleHeading2: 'Заголовок 2',
-    styleHeading3: 'Заголовок 3',
-    styleHeading: 'Заголовок {level}',
+    styleHeading1: 'Название H1',
+    styleHeading2: 'Заголовок H2',
+    styleHeading3: 'Заголовок H3',
+    styleHeading: 'Заголовок H{level}',
     history: 'История изменений',
     search: 'Поиск по документу…',
     moreTools: 'Ещё инструменты',

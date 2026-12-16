@@ -36,10 +36,6 @@ export function tocNumbering(lang: string) {
       const { id } = node.attrs
       const number = headings.get(pos)
       if (id && number) prefixes.set(id, number)
-      // The title link uses #top because H1 has no OPHX anchor attribute.
-      if (node.type.name === 'heading' && node.attrs.level === 1 && number && !prefixes.has('top')) {
-        prefixes.set('top', number)
-      }
       const caption = captionInfo(node)
       if (caption && (sectionSettings(doc.resolve(pos)).autonumbers ?? !!style)) {
         const index = ++counts[caption.kind]

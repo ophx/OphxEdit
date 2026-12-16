@@ -85,7 +85,7 @@ it('switches script position and changes paragraph style from the toolbar', () =
   click('[data-action="sup"]')
   expect(instance.getHTML()).toContain('<sup>Text</sup>')
   expect(instance.getHTML()).not.toContain('<sub>')
-  click('[data-value="pre"]')
+  click('[data-action="pre"]')
   expect(instance.getHTML()).toContain('<pre>Text</pre>')
   expect(toolbar.querySelector('.ophx-toolbar__style-label')?.textContent).toBe('Блок кода')
   expect(toolbar.querySelector<HTMLButtonElement>('[data-action="code"]')?.disabled).toBe(true)

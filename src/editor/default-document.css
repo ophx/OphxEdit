@@ -16,6 +16,7 @@ body :is(nav, section)[data-type="toc"] > :is(h2,h3,h4,h5,h6):first-child { text
 body :is(nav, section)[data-type="toc"] > :is(h2,h3,h4,h5,h6)::before { content: none; }
 body :is(nav, section)[data-type="toc"] ul { list-style: none; margin-block: 0; padding-inline-start: 1.6em; }
 body :is(nav, section)[data-type="toc"] > ul { padding-inline-start: 0; }
+body hgroup { text-align: center; }
 body p { margin: 0 0 .8em; }
 body a { color: #235fa4; }
 body blockquote { margin: 0; padding-left: 16px; border-left: 2px solid #dce0e3; }
