@@ -13,9 +13,10 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: false,
     minify: true,
-    sourcemap: true,
+    sourcemap: process.env.OPHX_SOURCEMAP === 'true',
     rollupOptions: {
-      external: [],
+      // Keep local WebViews independent of additional chunk requests.
+      output: { codeSplitting: false },
     },
   },
 })

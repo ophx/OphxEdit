@@ -656,6 +656,8 @@ npm run typecheck
 npm run build      # demo in dist-demo/, library in dist/
 ```
 
+For standalone source maps, run `OPHX_SOURCEMAP=true npm run build:lib` in Bash or Zsh. The demo loads JSZip on first archive use. Standalone builds include JSZip in the main file.
+
 ## License
 
 MIT

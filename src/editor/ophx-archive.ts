@@ -2,7 +2,7 @@ import { parseOphxHtml } from './glossary-markup.js'
 import { normalizeTableMarkup } from './table-markup.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { checkSectionAttributes } from './section-attributes.js'
-import JSZip from 'jszip'
+import type JSZip from 'jszip'
 import { parseZip, type ZipEntryRecord } from './zip-validator.js'
 import { validateSupportedMarkup, validateTextMarkup } from './ophx-markup.js'
 
@@ -240,6 +240,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const serializedHtml = `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${styleLinks}</head><body${bodyEditable}>${document.body.innerHTML}</body></html>`
 
   // The Rust writer places metadata before document.html.
+  const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
   zip.file('mimetype', OPHX_MIMETYPE, { compression: 'STORE' })
   zip.file('ophx.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="${version}"/>`, { compression: 'DEFLATE' })
@@ -264,9 +265,10 @@ export async function importOphx(file: Blob): Promise<OphxDocument> {
   const data = new Uint8Array(await file.arrayBuffer())
   const entries = parseZip(data)
 
+  const { default: JSZip } = await import('jszip')
   let zip: JSZip
   try {
-    zip = await JSZip.loadAsync(file)
+    zip = await JSZip.loadAsync(data)
   } catch (error) {
     throw new Error('Не удалось прочитать ZIP-архив .ophx (шифрование и неподдерживаемые ZIP-режимы не поддерживаются)', { cause: error })
   }

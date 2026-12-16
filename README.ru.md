@@ -656,6 +656,8 @@ npm run typecheck
 npm run build      # демо в dist-demo/, библиотека в dist/
 ```
 
+Для отладки автономной сборки с картами исходного кода выполните `OPHX_SOURCEMAP=true npm run build:lib` в Bash или Zsh. В демо JSZip загружается при первой работе с архивом. Автономные сборки включают JSZip в основной файл.
+
 ## Лицензия
 
 MIT

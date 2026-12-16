@@ -5,5 +5,12 @@ export default defineConfig({
     outDir: 'dist-demo',
     emptyOutDir: true,
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'editor-engine', test: /[\\/]node_modules[\\/](@tiptap|prosemirror-[^\\/]+)[\\/]/ }],
+        },
+      },
+    },
   },
 })
