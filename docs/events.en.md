@@ -197,10 +197,11 @@ editor.on('destroyed', () => console.log('destroyed'))
 ## Properties and methods
 
 - `isDirty: boolean` — whether the document has unsaved changes.
-- `markSaved(): void` — marks the current revision as saved (`dirty` becomes
-  `false`). Note: `saveOphx()` only creates a `Blob`; it does not mark the
-  document saved on a server.
+- `currentRevision` is local to the editor instance. Replacing the document also advances it.
+- `markSaved(revision?)` clears `isDirty` only if the revision is still current. Without an argument it acknowledges the current revision. Exporting alone does not persist data.
 - `requestSave(origin = 'api'): void` — emits `saveRequest`.
+
+Calling `loadOphx()`, `loadOphxBytes()`, `setContent()` or `destroy()` supersedes a pending load. When parsing succeeds, the superseded promise rejects with `AbortError`. Serialize writes to the same file in the host. Revision checks protect the dirty indicator while the host controls write order.
 
 ## Full example
 
@@ -210,13 +211,14 @@ const editor = new OphxEditor({ element })
 editor.on('ready', ({ apiVersion }) => console.log('ready', apiVersion))
 editor.on('change', ({ revision, dirty }) => console.log('changed', revision, dirty))
 editor.on('saveRequest', async ({ origin }) => {
-  const blob = await editor.saveOphx()
-  await upload(blob)          // your persistence code
-  editor.markSaved()          // now the document is clean
+  const revision = editor.currentRevision
+  const bytes = await editor.saveOphxBytes()
+  await upload(bytes) // Resolve only after the host has written the archive.
+  editor.markSaved(revision)
 })
 
 // load → edit → save
-await editor.loadOphx(file)
+await editor.loadOphxBytes(await file.arrayBuffer(), file.name)
 editor.editor.commands.insertContent('Hello')
 editor.requestSave('toolbar')
 ```

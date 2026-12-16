@@ -417,6 +417,9 @@ Set a height on the container and pass `#editor`, `#toolbar` and `#panel` as the
 | `setSearchQuery(query)` | Highlight matching text. |
 | `loadOphx(file)` | Open an `.ophx`, returns `OphxDocument`. |
 | `saveOphx(options?)` | Create an `.ophx` and return a `Blob`. |
+| `loadOphxBytes(bytes, filename?)` | Open a `Uint8Array` or `ArrayBuffer`. Successful archive loads reset undo history. |
+| `saveOphxBytes(options?)` | Return a `Promise<Uint8Array>` for a Rust WebView or Vaadin server. |
+| `currentRevision`, `markSaved(revision?)` | [Acknowledge a specific revision](./docs/events.en.md#full-example). |
 | `downloadOphx(options?)` | Download an `.ophx`. |
 | `getFields()`, `getMissingRequiredFields()` | Template fields. |
 | `destroy()` | Remove the editor and the toolbar. |

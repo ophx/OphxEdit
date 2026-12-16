@@ -417,6 +417,9 @@ new OphxEditor({ element: editorEl, toolbar: toolbarEl, popoverContainer: shadow
 | `setSearchQuery(query)` | Подсветка найденного текста. |
 | `loadOphx(file)` | Открыть `.ophx`, возвращает `OphxDocument`. |
 | `saveOphx(options?)` | Создать `.ophx` и вернуть `Blob`. |
+| `loadOphxBytes(bytes, filename?)` | Открыть архив из `Uint8Array` или `ArrayBuffer`. Успешная загрузка начинает новую историю отмены. |
+| `saveOphxBytes(options?)` | Получить `Promise<Uint8Array>` для передачи в Rust WebView или сервер Vaadin. |
+| `currentRevision`, `markSaved(revision?)` | [Подтвердить сохранение конкретной ревизии](./docs/events.ru.md#полный-пример). |
 | `downloadOphx(options?)` | Скачать `.ophx`. |
 | `getFields()`, `getMissingRequiredFields()` | Поля шаблона. |
 | `destroy()` | Удалить редактор и панель. |

@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom'
 
 const { window } = new JSDOM('<body></body>', { url: 'https://example.test' })
 for (const key of ['window', 'Event', 'CustomEvent', 'document', 'Node', 'HTMLElement', 'Element', 'MutationObserver',
-  'DOMParser', 'navigator', 'localStorage', 'getComputedStyle', 'HTMLTableElement', 'HTMLTableCellElement']) {
+  'Blob', 'File', 'FileReader', 'DOMParser', 'navigator', 'localStorage', 'getComputedStyle', 'HTMLTableElement', 'HTMLTableCellElement']) {
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true })
 }
 
@@ -43,6 +43,18 @@ for (const [name, { OphxEditor }] of Object.entries(builds)) {
       view.dispatch(view.state.tr.setSelection(new GapCursor(view.state.doc.resolve(0))))
       assert.equal(view.state.selection.from, 2)
     }
+    editor.setContent('<p>Host document</p>', { title: 'Host', specVersion: '0.4.7' })
+    const revision = editor.currentRevision
+    const bytes = await editor.saveOphxBytes()
+    assert.ok(bytes instanceof Uint8Array)
+    editor.setContent('<p>Newer edit</p>', { emitUpdate: true })
+    editor.markSaved(revision)
+    assert.equal(editor.isDirty, true)
+    const reopened = await editor.loadOphxBytes(bytes, 'Host.ophx')
+    assert.equal(reopened.filename, 'Host')
+    assert.equal(editor.getText(), 'Host document')
+    assert.equal(editor.canUndo(), false)
+    assert.equal(editor.isDirty, false)
     console.log(name, 'OK')
   } finally {
     editor.destroy()

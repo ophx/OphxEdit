@@ -200,10 +200,11 @@ editor.on('destroyed', () => console.log('destroyed'))
 ## Свойства и методы
 
 - `isDirty: boolean` — есть ли у документа несохранённые изменения.
-- `markSaved(): void` — помечает текущую ревизию как сохранённую (`dirty`
-  становится `false`). Примечание: `saveOphx()` лишь создаёт `Blob`; он не
-  помечает документ сохранённым на сервере.
+- `currentRevision` — номер ревизии в текущем экземпляре. Замена документа также меняет номер.
+- `markSaved(revision?)` сбрасывает `isDirty`, только если ревизия всё ещё текущая. Без аргумента подтверждает текущую ревизию. Экспорт сам по себе ничего не записывает.
 - `requestSave(origin = 'api'): void` — эмитит `saveRequest`.
+
+Если до окончания загрузки вызвать `loadOphx()`, `loadOphxBytes()`, `setContent()` или `destroy()`, результат предыдущей загрузки не применяется. При завершении чтения такого архива промис отклоняется с `AbortError`. Для записи одного файла выполняйте запросы последовательно. Проверка ревизии защищает индикатор изменений в редакторе, а порядок записи контролирует приложение.
 
 ## Полный пример
 
@@ -213,13 +214,14 @@ const editor = new OphxEditor({ element })
 editor.on('ready', ({ apiVersion }) => console.log('ready', apiVersion))
 editor.on('change', ({ revision, dirty }) => console.log('changed', revision, dirty))
 editor.on('saveRequest', async ({ origin }) => {
-  const blob = await editor.saveOphx()
-  await upload(blob)          // your persistence code
-  editor.markSaved()          // now the document is clean
+  const revision = editor.currentRevision
+  const bytes = await editor.saveOphxBytes()
+  await upload(bytes) // Resolve only after the host has written the archive.
+  editor.markSaved(revision)
 })
 
 // load → edit → save
-await editor.loadOphx(file)
+await editor.loadOphxBytes(await file.arrayBuffer(), file.name)
 editor.editor.commands.insertContent('Hello')
 editor.requestSave('toolbar')
 ```

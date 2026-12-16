@@ -7,7 +7,7 @@ import { focusSection } from './section-focus.js'
 import { navigateToId } from './navigation.js'
 import { anchorId } from './link-caption.js'
 import { tocNodes } from './toc.js'
-import { closeHistory } from '@tiptap/pm/history'
+import { closeHistory, history } from '@tiptap/pm/history'
 import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
@@ -190,6 +190,7 @@ export class OphxEditor {
   private unmountPanel: (() => void) | null = null
   private readonly locale: OphxLocale
   private readonly handlers = new Map<string, Set<(payload: any) => void>>()
+  private loadSequence = 0
   private revision = 0
   private savedRevision = 0
   private dirty = false
@@ -454,8 +455,14 @@ export class OphxEditor {
     return this.dirty
   }
 
-  /** Mark the current revision as saved; resets dirty to false. */
-  markSaved(): void {
+  /** Capture before starting an asynchronous host save. Scoped to this editor instance. */
+  get currentRevision(): number {
+    return this.revision
+  }
+
+  /** An acknowledgement for an older revision must not clear more recent changes. */
+  markSaved(revision = this.revision): void {
+    if (this.destroyed || revision !== this.revision) return
     this.savedRevision = this.revision
     this.updateDirty()
   }
@@ -576,6 +583,7 @@ export class OphxEditor {
     const names = Object.keys(styles ?? {})
     const active = options.activeStylesheet === undefined ? names[0] : options.activeStylesheet
     if (active != null && !names.includes(active)) throw new Error('Unknown document stylesheet')
+    this.loadSequence++
     this.archiveDefaults = {
       ...(names.length ? { styles, activeStylesheet: active } : this.initialStyles),
       title: options.title,
@@ -593,7 +601,11 @@ export class OphxEditor {
       options.captionStyle !== undefined ? options.captionStyle : css === undefined ? undefined : readCaptionStyle(css),
       options.headingNumbering ?? (css === undefined ? undefined : readHeadingNumbering(css)))
     if (emitUpdate) this.runWithOrigin('api', replace)
-    else replace()
+    else {
+      replace()
+      this.revision++
+      if (!this.dirty) this.savedRevision = this.revision
+    }
   }
 
   /** Remove inline formatting from selected text or cells in a single undo step. */
@@ -702,13 +714,23 @@ export class OphxEditor {
     this.editor.view.dom.dispatchEvent(new Event('ophx:editablechange'))
   }
 
+  /** Open a binary payload from a WebView bridge or HTTP response. */
+  loadOphxBytes(bytes: Uint8Array | ArrayBuffer, filename?: string): Promise<OphxDocument> {
+    const data = ArrayBuffer.isView(bytes) ? new Uint8Array(bytes) : bytes
+    return this.loadOphx(filename ? new File([data], filename) : new Blob([data]))
+  }
+
   /**
    * Parse and load an .ophx archive; the archive's metadata becomes the default for saveOphx().
    * A template archive (<body contenteditable="false">) switches the editor to 'fill' mode.
    */
   async loadOphx(file: Blob): Promise<OphxDocument> {
+    const sequence = ++this.loadSequence
     try {
       const document = await importOphx(file)
+      if (this.destroyed || sequence !== this.loadSequence) {
+        throw new DOMException('Document load superseded', 'AbortError')
+      }
       const css = document.activeStylesheet ? document.styles[document.activeStylesheet] : ''
       this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css), readHeadingNumbering(css))
       if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
@@ -725,8 +747,17 @@ export class OphxEditor {
         assets: document.assets,
       }
       this.refreshStyles()
+      // Reset only the history plugin. Other extension state belongs to this editor.
+      const state = this.editor.state
+      const undoPlugin = history().spec.key?.get(state)
+      if (undoPlugin) {
+        const withoutHistory = state.reconfigure({ plugins: state.plugins.filter(plugin => plugin !== undoPlugin) })
+        this.editor.view.updateState(withoutHistory.reconfigure({ plugins: state.plugins }))
+      }
+      this.revision++
       this.savedRevision = this.revision
       this.updateDirty()
+      this.refreshHistory()
       this.initFieldTracking()
       this.emit('documentLoaded', {
         title: document.title || undefined,
@@ -736,7 +767,9 @@ export class OphxEditor {
       })
       return document
     } catch (error) {
-      this.emitError('load', 'LOAD_FAILED', error instanceof Error ? error.message : String(error))
+      if (sequence === this.loadSequence && !this.destroyed) {
+        this.emitError('load', 'LOAD_FAILED', error instanceof Error ? error.message : String(error))
+      }
       throw error
     }
   }
@@ -749,6 +782,12 @@ export class OphxEditor {
       this.emitError('export', 'EXPORT_FAILED', error instanceof Error ? error.message : String(error))
       throw error
     })
+  }
+
+  /** Return binary OPHX data without initiating a browser download or acknowledging persistence. */
+  async saveOphxBytes(options: OphxExportOptions = {}): Promise<Uint8Array> {
+    const archive = await this.saveOphx(options)
+    return new Uint8Array(await archive.arrayBuffer())
   }
 
   /** Trigger a browser download of the current document as an .ophx archive. */
