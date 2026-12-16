@@ -137,6 +137,10 @@ editor.editor.on('selectionUpdate', () => { /* ... */ })
 
 Extra Tiptap extensions are passed via `extensions: [...]`.
 
+### Spreadsheet clipboard
+
+Copying a cell range provides both HTML and tab-separated text. Place the cursor in the starting cell to expand the table on paste. When a range is selected, pasted cells are clipped or repeated to fill it. Select the destination cells to paste a single column from plain text.
+
 ### Uploading images to a server
 
 Paste screenshots and image files with Ctrl+V, Cmd+V or **Paste** in the context menu. The editor embeds the bytes in memory and packages them as separate files with unique names in `.ophx`. Mixed HTML follows the usual rich text paste path. Remote image links remain links.

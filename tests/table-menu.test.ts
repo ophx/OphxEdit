@@ -669,3 +669,77 @@ it('inserts one column after a merged cell and keeps the header', () => {
   expect(editor.getHTML()).toContain('<thead>')
   expect(TableMap.get(editor.state.doc.firstChild!)).toMatchObject({ width: 4, problems: null })
 })
+
+it('copies reversed cell ranges as spreadsheet rows from both clipboard paths', () => {
+  const writeText = vi.fn()
+  mockClipboard({ writeText })
+  const editor = create()
+  select(3, 0)
+  const { text, dom } = editor.view.serializeForClipboard(editor.state.selection.content())
+  expect(text).toBe('A\tB\nC\tD')
+  expect(dom.querySelectorAll('td')).toHaveLength(4)
+  open(1)
+  button('copy').click()
+  expect(writeText).toHaveBeenCalledWith(text)
+})
+
+it('pastes a spreadsheet from the cursor, expands the grid and undoes in one step', () => {
+  const editor = create()
+  editor.commands.setTextSelection(4)
+  editor.view.pasteText('X\tY\tZ\r\n"one\n""two"""\t\t3\r\n')
+  expect(rows()).toEqual([['X', 'Y', 'Z'], ['one"two"', '', '3']])
+  expect(editor.view.serializeForClipboard(editor.state.selection.content()).text)
+    .toBe('X\tY\tZ\n"one\n""two"""\t\t3')
+  instance.undo()
+  expect(rows()).toEqual([['A', 'B'], ['C', 'D']])
+})
+
+it('pastes a single spreadsheet column via the menu without touching adjacent cells', async () => {
+  mockClipboard({ readText: async () => '1\r\n2\r\n' })
+  create()
+  select(1, 3)
+  open(1)
+  button('paste').click()
+  await vi.waitFor(() => expect(rows()).toEqual([['A', '1'], ['C', '2']]))
+})
+
+it('keeps merged cells aligned in plain text and preserves HTML formatting on paste', () => {
+  const editor = create({ content: table.replace('<td>A</td><td>B</td>', '<td colspan="2"><strong>A</strong></td>') })
+  select(0, 3)
+  const { text, dom } = editor.view.serializeForClipboard(editor.state.selection.content())
+  expect(text).toBe('A\t\nC\tD')
+  editor.commands.setTextSelection(4)
+  editor.view.pasteHTML(dom.innerHTML)
+  expect(editor.view.dom.querySelector('td[colspan="2"] strong')?.textContent).toBe('A')
+  expect(rows()).toEqual([['A'], ['C', 'D']])
+})
+
+it('retains the header row when pasting plain spreadsheet data', () => {
+  const editor = create({ content: table.replace('<tbody><tr><td>A</td><td>B</td></tr>',
+    '<thead><tr><th>A</th><th>B</th></tr></thead><tbody>') })
+  editor.commands.setTextSelection(4)
+  editor.view.pasteText('Title\tValue\nA\t1')
+  expect(rows()).toEqual([['Title', 'Value'], ['A', '1']])
+  expect(editor.view.dom.querySelectorAll('th')).toHaveLength(2)
+})
+
+it('copies a partial column as a new table outside the source grid', () => {
+  const editor = create()
+  select(1, 3)
+  const { dom } = editor.view.serializeForClipboard(editor.state.selection.content())
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+  editor.view.pasteHTML(dom.innerHTML)
+  expect(rows()).toEqual([['A', 'B'], ['C', 'D'], ['B'], ['D']])
+  expect(editor.view.dom.querySelectorAll('table')).toHaveLength(2)
+})
+
+it('repeats a smaller block within a selected range and leaves text outside tables alone', () => {
+  const editor = create()
+  select(0, 3)
+  editor.view.pasteText('X\tY')
+  expect(rows()).toEqual([['X', 'Y'], ['X', 'Y']])
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+  editor.view.pasteText('a\tb')
+  expect(editor.state.doc.lastChild?.textContent).toBe('Aftera\tb')
+  expect(editor.view.dom.querySelectorAll('table')).toHaveLength(1)
+})

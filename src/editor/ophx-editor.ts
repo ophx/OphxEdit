@@ -1,3 +1,4 @@
+import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
 import { clipboardImages, pasteImages } from './image-paste.js'
 import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
 import { tocNumbering } from './toc-numbering.js'
@@ -310,6 +311,9 @@ export class OphxEditor {
         ...(options.extensions ?? []),
       ],
       editorProps: {
+        clipboardTextSerializer: (_, view) => tableClipboardText(view),
+        // ProseMirror falls through to its default parser on null, though its type only lists Slice.
+        clipboardTextParser: text => tableClipboardSlice(this.editor, text)!,
         decorations: tocNumbering(options.locale ?? 'en'),
         attributes: state => ({
           'data-caption-style': state.doc.attrs.captionStyle ?? 'none',
