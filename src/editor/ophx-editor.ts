@@ -1,3 +1,4 @@
+import { normalizeClipboardHTML } from './clipboard-html.js'
 import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
 import { imageFiles, mountImageDrop, pasteImages } from './image-paste.js'
 import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
@@ -313,6 +314,7 @@ export class OphxEditor {
         ...(options.extensions ?? []),
       ],
       editorProps: {
+        transformPastedHTML: html => normalizeClipboardHTML(html, editorElement.ownerDocument),
         clipboardTextSerializer: (_, view) => tableClipboardText(view),
         // ProseMirror falls through to its default parser on null, though its type only lists Slice.
         clipboardTextParser: text => tableClipboardSlice(this.editor, text)!,

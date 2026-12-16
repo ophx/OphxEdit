@@ -137,6 +137,10 @@ editor.editor.on('selectionUpdate', () => { /* ... */ })
 
 Extra Tiptap extensions are passed via `extensions: [...]`.
 
+### Pasting from Word and browsers
+
+Pasted HTML keeps supported formatting and uses the current document styles. Word paragraphs with list metadata and markers become editable lists. Ordinary text starting with numbers remains text. Use Ctrl+Shift+V or Cmd+Shift+V to paste plain text.
+
 ### Spreadsheet clipboard
 
 Copying a cell range provides both HTML and tab-separated text. Place the cursor in the starting cell to expand the table on paste. When a range is selected, pasted cells are clipped or repeated to fill it. Select the destination cells to paste a single column from plain text.
