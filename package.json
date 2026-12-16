@@ -26,8 +26,12 @@
       "import": "./dist/ophx-editor.js",
       "require": "./dist/ophx-editor.cjs"
     },
-    "./style.css": "./dist/ophx-editor.css",
+    "./style.css": {
+      "types": "./dist/types/editor/ophx.css.d.ts",
+      "default": "./dist/ophx-editor.css"
+    },
     "./standalone": {
+      "types": "./dist/types/index.d.ts",
       "import": "./dist/ophx-editor.standalone.js",
       "default": "./dist/ophx-editor.iife.js"
     },
@@ -73,7 +77,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:dist": "node scripts/check-table-builds.mjs",
+    "test:dist": "tsc -p scripts/tsconfig.consumer.json && node scripts/check-table-builds.mjs",
     "test:watch": "vitest",
     "prepare": "npm run build:lib",
     "prepublishOnly": "npm run build:lib"
