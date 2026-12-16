@@ -134,3 +134,16 @@ it.each([
   save()
   expect(editor.getHTML()).toBe(before)
 })
+
+it('sets and clears the optional block quote source without changing the quote text', async () => {
+  const editor = create('<blockquote><p>Цитата</p></blockquote>')
+  field('cite').value = 'https://example.org/source'
+  save()
+  expect(editor.view.dom.querySelector('blockquote')?.textContent).toBe('Цитата')
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  editor.commands.setTextSelection(2)
+  expect(field('cite').value).toBe('https://example.org/source')
+  field('cite').value = ''
+  save()
+  expect(editor.getHTML()).toContain('<blockquote><p>Цитата</p></blockquote>')
+})

@@ -18,7 +18,7 @@ body :is(nav, section)[data-type="toc"] ul { list-style: none; margin-block: 0; 
 body :is(nav, section)[data-type="toc"] > ul { padding-inline-start: 0; }
 body p { margin: 0 0 .8em; }
 body a { color: #235fa4; }
-body blockquote { margin-inline: 0; border-inline-start: 3px solid #bac6d3; padding-inline-start: 1em; }
+body blockquote { margin: 0; padding-left: 16px; border-left: 2px solid #dce0e3; }
 body pre { white-space: pre-wrap; background: #f4f6f8; padding: 1em; }
 body table:not([width]) { width: 100%; }
 body table { border-collapse: collapse; }

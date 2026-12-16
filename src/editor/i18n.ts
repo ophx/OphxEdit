@@ -57,6 +57,7 @@ export interface OphxLocale {
     matchOf?: string
     checklist?: string
     blockquote?: string
+    quoteSource?: string
     highlight?: string
     deletedText?: string
     separator?: string
@@ -259,6 +260,7 @@ export const ophxEnLocale: OphxLocale = {
     matchOf: 'of',
     checklist: 'Checklist',
     blockquote: 'Block quote',
+    quoteSource: 'Source (cite)',
     highlight: 'Highlight',
     deletedText: 'Mark as deleted',
     separator: 'Separator',
@@ -456,6 +458,7 @@ export const ophxRuLocale: OphxLocale = {
     matchOf: 'из',
     checklist: 'Чек-лист',
     blockquote: 'Блочная цитата',
+    quoteSource: 'Источник (cite)',
     highlight: 'Подсветка',
     deletedText: 'Пометить как удалённое',
     separator: 'Разделитель',

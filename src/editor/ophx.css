@@ -24,6 +24,7 @@
 
 .ophx-editor-surface > *:first-child { margin-top: 0; }
 .ophx-editor-surface p { margin: 0 0 0.8em; }
+.ophx-editor-surface blockquote { margin: 0; padding-left: 16px; border-left: 2px solid #dce0e3; }
 .ophx-editor-surface h1, .ophx-editor-surface h2, .ophx-editor-surface h3,
 .ophx-editor-surface h4, .ophx-editor-surface h5, .ophx-editor-surface h6 {
   margin: 1.2em 0 0.45em;

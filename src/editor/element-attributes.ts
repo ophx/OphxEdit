@@ -30,6 +30,10 @@ function fields(locale: OphxLocale) {
         { key: 'dataType', label: t.sectionType!, options: [['', '—'], ['toc', t.contents]] },
       ],
     },
+    blockquote: {
+      label: locale.toolbar.blockquote!,
+      fields: [{ key: 'cite', label: locale.toolbar.quoteSource! }],
+    },
     heading: {
       label: t.heading!,
       fields: [id, { key: 'level', label: t.level!, options: numbers(1, 6), numeric: true },

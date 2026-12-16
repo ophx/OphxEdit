@@ -189,3 +189,30 @@ it('edits the code language independently of the text and restores it from OPHX'
   await instance.loadOphx(await instance.saveOphx(options))
   expect(editor.view.dom.querySelector('.ophx-code-language button')?.textContent).toBe('sqlite')
 })
+
+it('wraps selected paragraphs in one block quote and restores their formatting on a second click', () => {
+  const editor = create('<p>Before</p><p><strong>One</strong></p><p>Two</p><p>After</p>')
+  const before = editor.getHTML()
+  const button = toolbar.querySelector<HTMLButtonElement>('[data-action="blockquote"]')!
+  editor.commands.setTextSelection({ from: 10, to: 16 })
+  button.click()
+  expect(editor.getHTML()).toBe('<p>Before</p><blockquote><p><strong>One</strong></p><p>Two</p></blockquote><p>After</p>')
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  button.click()
+  expect(editor.getHTML()).toBe(before)
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+})
+
+it('continues a block quote with Enter and exits on a blank paragraph', () => {
+  const editor = create('<p>Quote</p><p>After</p>')
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  editor.commands.setTextSelection(6)
+  toolbar.querySelector<HTMLButtonElement>('[data-action="blockquote"]')!.click()
+  const enter = () => editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  enter()
+  expect(editor.isActive('blockquote')).toBe(true)
+  expect(editor.state.selection.$from.parent.content.size).toBe(0)
+  enter()
+  expect(editor.isActive('blockquote')).toBe(false)
+  expect(editor.getHTML()).toBe('<blockquote><p>Quote</p></blockquote><p></p><p>After</p>')
+})
