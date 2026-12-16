@@ -1,3 +1,4 @@
+import { toolbarImageHandlers } from './image-paste.js'
 import { editTitleGroup } from './title-group.js'
 import { isTocSection } from './toc.js'
 import { insertOrUpdateToc, updateContents } from './toc-command.js'
@@ -309,6 +310,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   }
   const layout = mountToolbarLayout(host, tools, buttons, editor, locale.toolbar, closeMenu)
 
+  if (options.onInsertImage) toolbarImageHandlers.set(editor, options.onInsertImage)
   const imageInput = createImageInput(editor, options.onInsertImage)
   host.append(imageInput)
 
@@ -833,6 +835,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   editor.view.dom.addEventListener('ophx:editablechange', refresh)
   refresh()
   return () => {
+    if (toolbarImageHandlers.get(editor) === options.onInsertImage) toolbarImageHandlers.delete(editor)
     insertDialogs.delete(editor)
     ownerDocument.removeEventListener('click', outsideMenus)
     editor.view.dom.removeEventListener('ophx:propertieschange', refreshStyles)

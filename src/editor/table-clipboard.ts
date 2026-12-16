@@ -1,3 +1,4 @@
+import type { PasteImages } from './image-paste.js'
 import type { Editor } from '@tiptap/core'
 import { canEditStructure } from './extensions.js'
 
@@ -5,20 +6,20 @@ export type ClipboardAction = 'cut' | 'copy' | 'paste'
 
 // Only probe clipboard types when reading is already permitted. Opening a menu
 // should never trigger a permission prompt or fetch the contents of a document.
-export async function clipboardHasText(nav: Navigator): Promise<boolean | undefined> {
+export async function clipboardHasContent(nav: Navigator): Promise<boolean | undefined> {
   if (!nav.clipboard?.read || !nav.permissions?.query) return undefined
   try {
     const permission = await nav.permissions.query({ name: 'clipboard-read' as PermissionName })
     if (permission.state === 'denied') return false
     if (permission.state !== 'granted') return undefined
     const items = await nav.clipboard.read()
-    return items.some(item => item.types.includes('text/html') || item.types.includes('text/plain'))
+    return items.some(item => item.types.some(type => type === 'text/html' || type === 'text/plain' || type.startsWith('image/')))
   } catch {
     return undefined
   }
 }
 
-export async function runClipboardAction(editor: Editor, action: ClipboardAction) {
+export async function runClipboardAction(editor: Editor, action: ClipboardAction, pasteImages: PasteImages) {
   const { view, state } = editor
   const win = view.dom.ownerDocument.defaultView!
   const clipboard = win.navigator.clipboard
@@ -26,10 +27,17 @@ export async function runClipboardAction(editor: Editor, action: ClipboardAction
     editor.state.doc === state.doc && editor.state.selection.eq(state.selection)
 
   if (action === 'paste') {
+    const files: File[] = []
     let html = ''
     let text = ''
     if (clipboard.read) {
       const items = await clipboard.read()
+      for (const item of items) {
+        const mime = item.types.find(type => type.startsWith('image/'))
+        if (!mime) continue
+        const blob = await item.getType(mime)
+        files.push(new win.File([blob], 'image.' + mime.slice(6).split('+')[0], { type: mime }))
+      }
       const rich = items.find(item => item.types.includes('text/html'))
       const plain = items.find(item => item.types.includes('text/plain'))
       if (rich) html = await (await rich.getType('text/html')).text()
@@ -37,7 +45,7 @@ export async function runClipboardAction(editor: Editor, action: ClipboardAction
     } else {
       text = await clipboard.readText()
     }
-    if (!stillCurrent()) return
+    if (!stillCurrent() || pasteImages(files, html)) return
     if (html) view.pasteHTML(html)
     else if (text) view.pasteText(text)
     return

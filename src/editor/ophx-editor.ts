@@ -1,3 +1,4 @@
+import { clipboardImages, pasteImages } from './image-paste.js'
 import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
 import { tocNumbering } from './toc-numbering.js'
 import { focusSection } from './section-focus.js'
@@ -177,6 +178,7 @@ export class OphxEditor {
     this.preview.update(activeStylesheet ? styles?.[activeStylesheet] ?? '' : '')
     this.editor.view.dom.dispatchEvent(new Event('ophx:propertieschange'))
   }
+  private imagePaste = new AbortController()
   private readonly unmountGlossarySuggestions: () => void
   private readonly unmountTableResize: () => void
   private readonly unmountTablePrinting: () => void
@@ -240,6 +242,9 @@ export class OphxEditor {
       navigateToId(this.editor, anchorId(link.getAttribute('href')!))
       return true
     }
+    const paste = (files: File[], html: string) => pasteImages(this.editor, files, html, this.imagePaste.signal,
+      options.toolbarOptions?.onInsertImage, error => this.emitError('image', 'IMAGE_PASTE_FAILED',
+        error instanceof Error ? error.message : String(error)))
     this.editor = new Editor({
       element: editorElement,
       content: typeof options.content === 'string' ? prepareContent(options.content) : options.content ?? '<p></p>',
@@ -314,6 +319,14 @@ export class OphxEditor {
           'aria-label': this.locale.editor.ariaLabel,
         }),
         handleDOMEvents: {
+          paste: (_, event) => {
+            const data = event.clipboardData
+            if (!data) return false
+            const files = clipboardImages(data)
+            if (!files.length || !paste(files, data.getData('text/html'))) return false
+            event.preventDefault()
+            return true
+          },
           click: (_, event) => followContentsLink(event),
           mousedown: (view, event) => {
             if (followContentsLink(event)) return true
@@ -347,7 +360,7 @@ export class OphxEditor {
     this.unmountGlossarySuggestions = mountGlossarySuggestions(this.editor, popoverContainer, this.locale.panel)
     if (options.contextMenu !== false) {
       this.unmountTableMenu = mountTableMenu(this.editor, popoverContainer, this.locale,
-        message => this.emitError('runtime', 'CLIPBOARD_UNAVAILABLE', message))
+        message => this.emitError('runtime', 'CLIPBOARD_UNAVAILABLE', message), paste)
     }
     this.preview = mountDocumentPreview(this.editor.view.dom)
     this.refreshStyles()
@@ -634,6 +647,8 @@ export class OphxEditor {
     headingNumbering = content && typeof content === 'object' && !Array.isArray(content)
       ? content.attrs?.headingNumbering ?? 'decimal' : 'decimal'): void {
     const storage = this.editor.storage.ophxTemplateFill
+    this.imagePaste.abort()
+    this.imagePaste = new AbortController()
     storage.bypass = true
     this.editor.view.dom.style.removeProperty('--ophx-navigation-space')
     try {
@@ -764,6 +779,7 @@ export class OphxEditor {
 
   destroy(): void {
     if (this.destroyed) return
+    this.imagePaste.abort()
     this.unmountGlossarySuggestions()
     this.unmountTableMenu?.()
     this.unmountTableResize()

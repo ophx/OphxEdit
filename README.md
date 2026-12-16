@@ -139,7 +139,9 @@ Extra Tiptap extensions are passed via `extensions: [...]`.
 
 ### Uploading images to a server
 
-By default the toolbar inserts images as `data:` URLs, and on save they are packed into `.ophx`. To upload them to your own server:
+Paste screenshots and image files with Ctrl+V, Cmd+V or **Paste** in the context menu. The editor embeds the bytes in memory and packages them as separate files with unique names in `.ophx`. Mixed HTML follows the usual rich text paste path. Remote image links remain links.
+
+To handle image files yourself, provide `toolbarOptions.onInsertImage`. It receives each file from the picker or clipboard and takes responsibility for insertion. It also works without a toolbar.
 
 ```ts
 const editor = new OphxEditor({

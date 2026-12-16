@@ -1,3 +1,4 @@
+import type { PasteImages } from './image-paste.js'
 import { editFigureCaption } from './figure-caption.js'
 import { updateContents } from './toc-command.js'
 import { tableCaptionSeed } from './caption-numbering.js'
@@ -11,7 +12,7 @@ import { canEditStructure } from './extensions.js'
 import { format, type OphxLocale } from './i18n.js'
 import { insertionActions } from './toolbar.js'
 import { headerState } from './table-header.js'
-import { clipboardHasText, runClipboardAction, type ClipboardAction } from './table-clipboard.js'
+import { clipboardHasContent, runClipboardAction, type ClipboardAction } from './table-clipboard.js'
 
 type MenuKind = 'image' | 'table' | 'text' | 'insert' | 'heading' | 'glossary'
 
@@ -41,7 +42,7 @@ function selectTarget(editor: Editor, cell: Element, event: MouseEvent) {
 }
 
 export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRoot,
-  locale: OphxLocale, onClipboardError: (message: string) => void) {
+  locale: OphxLocale, onClipboardError: (message: string) => void, pasteImages: PasteImages) {
   const root = editor.view.dom
   const doc = root.ownerDocument
   const win = doc.defaultView!
@@ -140,7 +141,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       close()
       editor.view.focus()
       if (action === 'copy' || action === 'cut' || action === 'paste') {
-        void runClipboardAction(editor, action).catch(() => {
+        void runClipboardAction(editor, action, pasteImages).catch(() => {
           if (!editor.isDestroyed) onClipboardError(t.clipboardUnavailable!)
         })
       } else {
@@ -325,8 +326,8 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       item('cut', t.cut! + ' (Ctrl+X)', writable)
     }
     const paste = item('paste', t.paste! + ' (Ctrl+V)', !!(clipboard?.read || clipboard?.readText))
-    void clipboardHasText(win.navigator).then(hasText => {
-      if (hasText === false) paste.disabled = true
+    void clipboardHasContent(win.navigator).then(hasContent => {
+      if (hasContent === false) paste.disabled = true
     })
     if (kind === 'image' && state.selection instanceof NodeSelection) appendImageActions(state.selection)
     if (kind === 'glossary') appendGlossaryActions()

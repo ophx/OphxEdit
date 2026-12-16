@@ -164,7 +164,7 @@ function initDemo(): void {
   const unmountToolbar = mountToolbar(
     document.querySelector<HTMLElement>('#toolbar')!,
     editor.editor,
-    { onInsertImage: (file) => insertImage(file), locale: lang },
+    { locale: lang },
   )
 
   const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-switch [data-mode]'))
@@ -254,14 +254,6 @@ function initDemo(): void {
     const missing = editor.getMissingRequiredFields().length
     document.querySelector<HTMLElement>('#field-progress-fill')!.style.width = `${Math.round((filled / fields.length) * 100)}%`
     document.querySelector('#field-progress-text')!.textContent = s.fieldProgress(filled, fields.length, missing)
-  }
-
-  function insertImage(file: File): void {
-    const reader = new FileReader()
-    reader.addEventListener('load', () => {
-      if (typeof reader.result === 'string') editor.editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
-    })
-    reader.readAsDataURL(file)
   }
 
   const langButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.lang-switch [data-lang]'))
