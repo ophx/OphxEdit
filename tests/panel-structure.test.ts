@@ -1,3 +1,4 @@
+import { GapCursor } from '@tiptap/pm/gapcursor'
 import { afterEach, expect, it } from 'vitest'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 
@@ -135,6 +136,29 @@ it('provides a writable placeholder in an empty section without inserting hint t
   editor.commands.insertContent('Текст')
   expect(section.textContent).toBe('Текст')
   expect(section.querySelector('[data-placeholder]')).toBeNull()
+})
+
+it('keeps focus in the title group when mouseup tries to move it above the document', () => {
+  const editor = create('<hgroup><h1>Title</h1><p>Version</p></hgroup><section><h2>Intro</h2></section>')
+  const root = editor.view.dom
+  editor.commands.setTextSelection(10)
+  root.querySelector('hgroup')!.getBoundingClientRect = () => new DOMRect(90, 60, 500, 140)
+  const press = new MouseEvent('mousedown', { clientX: 92, clientY: 42, bubbles: true, cancelable: true })
+  root.dispatchEvent(press)
+  expect(press.defaultPrevented).toBe(true)
+  expect(editor.state.selection.from).toBe(2)
+  editor.view.dispatch(editor.state.tr.setSelection(new GapCursor(editor.state.doc.resolve(0))))
+  expect(editor.state.selection.from).toBe(2)
+  expect(root.querySelector('.ProseMirror-gapcursor')).toBeNull()
+})
+
+it.each(['<h1>Title</h1>', ''])('redirects a gap cursor before the first section into %s', content => {
+  const editor = create('<section>' + content + '</section><p>After</p>')
+  editor.view.dispatch(editor.state.tr.setSelection(new GapCursor(editor.state.doc.resolve(0))))
+  const { $from } = editor.state.selection
+  expect($from.pos).toBe(2)
+  expect($from.parent.type.name).toBe(content ? 'heading' : 'paragraph')
+  expect(editor.view.dom.querySelector('.ProseMirror-gapcursor')).toBeNull()
 })
 
 it.each(['<h1>Привет мир</h1>', ''])('focuses the first section from the editor top padding with %s', content => {

@@ -24,20 +24,20 @@ export function focusSection(editor: Editor, event: MouseEvent) {
   const { view } = editor
   const container = event.target
   if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
-      !(container instanceof Element) || (container !== view.dom && !container.matches('section'))) return false
+      !(container instanceof Element) || (container !== view.dom && !container.matches('section, hgroup'))) return false
 
   const y = event.clientY
   const { above, below } = adjacentBlocks(container, y)
   const nearerAbove = !!above && (!below || y - above.getBoundingClientRect().bottom <= below.getBoundingClientRect().top - y)
-  const previous = above?.matches('section') ? above : null
-  const next = below?.matches('section') ? below : null
+  const previous = above?.matches('section, hgroup') ? above : null
+  const next = below?.matches('section, hgroup') ? below : null
   const section = (nearerAbove ? previous ?? next : next ?? previous) ?? container
   if (section === view.dom) return false
 
   const start = view.posAtDOM(section, 0)
   const tr = view.state.tr
   const parent = tr.doc.resolve(start).parent
-  if (parent.type.name !== 'ophxSection') return false
+  if (parent.type.name !== 'ophxSection' && parent.type.name !== 'ophxHgroup') return false
   let edge = start
   let direction = 1
   if (section === previous) {

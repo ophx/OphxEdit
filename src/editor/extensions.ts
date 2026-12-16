@@ -6,7 +6,8 @@ import { Extension, Mark, Node, type Editor } from '@tiptap/core'
 import { Heading, type HeadingOptions } from '@tiptap/extension-heading'
 import { Image, type ImageOptions } from '@tiptap/extension-image'
 import { BulletList } from '@tiptap/extension-bullet-list'
-import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
+import { GapCursor } from '@tiptap/pm/gapcursor'
+import { Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorState } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
@@ -479,6 +480,18 @@ export const OphxSection = Node.create<{ placeholder: string }>({
   addProseMirrorPlugins() {
     const { editor, options } = this
     return [new Plugin({
+      // ProseMirror can place a gap cursor here independently of the mouse handler.
+      appendTransaction(_, __, state) {
+        const { selection, doc } = state
+        if (!(selection instanceof GapCursor) || selection.from !== 0) return null
+        const section = doc.firstChild
+        if (section?.type.name !== 'ophxSection' && section?.type.name !== 'ophxHgroup') return null
+        const caret = Selection.findFrom(doc.resolve(1), 1, true)
+        if (caret && caret.from < section.nodeSize - 1) return state.tr.setSelection(caret)
+        if (!canEditStructure(editor)) return null
+        const tr = state.tr.insert(1, state.schema.nodes.paragraph.create())
+        return tr.setSelection(TextSelection.create(tr.doc, 2))
+      },
       props: {
         decorations({ doc, selection }) {
           const { $from } = selection
