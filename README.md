@@ -2,6 +2,8 @@
 
 **English** | [Русский](./README.ru.md)
 
+[Changes in 0.6.0](./CHANGELOG.md) · [OPHX compatibility](./docs/compatibility.md) · [Vaadin Flow (RU)](./docs/ru/vaadin.md) · [Rust / Tauri (RU)](./docs/ru/rust-tauri.md)
+
 A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](https://tiptap.dev). It works without frameworks (React, Vue, Svelte, Angular or plain JS all work) — it only needs a DOM element. Documents are saved as a portable `.ophx` archive (HTML + CSS + images and video in a single ZIP).
 
 - Headings, lists, indentation, tables, images with text wrapping, links and colored labels.
@@ -319,9 +321,11 @@ Do not store the `OphxEditor` instance in `ref()` or `reactive()`: Vue proxies i
 
 ### Without a bundler (CDN)
 
+The CDN links require publication of 0.6.0. Until then, run `npm run build:lib` and serve both files from your local `dist/` directory.
+
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.4.0/dist/ophx-editor.css">
-<script src="https://unpkg.com/@phenix1024/editor@0.4.0/dist/ophx-editor.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.6.0/dist/ophx-editor.css">
+<script src="https://unpkg.com/@phenix1024/editor@0.6.0/dist/ophx-editor.iife.js"></script>
 
 <div id="toolbar"></div>
 <div id="editor"></div>
@@ -330,7 +334,7 @@ Do not store the `OphxEditor` instance in `ref()` or `reactive()`: Vue proxies i
 </script>
 ```
 
-Via jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.4.0/dist/...`. It is best to pin the version in the URL.
+Via jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.6.0/dist/...`. It is best to pin the version in the URL.
 
 ### Web Components and Shadow DOM
 
@@ -653,7 +657,9 @@ The editor remembers the styles of an opened archive: the next `saveOphx()` / `d
 npm install
 npm run dev        # demo at http://localhost:5173: contract templates and a mode switcher
 npm run typecheck
+npm test
 npm run build      # demo in dist-demo/, library in dist/
+npm run test:dist
 ```
 
 For standalone source maps, run `OPHX_SOURCEMAP=true npm run build:lib` in Bash or Zsh. The demo loads JSZip on first archive use. Standalone builds include JSZip in the main file.

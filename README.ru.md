@@ -2,6 +2,8 @@
 
 [English](./README.md) | **Русский**
 
+[Изменения в 0.6.0](./CHANGELOG.md) · [Совместимость с OPHX](./docs/ru/compatibility.md) · [Vaadin Flow (RU)](./docs/ru/vaadin.md) · [Rust / Tauri (RU)](./docs/ru/rust-tauri.md)
+
 WYSIWYM-редактор документов для браузера на базе [Tiptap](https://tiptap.dev). Работает без фреймворков (подойдут React, Vue, Svelte, Angular или чистый JS), ему нужен только DOM-элемент. Документы сохраняются в переносимый архив `.ophx` (HTML + CSS + изображения и видео в одном ZIP).
 
 - Заголовки, списки, отступы, таблицы, изображения с обтеканием, ссылки и цветные метки.
@@ -319,9 +321,11 @@ onBeforeUnmount(() => editor?.destroy())
 
 ### Без сборщика (CDN)
 
+Ссылки на CDN заработают после публикации 0.6.0. До этого выполните `npm run build:lib` и подключите оба файла из локальной папки `dist/`.
+
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.4.0/dist/ophx-editor.css">
-<script src="https://unpkg.com/@phenix1024/editor@0.4.0/dist/ophx-editor.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.6.0/dist/ophx-editor.css">
+<script src="https://unpkg.com/@phenix1024/editor@0.6.0/dist/ophx-editor.iife.js"></script>
 
 <div id="toolbar"></div>
 <div id="editor"></div>
@@ -330,7 +334,7 @@ onBeforeUnmount(() => editor?.destroy())
 </script>
 ```
 
-Через jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.4.0/dist/...`. Версию в ссылке лучше фиксировать.
+Через jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.6.0/dist/...`. Версию в ссылке лучше фиксировать.
 
 ### Web Components и Shadow DOM
 
@@ -653,7 +657,9 @@ archiveStyle.textContent = Object.values(doc.styles).join('\n')
 npm install
 npm run dev        # демо на http://localhost:5173: шаблоны договоров и переключатель режимов
 npm run typecheck
+npm test
 npm run build      # демо в dist-demo/, библиотека в dist/
+npm run test:dist
 ```
 
 Для отладки автономной сборки с картами исходного кода выполните `OPHX_SOURCEMAP=true npm run build:lib` в Bash или Zsh. В демо JSZip загружается при первой работе с архивом. Автономные сборки включают JSZip в основной файл.

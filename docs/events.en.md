@@ -230,9 +230,7 @@ use `on('change', ...)`; both are independent.
 
 ## Limitations
 
-- `error` with `operation: 'image'` is declared but never emitted — `OphxEditor`
-  has no image method (image insertion happens in the host app via
-  `editor.editor.chain().setImage(...)`).
+- Image processing failures emit `error` with `operation: 'image'` and code `IMAGE_PASTE_FAILED` for clipboard paste or `IMAGE_DROP_FAILED` for drag and drop.
 - The built-in toolbar has no save button; the host app calls
   `requestSave('toolbar')` from its own button.
 - `origin: 'undo'` / `'redo'` is detected only through the wrapper methods

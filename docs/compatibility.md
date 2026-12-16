@@ -1,61 +1,26 @@
-# OPHX 0.2.0 compatibility
+# OPHX compatibility
 
-This page describes the editor's actual OPHX 0.2.0 support. It is not a certification statement: OPHX Editor is not certified or officially approved by the OPHX specification author.
+Editor 0.6.0 reads and writes OPHX 0.2.0, 0.3.0, 0.4.6 and 0.4.7 for the supported markup subset. This guide describes implementation behavior and makes no certification claim.
 
-The OPHX 0.2.0 specification: https://ophx.org/spec/0.2.0/
+## Archive version
 
-## Feature matrix
+- New documents default to 0.4.7. After `loadOphx()`, `saveOphx()` preserves the version of the opened archive. To choose another version, call `await editor.saveOphx({ specVersion: '0.3.0' })`.
+- The editor checks `mimetype`, `ophx.xml` and `document.html`. Versions 0.3.0 and 0.4.7 require `meta.xml`. Export creates an empty `metadata` root when no properties are supplied.
+- ZIP entries support STORE and DEFLATE. The importer rejects ZIP64 and encrypted archives.
+- Legacy archives without `mimetype` and `ophx.xml` open with `specVersion: null` and export as 0.4.7 by default. Convert legacy `div.ophx-field` fields to `span` or `p` before export.
 
-| Feature | Status |
-| --- | --- |
-| Export an OPHX 0.2.0 container | Supported |
-| Import the supported OPHX 0.2.0 schema | Supported |
-| `mimetype` / `ophx.xml` / `document.html` | Supported |
-| STORE/DEFLATE, ZIP64 and encryption rejected | Supported |
-| Active and alternative CSS | Supported |
-| Images with names and bytes preserved | Supported |
-| Video / source / poster in the archive | Supported |
-| Local video preview | Supported for codecs available in the browser |
-| `span`/`p` template fields | Supported |
-| Full HTML example from the specification | Supported |
-| Arbitrary HTML5 | Only the declared subset |
-| Unsupported markup | Explicit error, not silent removal |
-| Additional unknown files | Accepted, not preserved on re-export |
-| Legacy archives | Open as `specVersion: null` |
+## Styles and assets
+
+The editor keeps active and alternative stylesheets and previews a subset of CSS rules. If there are no stylesheets, `saveOphx()` adds `default.css`. Pass `activeStylesheet: null` to leave stylesheets unlinked.
+
+Referenced local images, videos and posters retain their filenames and bytes. Video playback depends on browser codecs. Export to 0.4.7 requires a direct `video[src]`. Remote links remain URLs. Extra unreferenced files may be lost on export.
 
 ## Supported HTML subset
 
-The editor preserves the elements of the OPHX 0.2.0 specification example: `p`, `h1`–`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table` (`thead`/`tbody`/`tr`/`th`/`td`), `figure`, `figcaption`, `section`, `hgroup`, `a`, `strong`/`b`, `em`/`i`, `s`, `del`, `ins`, `u`, `img`, `video`, `source`, `input[type="checkbox"]`, `br`, `hr`, `mark`, and template fields (`span.ophx-field`, `p.ophx-field`, `div[contenteditable="false"]`).
-
-## Additional text markup
-
-The editor preserves `abbr[title]`, `sub`, `sup`, `small`, `q` and `cite`. It keeps the `cite` attribute on quotes and revisions and the `datetime` attribute on revisions. OPHX 0.4.7 accepts plain text in `pre` or a single nested `code` element containing text. If present, a code class must follow the `language-<name>` convention.
-
-## Table structure
-
-The editor keeps table rows in a single editing grid. Saved HTML separates header rows from body rows and places the inline caption first. Captions are read-only in the editing surface. A header cell inside an explicit body row stays in the body. The importer rejects duplicate captions and multiple header or body groups.
-
-OPHX 0.4.7 export uses cell `width` and `align`. Legacy point widths are converted to CSS pixels at 96 pixels per inch. Run `npm run build` followed by `npm run test:dist` to check table serialization in the ESM, CommonJS and standalone packages.
-
-## Heading IDs and anchors
-
-- `id` on `h1`–`h6` is preserved as-is (including Unicode and other valid non-whitespace characters).
-- Anchor links (`<a href="#...">`) pointing to such headings are preserved.
-- `id` on other elements is preserved only where the capability manifest already lists it.
-
-## Forward-compatible extensions
-
-- `section[autonumbers]` is preserved as-is (a string, `null` when absent) as a forward-compatible extension. The editor does not perform automatic section numbering yet, and the attribute will be described in a future revision of the specification. It is not part of OPHX 0.2.0.
-
-## Not supported
-
-The following valid HTML5 elements are outside the declared subset and are rejected on import of an OPHX 0.2.0 document (a clear error, never a silent drop):
-
-- `article`, `main`, `header`, `footer`, `nav`, `aside`, `details`, `summary`, `address`;
-- `tfoot` (table footer rows are not preserved);
-- any other element not in the capability manifest.
-
-This is a limitation of the editor's consumer subset, not an incompatibility of the produced container: every successfully exported 0.2.0 archive is a valid OPHX 0.2.0 container.
+- Headings `h1`–`h6` with IDs and anchor links, `hgroup`, paragraphs, quotes, lists and checkboxes. Section attributes `autonumbers` and `include-toc` control numbering and inclusion in the table of contents.
+- Tables with editable captions, `thead` and `tbody`, figures with `figcaption`, and `dl` glossaries with `dt` and `dd` pairs and `dthd` and `ddhd` headers. OPHX 0.4.7 uses cell `width` and `align`.
+- In 0.4.7, `pre` accepts plain text or one `code` element containing text. The optional language class follows the `language-<name>` convention.
+- Unsupported markup such as `article` or `tfoot` triggers an import error. Sanitization strips active elements including `script` and `iframe`.
 
 ## Template fields
 
@@ -64,9 +29,3 @@ This is a limitation of the editor's consumer subset, not an incompatibility of 
 - The field ID matches `[A-Za-z0-9._-]+` and must be unique; fields cannot be nested.
 - The underscore character `_` is forbidden in a field's text content (it is allowed in the field ID). The error includes the field ID.
 - `data-ophx-required="true"` marks a required field. `getMissingRequiredFields()` uses `trim()`: a field containing only spaces counts as unfilled — this is an application-level UX rule, not an archive rule.
-
-The exact scope of the underscore rule is not enumerated here; the current implementation follows the literal wording (`_` is forbidden in a field's value, allowed in the field ID).
-
-## Legacy archives
-
-Old `.ophx` archives without `mimetype`/`ophx.xml` open with `specVersion: null`. Importing never modifies the source file; export defaults to OPHX 0.4.7. Pass `specVersion: "0.2.0"` for OPHX 0.2.0. Legacy has no strict guarantee of round-tripping arbitrary HTML.
