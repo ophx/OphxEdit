@@ -42,3 +42,19 @@ body dl > :is(dthd, ddhd) { background: #f4f6f8; font-weight: 650; }
 body figure[data-align] { width: fit-content; max-width: 100%; margin-inline: 0; }
 body figure[data-align="center"] { margin-inline: auto; }
 body figure[data-align="right"] { margin-left: auto; }
+body figure:has(> img[data-ophx-wrap="left"]) {
+  float: left;
+  width: fit-content;
+  max-width: 100%;
+  margin: .25em 1em .75em 0;
+}
+body figure:has(> img[data-ophx-wrap="right"]) {
+  float: right;
+  width: fit-content;
+  max-width: 100%;
+  margin: .25em 0 .75em 1em;
+}
+body img[data-ophx-align="center"] { display: block; margin-inline: auto; }
+body img[data-ophx-align="right"] { display: block; margin-left: auto; }
+body img:not(figure > img)[data-ophx-wrap="left"] { float: left; margin: .25em 1em .75em 0; }
+body img:not(figure > img)[data-ophx-wrap="right"] { float: right; margin: .25em 0 .75em 1em; }

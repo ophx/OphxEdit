@@ -84,6 +84,7 @@ export interface OphxLocale {
     styleTab?: string
     removeCaption?: string
     saveCaption?: string
+    figureCaption?: string
     tableCaption?: string
     insertGroup?: string
     deleteGroup?: string
@@ -288,6 +289,7 @@ export const ophxEnLocale: OphxLocale = {
     styleTab: 'Style',
     removeCaption: 'Remove caption',
     saveCaption: 'Save',
+    figureCaption: 'Figure caption',
     tableCaption: 'Table caption',
     insertGroup: 'Insert',
     deleteGroup: 'Delete',
@@ -487,6 +489,7 @@ export const ophxRuLocale: OphxLocale = {
     styleTab: 'Стиль',
     removeCaption: 'Удалить подпись',
     saveCaption: 'Сохранить',
+    figureCaption: 'Подпись рисунка',
     tableCaption: 'Подпись таблицы',
     insertGroup: 'Вставить',
     deleteGroup: 'Удалить',

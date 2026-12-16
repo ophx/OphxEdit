@@ -459,6 +459,9 @@ export const OphxFigure = Node.create({
 /** <figcaption> caption with inline content. */
 export const OphxFigcaption = Node.create({
   name: 'ophxFigcaption',
+  addKeyboardShortcuts() {
+    return { Enter: () => this.editor.isActive(this.name) }
+  },
   group: 'block',
   content: 'inline*',
   parseHTML() {

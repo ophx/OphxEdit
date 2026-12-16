@@ -392,131 +392,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   }
   document.addEventListener('click', handleTableOutsideClick)
 
-  const imagePopover = ownerDocument.createElement('div')
-  imagePopover.className = 'ophx-image-popover'
-  imagePopover.setAttribute('role', 'dialog')
-  imagePopover.setAttribute('aria-label', locale.toolbar.imageSize)
-  imagePopover.hidden = true
-  imagePopover.innerHTML = `
-    <span class="ophx-image-popover__arrow" aria-hidden="true"></span>
-    <div class="ophx-image-popover__heading">${locale.toolbar.textWrap}</div>
-    <div class="ophx-image-popover__choices" role="group" aria-label="${locale.toolbar.textWrap}">
-      <button class="ophx-image-popover__choice" type="button" data-wrap="none" aria-label="${locale.toolbar.textWrapNone}" title="${locale.toolbar.textWrapNone}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1"/><path d="M14 5h7M14 8h7M3 14h18M3 18h18"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-wrap="left" aria-label="${locale.toolbar.textWrapLeft}" title="${locale.toolbar.textWrapLeft}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="10" rx="1"/><path d="M14 5h7M14 8h7M14 11h7M3 18h18"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-wrap="right" aria-label="${locale.toolbar.textWrapRight}" title="${locale.toolbar.textWrapRight}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="13" y="4" width="8" height="10" rx="1"/><path d="M3 5h7M3 8h7M3 11h7M3 18h18"/></svg></button>
-    </div>
-    <div class="ophx-image-popover__heading">${locale.toolbar.alignment}</div>
-    <div class="ophx-image-popover__choices" role="group" aria-label="${locale.toolbar.alignImage}">
-      <button class="ophx-image-popover__choice" type="button" data-align="left" aria-label="${locale.toolbar.alignLeft}" title="${locale.toolbar.alignLeft}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18M8 6h12v5H8zM8 15h12"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-align="center" aria-label="${locale.toolbar.alignCenter}" title="${locale.toolbar.alignCenter}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 6h16v5H4zM4 15h16"/></svg></button>
-      <button class="ophx-image-popover__choice" type="button" data-align="right" aria-label="${locale.toolbar.alignRight}" title="${locale.toolbar.alignRight}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3v18M4 6h12v5H4zM4 15h12"/></svg></button>
-    </div>
-    <div class="ophx-image-popover__size" aria-live="polite"></div>
-  `
-  popoverContainer.append(imagePopover)
-
-  const imageSizeLabel = imagePopover.querySelector<HTMLElement>('.ophx-image-popover__size')!
-  let selectedImagePosition: number | null = null
-
-  const selectedImageElement = (): HTMLImageElement | null => {
-    if (!editor.isActive('image')) return null
-    const node = editor.view.nodeDOM(editor.state.selection.from)
-    return node instanceof HTMLElement ? node.querySelector('img') : null
-  }
-
-  const positionImagePopover = () => {
-    const image = selectedImageElement()
-    if (imagePopover.hidden || !image) return
-    const rect = image.getBoundingClientRect()
-    const anchorX = rect.left + rect.width / 2
-    const padding = 8
-    const width = imagePopover.offsetWidth
-    const height = imagePopover.offsetHeight
-    const left = Math.max(padding, Math.min(anchorX - width / 2, window.innerWidth - width - padding))
-    const fitsBelow = rect.bottom + height + 12 <= window.innerHeight - padding
-    imagePopover.style.left = `${left}px`
-    imagePopover.style.top = `${fitsBelow ? rect.bottom + 10 : Math.max(padding, rect.top - height - 10)}px`
-    imagePopover.dataset.placement = fitsBelow ? 'bottom' : 'top'
-    imagePopover.style.setProperty('--ophx-image-arrow-left', `${Math.max(14, Math.min(anchorX - left, width - 14))}px`)
-  }
-
-  function closeImagePopover(): void {
-    imagePopover.hidden = true
-    window.removeEventListener('resize', positionImagePopover)
-    document.removeEventListener('scroll', positionImagePopover, true)
-  }
-
-  function openImagePopover(): void {
-    if (!canEditStructure(editor)) return
-    if (!imagePopover.hidden) return
-    const image = selectedImageElement()
-    if (!image) return
-
-    selectedImagePosition = editor.state.selection.from
-    imagePopover.hidden = false
-    syncImagePopover()
-    positionImagePopover()
-    if (!image.complete) {
-      image.addEventListener('load', () => {
-        syncImagePopover()
-        positionImagePopover()
-      }, { once: true })
-    }
-    window.addEventListener('resize', positionImagePopover)
-    document.addEventListener('scroll', positionImagePopover, true)
-  }
-
-  const updateSelectedImage = (attributes: { textWrap?: 'none' | 'left' | 'right'; alignment?: 'left' | 'center' | 'right' }) => {
-    if (selectedImagePosition === null) return
-    editor.chain().focus().setNodeSelection(selectedImagePosition).updateAttributes('image', attributes).run()
-  }
-
-  const syncImagePopover = () => {
-    if (imagePopover.hidden || !editor.isActive('image')) return
-    const attrs = editor.getAttributes('image')
-    const image = selectedImageElement()
-    if (image) imageSizeLabel.textContent = format(locale.toolbar.imageSizeHint, { width: Math.round(image.getBoundingClientRect().width) })
-    for (const choice of imagePopover.querySelectorAll<HTMLButtonElement>('[data-wrap]')) {
-      const selected = choice.dataset.wrap === (attrs.textWrap ?? 'none')
-      choice.classList.toggle('is-selected', selected)
-      choice.setAttribute('aria-pressed', String(selected))
-    }
-    for (const choice of imagePopover.querySelectorAll<HTMLButtonElement>('[data-align]')) {
-      const selected = choice.dataset.align === (attrs.alignment ?? 'left')
-      choice.classList.toggle('is-selected', selected)
-      choice.setAttribute('aria-pressed', String(selected))
-    }
-  }
-
-  imagePopover.addEventListener('mousedown', (event) => event.stopPropagation())
-  imagePopover.addEventListener('click', (event) => {
-    const choice = (event.target as HTMLElement).closest<HTMLButtonElement>('.ophx-image-popover__choice')
-    if (!choice) return
-    if (choice.dataset.wrap === 'none' || choice.dataset.wrap === 'left' || choice.dataset.wrap === 'right') {
-      updateSelectedImage({ textWrap: choice.dataset.wrap })
-    }
-    if (choice.dataset.align === 'left' || choice.dataset.align === 'center' || choice.dataset.align === 'right') {
-      updateSelectedImage({ alignment: choice.dataset.align, textWrap: 'none' })
-    }
-  })
-  imagePopover.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      closeImagePopover()
-    }
-  })
-  const handleImageOutsideClick = (event: MouseEvent) => {
-    const path = event.composedPath()
-    const clickedEditorImage = path.some((node) => {
-      if (!(node instanceof Element)) return false
-      const imageNode = node.closest('.ophx-image-node')
-      return Boolean(imageNode && editor.view.dom.contains(imageNode))
-    })
-    if (!path.includes(imagePopover) && !clickedEditorImage) closeImagePopover()
-  }
-  document.addEventListener('click', handleImageOutsideClick)
-
-
   const linkId = 'ophx-link-' + editor.instanceId
   const linkPopover = ownerDocument.createElement('form')
   linkPopover.className = 'ophx-link-popover'
@@ -909,12 +784,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     buttons.get('glossary')!.disabled = !editable || editor.isActive('ophxGlossary')
     buttons.get('outdent')!.disabled = !editable || !hierarchyAction(editor, -1)
     buttons.get('indent')!.disabled = !editable || !hierarchyAction(editor, 1)
-    if (!editable || !editor.isActive('image')) closeImagePopover()
-    else if (imagePopover.hidden) openImagePopover()
-    else {
-      syncImagePopover()
-      positionImagePopover()
-    }
     const list = currentList(editor)
     for (const [action, type] of Object.entries({ highlight: 'label', blockquote: 'blockquote', pre: 'codeBlock',
       checklist: 'ophxChecklist', ordered: 'orderedList', bullet: 'bulletList' })) {
@@ -974,9 +843,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     document.removeEventListener('click', handleTableOutsideClick)
     closeTablePopover()
     tablePopover.remove()
-    document.removeEventListener('click', handleImageOutsideClick)
-    closeImagePopover()
-    imagePopover.remove()
     editor.view.dom.removeEventListener('pointerover', handleLinkPointerOver)
     editor.view.dom.removeEventListener('contextmenu', handleEditorLinkClick, true)
     editor.view.dom.removeEventListener('click', handleEditorLinkClick)

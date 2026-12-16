@@ -1,18 +1,19 @@
+import { editFigureCaption } from './figure-caption.js'
 import { updateContents } from './toc-command.js'
 import { tableCaptionSeed } from './caption-numbering.js'
 import { glossaryActions, glossaryRow } from './glossary.js'
 import { headingSection } from './section-menu.js'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Editor } from '@tiptap/core'
-import { TextSelection } from '@tiptap/pm/state'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables'
 import { canEditStructure } from './extensions.js'
-import type { OphxLocale } from './i18n.js'
+import { format, type OphxLocale } from './i18n.js'
 import { insertionActions } from './toolbar.js'
 import { headerState } from './table-header.js'
 import { clipboardHasText, runClipboardAction, type ClipboardAction } from './table-clipboard.js'
 
-type MenuKind = 'table' | 'text' | 'insert' | 'heading' | 'glossary'
+type MenuKind = 'image' | 'table' | 'text' | 'insert' | 'heading' | 'glossary'
 
 type TableAction = 'addRowBefore' | 'addRowAfter' | 'deleteRow' | 'addColumnBefore' |
   'addColumnAfter' | 'deleteColumn' | 'deleteTable' | 'toggleHeaderRow' | 'mergeCells' | 'splitCell'
@@ -224,6 +225,67 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       action('deleteGlossaryList', t.deleteTable!, actions.deleteList))
   }
 
+  function appendImageActions(selection: NodeSelection) {
+    const { from, node, $from } = selection
+    const figure = $from.parent.type.name === 'ophxFigure' ? $from.parent : null
+    const wrap = node.attrs.textWrap
+    const alignment = figure?.attrs['data-align'] ?? node.attrs.alignment
+    menu.append(doc.createElement('hr'))
+    command('figureCaption', t.figureCaption!, true, () => {
+      close()
+      editFigureCaption(editor, locale.panel.figure!)
+    })
+    menu.append(doc.createElement('hr'))
+    function group(label: string) {
+      const heading = doc.createElement('div')
+      heading.className = 'ophx-table-menu__image-label'
+      heading.textContent = label
+      const row = doc.createElement('div')
+      row.className = 'ophx-table-menu__image-row'
+      row.setAttribute('role', 'group')
+      row.setAttribute('aria-label', label)
+      menu.append(heading, row)
+      return { heading, row }
+    }
+    const wrapping = group(t.textWrap)
+    const aligning = group(t.alignment)
+    function choice(kind: 'wrap' | 'align', value: string, label: string, path: string) {
+      const checked = kind === 'wrap' ? wrap === value : wrap === 'none' && alignment === value
+      const button = command(kind + '-' + value, label, true, () => {
+        close()
+        const tr = closeHistory(editor.state.tr)
+        tr.setNodeAttribute(from, 'textWrap', kind === 'wrap' ? value : 'none')
+        if (kind === 'align') {
+          tr.setNodeAttribute(from, 'alignment', value)
+          if (figure) tr.setNodeAttribute($from.before(), 'data-align', value)
+        }
+        editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, from)))
+        editor.view.focus()
+      }, checked)
+      button.setAttribute('role', 'menuitemradio')
+      button.setAttribute('aria-label', label)
+      button.title = label
+      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+      const group = kind === 'wrap' ? wrapping : aligning
+      group.row.append(button)
+    }
+    choice('wrap', 'none', t.textWrapNone, 'M3 3h18M6 7h12v10H6zM3 21h18')
+    choice('wrap', 'left', t.textWrapLeft, 'M3 4h10v11H3zM16 5h5m-5 4.5h5M16 14h5M3 19h18')
+    choice('wrap', 'right', t.textWrapRight, 'M11 4h10v11H11zM3 5h5m-5 4.5h5M3 14h5M3 19h18')
+    choice('align', 'left', t.alignLeft, 'M3 4h18M3 9h11M3 14h18M3 19h11')
+    choice('align', 'center', t.alignCenter, 'M3 4h18M7 9h10M3 14h18M7 19h10')
+    choice('align', 'right', t.alignRight, 'M3 4h18M10 9h11M3 14h18M10 19h11')
+    const wrapper = editor.view.nodeDOM(from)
+    const image = wrapper instanceof Element ? wrapper.querySelector('img') : null
+    const width = Math.round(image?.getBoundingClientRect().width || node.attrs.width || 0)
+    if (width) {
+      const hint = doc.createElement('span')
+      hint.textContent = width + ' px'
+      hint.title = format(t.imageSizeHint, { width })
+      wrapping.heading.append(hint)
+    }
+  }
+
   function appendTableActions() {
     const rect = selectedRect(editor.state)
     const header = headerState(editor.state)!
@@ -247,7 +309,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   function open(x: number, y: number, keyboard: boolean, kind: MenuKind) {
     close()
     menu.dataset.kind = kind
-    const labels = { glossary: locale.panel.glossary, insert: t.insertGroup, table: t.tableActions, heading: t.section, text: t.textActions }
+    const labels = { image: t.image, glossary: locale.panel.glossary, insert: t.insertGroup, table: t.tableActions, heading: t.section, text: t.textActions }
     menu.setAttribute('aria-label', labels[kind] ?? 'Text actions')
     menu.replaceChildren()
     const { state } = editor
@@ -263,6 +325,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     void clipboardHasText(win.navigator).then(hasText => {
       if (hasText === false) paste.disabled = true
     })
+    if (kind === 'image' && state.selection instanceof NodeSelection) appendImageActions(state.selection)
     if (kind === 'glossary') appendGlossaryActions()
     if (kind === 'table') appendTableActions()
     if (kind === 'heading') appendSectionActions()
@@ -286,7 +349,14 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     win.addEventListener('blur', close, { signal })
     doc.addEventListener('keydown', event => {
       const focused = event.composedPath()[0]
-      if (active && (event.key === 'ArrowLeft' || event.key === 'Escape')) {
+      if (focused instanceof HTMLButtonElement && menu.contains(focused) && focused.matches('[role="menuitemradio"]') &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        event.preventDefault()
+        const row = focused.parentElement!
+        const next = event.key === 'ArrowLeft' ? focused.previousElementSibling ?? row.lastElementChild
+          : focused.nextElementSibling ?? row.firstElementChild
+        if (next instanceof HTMLElement) next.focus()
+      } else if (active && (event.key === 'ArrowLeft' || event.key === 'Escape')) {
         event.preventDefault()
         active.trigger.focus()
         collapse()
@@ -301,7 +371,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
         event.preventDefault()
         const scope = active && focused instanceof Element && active.panel.contains(focused) ? active.panel : menu
         if (scope === menu) collapse()
-        const buttons = Array.from(scope.querySelectorAll<HTMLButtonElement>(':scope > button:enabled'))
+        const buttons = Array.from(scope.querySelectorAll<HTMLButtonElement>(':scope > button:enabled, :scope > .ophx-table-menu__image-row > button'))
         const index = buttons.findIndex(button => button.matches(':focus'))
         const last = buttons.length - 1
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
@@ -333,7 +403,14 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const field = event.target.closest('dl > :is(dt,dd,dthd,ddhd)')
     const textBlock = field ?? heading?.querySelector('.ophx-heading__content') ?? heading
     let kind: MenuKind
-    if (textBlock && root.contains(textBlock)) {
+    const image = event.target.closest('.ophx-image-node')
+    if (image && root.contains(image)) {
+      const parent = image.parentNode!
+      const pos = editor.view.posAtDOM(parent, Array.prototype.indexOf.call(parent.childNodes, image))
+      if (editor.state.doc.nodeAt(pos)?.type.name !== 'image') return
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)))
+      kind = 'image'
+    } else if (textBlock && root.contains(textBlock)) {
       const { view, state } = editor
       const start = view.posAtDOM(textBlock, 0)
       const block = state.doc.resolve(start).parent
@@ -361,7 +438,8 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (!canEditStructure(editor)) return
     const { selection } = editor.state
     let kind: MenuKind
-    if (glossaryRow(editor)) kind = 'glossary'
+    if (selection instanceof NodeSelection && selection.node.type.name === 'image') kind = 'image'
+    else if (glossaryRow(editor)) kind = 'glossary'
     else if (isInTable(editor.state)) kind = 'table'
     else if (selection.$from.parent.type.name === 'heading') kind = 'heading'
     else if (hasSelectedText()) kind = 'text'
