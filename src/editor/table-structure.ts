@@ -1,3 +1,4 @@
+import { deleteTableRange } from './table-range.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { CellSelection, selectedRect } from '@tiptap/pm/tables'
@@ -136,8 +137,12 @@ export const OphxTable = Table.extend({
     return [...(this.parent?.() ?? []), selectionOutline()]
   },
   addCommands() {
+    const parent = this.parent!()
     return {
-      ...this.parent?.(),
+      ...parent,
+      deleteRow: () => deleteTableRange('row', parent.deleteRow!()),
+      deleteColumn: () => deleteTableRange('column', parent.deleteColumn!()),
+      deleteTable: () => deleteTableRange('table', parent.deleteTable!()),
       toggleHeaderRow: () => toggleFirstHeader,
       mergeCells: () => changeTableCells('merge'),
       splitCell: () => changeTableCells('split'),

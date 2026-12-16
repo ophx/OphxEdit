@@ -565,3 +565,107 @@ it('uses automatic numbering without a duplicate figure prefix and respects read
     expect(menu()).toBeNull()
   }
 })
+
+const grid = '<table><caption>Grid</caption><tbody>' +
+  ['ABCD', 'EFGH', 'IJKL', 'MNOP'].map(row => '<tr><td>' + row.split('').join('</td><td>') + '</td></tr>').join('') +
+  '</tbody></table><p>After</p>'
+
+it.each([
+  ['addRowBefore', ['ABCD', '----', 'EFGH', 'IJKL', 'MNOP']],
+  ['addRowAfter', ['ABCD', 'EFGH', 'IJKL', '----', 'MNOP']],
+  ['addColumnBefore', ['A-BCD', 'E-FGH', 'I-JKL', 'M-NOP']],
+  ['addColumnAfter', ['ABC-D', 'EFG-H', 'IJK-L', 'MNO-P']],
+  ['deleteRow', ['ABCD', 'MNOP']],
+  ['deleteColumn', ['AD', 'EH', 'IL', 'MP']],
+] as const)('applies %s to a reversed range as a single undo step', (action, expected) => {
+  const editor = create({ content: grid })
+  const before = editor.getHTML()
+  select(10, 5)
+  open(6)
+  expect(button('deleteTable').disabled).toBe(true)
+  if (action.startsWith('add')) expect(button(action).textContent).not.toContain('×')
+  else expect(button(action).textContent).toContain('× 2')
+  button(action).click()
+  const result = () => rows().map(row => row.map(value => value || '-').join(''))
+  expect(result()).toEqual(expected)
+  expect(editor.getHTML()).toContain('<caption>Grid</caption>')
+  expect(instance.undo()).toBe(true)
+  expect(editor.getHTML()).toBe(before)
+  expect(instance.redo()).toBe(true)
+  expect(result()).toEqual(expected)
+})
+
+it('counts axes independently and blocks deleting the whole table from a partial range', () => {
+  const editor = create({ content: grid })
+  select(0, 9)
+  expect(editor.commands.deleteTable()).toBe(false)
+  open()
+  expect(button('deleteRow').textContent).toContain('× 3')
+  expect(button('deleteColumn').textContent).toContain('× 2')
+  button('addRowAfter').click()
+  expect(rows()).toHaveLength(5)
+  select(0, 19)
+  open()
+  expect(button('deleteColumn').disabled).toBe(true)
+  expect(button('deleteRow').disabled).toBe(true)
+  expect(button('deleteTable').disabled).toBe(false)
+  button('deleteTable').click()
+  expect(rows()).toHaveLength(0)
+  instance.undo()
+  expect(rows()).toHaveLength(5)
+  instance.undo()
+  expect(rows()).toHaveLength(4)
+})
+
+it('extends crossing spans for each inserted column and row', () => {
+  const editor = create({ content: '<table><tr><td colspan="3">Top</td></tr>' +
+    '<tr><td rowspan="3">Side</td><td>B</td><td>C</td></tr>' +
+    '<tr><td>D</td><td>E</td></tr><tr><td>F</td><td>G</td></tr></table><p></p>' })
+  const before = editor.getHTML()
+  select(7, 11)
+  open(4)
+  button('addColumnBefore').click()
+  expect(TableMap.get(editor.state.doc.firstChild!)).toMatchObject({ width: 4, height: 4, problems: null })
+  expect(editor.getHTML()).toContain('colspan="4"')
+  instance.undo()
+  expect(editor.getHTML()).toBe(before)
+  open(4)
+  button('addRowBefore').click()
+  expect(TableMap.get(editor.state.doc.firstChild!)).toMatchObject({ width: 3, height: 5, problems: null })
+  expect(editor.getHTML()).toContain('rowspan="4"')
+  instance.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it.each(['deleteRow', 'deleteColumn'] as const)('preserves crossing spans and captions after %s and export', async action => {
+  const editor = create({ content: '<table><caption>Spans</caption><tr><td colspan="4">Top</td></tr>' +
+    '<tr><td rowspan="4">Side</td><td>A</td><td>B</td><td>C</td></tr>' +
+    '<tr><td>D</td><td>E</td><td>F</td></tr><tr><td>G</td><td>H</td><td>I</td></tr>' +
+    '<tr><td>J</td><td>K</td><td>L</td></tr></table><p>End</p>' })
+  select(9, 14)
+  open(5)
+  button(action).click()
+  const check = () => {
+    const row = action === 'deleteRow'
+    expect(TableMap.get(editor.state.doc.firstChild!)).toMatchObject({
+      width: row ? 4 : 2, height: row ? 3 : 5, problems: null,
+    })
+    expect(editor.getHTML()).toContain(row ? 'rowspan="2"' : 'colspan="2"')
+    expect(editor.getHTML()).toContain('<caption>Spans</caption>')
+    expect(rows().flat()).toContain('Side')
+    expect(rows().flat()).toContain('Top')
+  }
+  check()
+  await instance.loadOphx(await instance.saveOphx())
+  check()
+})
+
+it('inserts one column after a merged cell and keeps the header', () => {
+  const editor = create({ content: '<table><thead><tr><th colspan="2">Title</th><th>End</th></tr></thead>' +
+    '<tbody><tr><td>A</td><td>B</td><td>C</td></tr></tbody></table><p></p>' })
+  open()
+  button('addColumnAfter').click()
+  expect(rows()).toEqual([['Title', '', 'End'], ['A', 'B', '', 'C']])
+  expect(editor.getHTML()).toContain('<thead>')
+  expect(TableMap.get(editor.state.doc.firstChild!)).toMatchObject({ width: 4, problems: null })
+})
