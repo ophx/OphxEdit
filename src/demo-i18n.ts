@@ -3,6 +3,7 @@ import type { DemoLang } from './demo-templates'
 export interface DemoStrings {
   newDocument: string
   saveFailed: string
+  saving: string
   savedLocally: string
   loadOphx: string
   modeLabel: string
@@ -58,6 +59,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
   en: {
     newDocument: 'New document',
     saveFailed: 'Local save failed. Download the document.',
+    saving: 'Saving…',
     savedLocally: 'Saved locally',
     loadOphx: 'Open .ophx',
     modeLabel: 'Document mode',
@@ -105,6 +107,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
   ru: {
     newDocument: 'Новый документ',
     saveFailed: 'Не удалось сохранить локально. Скачайте документ.',
+    saving: 'Сохранение…',
     savedLocally: 'Сохранено локально',
     loadOphx: 'Загрузить .ophx',
     modeLabel: 'Режим документа',

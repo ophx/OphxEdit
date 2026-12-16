@@ -139,7 +139,13 @@ function initDemo(): void {
     })
   }
 
+  let draftTimer: number | undefined
+  let countedContent = editor.editor.state.doc.content
+
   function saveDraft(message = s.allChangesSaved) {
+    window.clearTimeout(draftTimer)
+    draftTimer = undefined
+    if (countedContent !== editor.editor.state.doc.content) updateCounts()
     const properties = documentProperties.get(editor.editor)!.read()
     title.textContent = properties.title ?? s.newDocument
     const label = document.querySelector('#saved-label')!
@@ -156,9 +162,30 @@ function initDemo(): void {
     }
   }
 
+  function flushDraft() {
+    if (draftTimer !== undefined) saveDraft()
+  }
+  function onVisibilityChange() {
+    if (document.hidden) flushDraft()
+  }
+  window.addEventListener('pagehide', flushDraft)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  editor.on('destroyed', () => {
+    window.clearTimeout(draftTimer)
+    window.removeEventListener('pagehide', flushDraft)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+  })
   editor.on('change', () => {
     isUntouched = false
-    saveDraft()
+    // Save property-only edits immediately. Bound work during continuous typing
+    // without postponing the write indefinitely until the user stops.
+    if (countedContent === editor.editor.state.doc.content) {
+      saveDraft()
+    } else if (draftTimer === undefined) {
+      document.querySelector('#saved-label')!.textContent = s.saving
+      document.querySelector('#status-message')!.textContent = s.saving
+      draftTimer = window.setTimeout(flushDraft, 300)
+    }
   })
 
   const unmountToolbar = mountToolbar(
@@ -202,7 +229,6 @@ function initDemo(): void {
       editor.setContent(template.html, { title: template.title, filename: safeFilename(template.title), bodyContentEditable: 'false' })
       saveDraft()
       setMode('fill')
-      updateCounts()
     })
     templateList.append(button)
   }
@@ -218,7 +244,6 @@ function initDemo(): void {
       isUntouched = false
       activeTemplateId = null
       syncModeSwitch()
-      updateCounts()
       saveDraft(s.opened)
     } catch (error) {
       window.alert(error instanceof Error ? error.message : s.openFailed)
@@ -235,10 +260,10 @@ function initDemo(): void {
     document.querySelector('#status-message')!.textContent = s.exported
   })
 
-  editor.editor.on('transaction', updateCounts)
   updateCounts()
 
   function updateCounts(): void {
+    countedContent = editor.editor.state.doc.content
     const words = editor.editor.getText().trim().split(/\s+/).filter(Boolean).length
     document.querySelector('#word-count')!.textContent = s.words(words)
     updateFieldProgress()
@@ -251,7 +276,7 @@ function initDemo(): void {
     progress.hidden = fields.length === 0
     if (!fields.length) return
     const filled = fields.filter((field) => field.value.trim()).length
-    const missing = editor.getMissingRequiredFields().length
+    const missing = fields.filter(field => field.required && !field.value.trim()).length
     document.querySelector<HTMLElement>('#field-progress-fill')!.style.width = `${Math.round((filled / fields.length) * 100)}%`
     document.querySelector('#field-progress-text')!.textContent = s.fieldProgress(filled, fields.length, missing)
   }

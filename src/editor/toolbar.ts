@@ -1,3 +1,4 @@
+import { isParagraphEdit } from './paragraph-edit.js'
 import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
 import { toolbarImageHandlers } from './image-paste.js'
 import { editTitleGroup } from './title-group.js'
@@ -802,6 +803,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     refresh()
     if (!transaction.docChanged) return
     if (!linkPopover.hidden) closeLinkPopover()
+    if (isParagraphEdit(transaction)) return
     const insertedImagePosition = findInsertedImagePosition(transaction.before, transaction.doc)
     if (insertedImagePosition !== null) editor.commands.setNodeSelection(insertedImagePosition)
   }
@@ -810,9 +812,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     image: () => imageInput.click(),
     link: () => openLinkPopover(false),
   })
-  const handleSelectionUpdate = () => refresh()
   editor.on('transaction', handleTransaction)
-  editor.on('selectionUpdate', handleSelectionUpdate)
   editor.view.dom.addEventListener('ophx:editablechange', refresh)
   refresh()
   return () => {
@@ -822,7 +822,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     editor.view.dom.removeEventListener('ophx:propertieschange', refreshStyles)
     layout.destroy()
     editor.off('transaction', handleTransaction)
-    editor.off('selectionUpdate', handleSelectionUpdate)
     editor.view.dom.removeEventListener('ophx:editablechange', refresh)
     ownerDocument.removeEventListener('click', handleTableOutsideClick)
     closeTablePopover()

@@ -71,3 +71,30 @@ it('restores filled template content instead of recreating the blank template', 
     document.body.replaceChildren()
   }
 })
+
+it('batches typing but writes the latest demo draft on pagehide', async () => {
+  vi.resetModules()
+  document.body.innerHTML = '<div id="app"></div>'
+  storeDraft({ html: '<p>Draft</p>' })
+  const { OphxEditor: DemoEditor } = await import('../src/editor/ophx-editor.js')
+  const restore = vi.spyOn(DemoEditor.prototype, 'setContent')
+  await import('../src/demo.js')
+  const instance = restore.mock.instances.at(-1)!
+  try {
+    const html = vi.spyOn(instance, 'getHTML')
+    const editor = instance.editor
+    editor.view.setProps({ handleScrollToSelection: () => true })
+    editor.commands.setTextSelection(1)
+    for (const char of 'abc') editor.view.dispatch(editor.state.tr.insertText(char))
+    expect(html).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(readDraft().html).toContain('abcDraft')
+    expect(html).toHaveBeenCalledOnce()
+    editor.view.dispatch(editor.state.tr.insertText('d'))
+    await vi.waitFor(() => expect(readDraft().html).toContain('abcdDraft'))
+    expect(html).toHaveBeenCalledTimes(2)
+  } finally {
+    instance.destroy()
+    document.body.replaceChildren()
+  }
+})

@@ -1,3 +1,4 @@
+import { isParagraphEdit } from './paragraph-edit.js'
 import { navigateTo } from './navigation.js'
 import { headingFormat, headingNumbers } from './heading-numbering.js'
 import { mountPanelResize } from './panel-resize.js'
@@ -182,6 +183,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   // Positions distinguish duplicate headings without writing IDs or folding the document.
   let folded = new Set<number>()
   let structureDoc: typeof editor.state.doc | undefined
+  // Click handlers keep these objects. Remap their positions without rebuilding the DOM.
+  const outlineTargets: { pos: number }[] = []
   type HeadingItem = { level: number; pos: number; text: string; children: HeadingItem[] }
 
   function headingList(items: HeadingItem[]) {
@@ -264,6 +267,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     const doc = editor.state.doc
     if (structureDoc === doc) return
     structureDoc = doc
+    outlineTargets.length = 0
     const items: HeadingItem[] = []
     const parents: HeadingItem[] = []
     const captions: Record<'table' | 'figure', CaptionItem[]> = { table: [], figure: [] }
@@ -280,7 +284,9 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
         if (numbered) counts[kind]++
         if (title && includeToc !== false) {
           const text = numbered ? numberedCaption(kind, title, counts[kind], style || fallback) : title
-          captions[kind].push({ pos, text })
+          const item = { pos, text }
+          captions[kind].push(item)
+          outlineTargets.push(item)
         }
         return
       }
@@ -292,6 +298,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       const item = { level, pos, text, children: [] }
       const siblings = parents.at(-1)?.children ?? items
       siblings.push(item)
+      outlineTargets.push(item)
       parents.push(item)
     })
     structurePane.replaceChildren()
@@ -451,6 +458,13 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       folded = mapped
     }
     if (collapsed) return
+    if (activeTab === 'structure' && structureDoc === transaction.before &&
+        transaction.doc === editor.state.doc && isParagraphEdit(transaction)) {
+      for (const item of outlineTargets) item.pos = transaction.mapping.map(item.pos)
+      structureDoc = transaction.doc
+      return
+    }
+    if (!transaction.docChanged && (activeTab === 'structure' || activeTab === 'props')) return
     if (activeTab === 'structure') renderStructure()
     else if (activeTab === 'props') renderProps()
     else if (activeTab === 'attributes') attributes.render()

@@ -502,8 +502,9 @@ export class OphxEditor {
   }
 
   private initFieldTracking(): void {
-    this.lastFields = new Map(this.getFields().map((field) => [field.id, field.value]))
-    this.lastMissingIds = this.getMissingRequiredFields().map((field) => field.id)
+    const fields = this.getFields()
+    this.lastFields = new Map(fields.map((field) => [field.id, field.value]))
+    this.lastMissingIds = fields.filter(field => field.required && !field.value.trim()).map(field => field.id)
   }
 
   private refreshFieldsAndValidity(): void {
@@ -522,7 +523,7 @@ export class OphxEditor {
     }
     this.lastFields = new Map(fields.map((field) => [field.id, field.value]))
 
-    const missing = this.getMissingRequiredFields()
+    const missing = fields.filter(field => field.required && !field.value.trim())
     const missingIds = missing.map((field) => field.id)
     if (!this.sameIds(missingIds, this.lastMissingIds)) {
       this.emit('validityChange', {

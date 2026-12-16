@@ -247,3 +247,24 @@ it('keeps the last heading at the same viewport position when folding shortens t
   expect(heading.getBoundingClientRect().top).toBe(100)
   expect(space()).toBe(0)
 })
+
+it('reuses the outline while typing and remaps heading, fold and caption targets', () => {
+  const editor = create(outline + '<table><caption>Prices</caption><tbody><tr><td>Cost</td></tr></tbody></table>')
+  const branch = branches()[0]
+  const heading = panel.querySelectorAll<HTMLButtonElement>('.ophx-panel__outline .ophx-panel__heading')[1]
+  const caption = panel.querySelector<HTMLButtonElement>('.ophx-panel__captions button')!
+  branch.click()
+  editor.view.dispatch(editor.state.tr.insertText('New ', 1))
+  editor.view.dispatch(editor.state.tr.delete(1, 3))
+  expect(branches()[0]).toBe(branch)
+  expect(branch.getAttribute('aria-expanded')).toBe('false')
+  branch.click()
+  expect(visible()).toContain('B')
+  heading.click()
+  expect(editor.state.selection.$from.parent.textContent).toBe('B')
+  caption.click()
+  expect(editor.state.selection.$from.parent.textContent).toBe('Cost')
+  heading.click()
+  editor.commands.insertContent('Updated ')
+  expect(visible()).toContain('Updated B')
+})

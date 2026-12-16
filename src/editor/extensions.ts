@@ -927,6 +927,9 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
     }
   },
   addProseMirrorPlugins() {
+    // Selection-only transactions reuse all heading and fold decorations.
+    let cached: { doc: ProseMirrorNode; folds: ReadonlyMap<number, boolean> | undefined
+      target: number | null | undefined; decorations: DecorationSet } | undefined
     return [
       new Plugin({
         key: viewFolds,
@@ -950,8 +953,10 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
         },
         props: {
           decorations(state) {
-            const hidden: Decoration[] = []
             const target = navigationKey.getState(state)
+            const folds = viewFolds.getState(state)
+            if (cached?.doc === state.doc && cached.folds === folds && cached.target === target) return cached.decorations
+            const hidden: Decoration[] = []
             if (target != null) {
               const node = state.doc.nodeAt(target)
               if (node) hidden.push(Decoration.node(target, target + node.nodeSize, { class: 'ophx-navigation-target' }))
@@ -960,7 +965,9 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
               hidden.push(Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { 'data-heading-number': number }))
             }
             foldedBlocks(state, target, hidden)
-            return DecorationSet.create(state.doc, hidden)
+            const decorations = DecorationSet.create(state.doc, hidden)
+            cached = { doc: state.doc, folds, target, decorations }
+            return decorations
           },
         },
       }),
