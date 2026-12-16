@@ -216,7 +216,8 @@ export class OphxEditor {
   }
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
-    if (!event.shiftKey && !event.altKey && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    if (!event.shiftKey && !event.altKey && (event.metaKey || event.ctrlKey) &&
+        (event.key.toLowerCase() === 's' || event.code === 'KeyS') && !event.isComposing) {
       event.preventDefault()
       this.emit('saveRequest', { origin: 'shortcut' })
     }

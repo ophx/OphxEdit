@@ -224,3 +224,100 @@ it('keeps the check with the text when inserting a task above it', () => {
   expect(editor.state.selection.$from.parent.textContent).toBe('Done')
   expect(editor.state.selection.$from.parentOffset).toBe(1)
 })
+
+const tasks = '<ul data-type="checklist"><li><p><input type="checkbox" checked>A</p></li><li><p><input type="checkbox">B</p></li></ul><p>End</p>'
+
+it('indents and outdents tasks with Tab and Shift+Tab without orphaning a checkbox', () => {
+  const { editor, root } = create(tasks, false)
+  const before = editor.getHTML()
+  editor.commands.setTextSelection(10)
+  expect(press(root, 'Tab')).toBe(true)
+  expect(root.querySelector('li > ul > li')?.textContent).toBe('B')
+  expect(press(root, 'Tab', { shiftKey: true })).toBe(true)
+  expect(editor.getHTML()).toBe(before)
+  press(root, 'Tab', { shiftKey: true })
+  expect(editor.getHTML()).toBe(before)
+})
+
+it.each([['Backspace', 10], ['Delete', 5]] as const)('joins two tasks with %s and keeps one checkbox', (key, pos) => {
+  const { editor, root, instance } = create(tasks, false)
+  const before = editor.getHTML()
+  editor.commands.setTextSelection(pos)
+  expect(press(root, key)).toBe(true)
+  expect(root.querySelectorAll('li input')).toHaveLength(1)
+  expect(root.querySelector('input')?.checked).toBe(true)
+  expect(root.querySelector('li')?.textContent).toBe('AB')
+  expect(editor.state.selection.from).toBe(5)
+  instance.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('turns the first task into a paragraph on Backspace without affecting the next task', () => {
+  const { editor, root } = create(tasks, false)
+  editor.commands.setTextSelection(4)
+  expect(press(root, 'Backspace')).toBe(true)
+  expect(root.querySelector(':scope > p')?.textContent).toBe('A')
+  expect(root.querySelector('li')?.textContent).toBe('B')
+  expect(root.querySelectorAll('input')).toHaveLength(1)
+})
+
+it('moves through cells with Tab and Shift+Tab and appends a row only at the end', () => {
+  const { editor, root } = create('<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table><p>End</p>', false)
+  editor.commands.setTextSelection(4)
+  expect(press(root, 'Tab')).toBe(true)
+  expect(editor.state.selection.$from.parent.textContent).toBe('B')
+  expect(press(root, 'Tab', { shiftKey: true })).toBe(true)
+  expect(editor.state.selection.$from.parent.textContent).toBe('A')
+  expect(root.querySelectorAll('tr')).toHaveLength(1)
+  press(root, 'Tab')
+  press(root, 'Tab')
+  expect(root.querySelectorAll('tr')).toHaveLength(2)
+  expect(editor.state.selection.$from.parent.textContent).toBe('')
+})
+
+it('requests save with a Russian keyboard layout and ignores composing keystrokes', () => {
+  const { instance, root } = create(undefined, false)
+  let saves = 0
+  instance.on('saveRequest', () => saves++)
+  expect(press(root, 'ы', { code: 'KeyS', ctrlKey: true })).toBe(true)
+  expect(press(root, 'ы', { code: 'KeyS', metaKey: true })).toBe(true)
+  press(root, 'ы', { code: 'KeyS', ctrlKey: true, isComposing: true })
+  expect(saves).toBe(2)
+})
+
+it.each(['Backspace', 'Delete'])('clears only the selected cells with %s and restores them on undo', key => {
+  const { editor, root, instance } = create('<table><tbody><tr><td>A</td><td>B</td><td>C</td></tr></tbody></table><p>End</p>', false)
+  const before = editor.getHTML()
+  editor.commands.setCellSelection({ anchorCell: 2, headCell: 7 })
+  expect(press(root, key)).toBe(true)
+  expect(Array.from(root.querySelectorAll('td'), cell => cell.textContent)).toEqual(['', '', 'C'])
+  instance.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('preserves task state when lifting a nested item with Backspace', () => {
+  const { editor, root } = create(tasks, false)
+  const before = editor.getHTML()
+  editor.commands.setTextSelection(10)
+  press(root, 'Tab')
+  expect(press(root, 'Backspace')).toBe(true)
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('splits a checked task at the cursor with Enter and retains the trailing text', () => {
+  const { editor, root } = create(tasks.replace('>A<', '>Alpha<'), false)
+  editor.commands.setTextSelection(6)
+  press(root, 'Enter')
+  expect(Array.from(root.querySelectorAll('li'), li => li.textContent)).toEqual(['Al', 'pha', 'B'])
+  expect(Array.from(root.querySelectorAll('input'), box => box.checked)).toEqual([true, false, false])
+  expect(editor.state.selection.$from.parentOffset).toBe(1)
+})
+
+it('keeps the completed task when deleting an empty one above it', () => {
+  const { editor, root } = create(tasks.replace(' checked>A', '>').replace('checkbox">B', 'checkbox" checked>B'), false)
+  editor.commands.setTextSelection(4)
+  press(root, 'Delete')
+  expect(root.querySelectorAll('li')).toHaveLength(1)
+  expect(root.querySelector('input')?.checked).toBe(true)
+  expect(editor.state.selection.$from.parentOffset).toBe(1)
+})

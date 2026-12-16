@@ -669,6 +669,54 @@ export const OphxChecklist = Node.create({
   },
 })
 
+function indentTask(editor: Editor, outdent: boolean) {
+  const { $from, $to } = editor.state.selection
+  const item = editor.schema.nodes.ophxChecklistItem
+  if (!canEditStructure(editor) || $from.depth < 3 || $from.node(-1).type !== item ||
+      $to.depth < 3 || $to.start(-2) !== $from.start(-2)) return false
+  // Leave navigation inside table cells to the table keymap.
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.spec.tableRole) return false
+  }
+  if (!outdent) return editor.commands.sinkListItem(item)
+  return $from.node(-3).type === item && editor.commands.liftListItem(item)
+}
+
+function deleteTaskBoundary(editor: Editor, backwards: boolean) {
+  const { selection, schema, tr } = editor.state
+  const { $from } = selection
+  const item = schema.nodes.ophxChecklistItem
+  const box = schema.nodes.ophxCheckbox
+  if (!canEditStructure(editor) || !selection.empty || $from.depth < 3 || $from.node(-1).type !== item ||
+      $from.index(-1) !== 0 || $from.parent.firstChild?.type !== box) return false
+  // The checkbox belongs to the task. Never delete just the marker.
+  if (!backwards && !$from.parentOffset) return editor.commands.setTextSelection($from.pos + 1)
+  if (backwards ? $from.parentOffset > 1 : $from.parentOffset !== $from.parent.content.size) return false
+  const list = $from.node(-2)
+  const index = $from.index(-2)
+  if (backwards && !index) {
+    if ($from.node(-3).type === item) return editor.commands.liftListItem(item)
+    return editor.chain().deleteRange({ from: $from.start(), to: $from.start() + 1 }).liftListItem(item).run()
+  }
+  if (!backwards && index === list.childCount - 1) return false
+  const left = list.child(backwards ? index - 1 : index)
+  const right = list.child(backwards ? index : index + 1)
+  // Never flatten a nested list or remove a second paragraph by joining tasks.
+  if (left.childCount !== 1 || right.childCount !== 1 ||
+      left.firstChild?.firstChild?.type !== box || right.firstChild?.firstChild?.type !== box) return backwards
+  const boundary = backwards ? $from.before(-1) : $from.after(-1)
+  // Join across the two paragraph/item boundaries and the second marker.
+  const start = boundary - 2
+  if (left.firstChild.content.size === 1) {
+    // Removing an empty task above a completed one must not reset its state.
+    tr.delete(boundary - left.nodeSize, boundary)
+  } else {
+    tr.delete(start, boundary + 2 + right.firstChild.firstChild.nodeSize)
+  }
+  editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, start)).scrollIntoView())
+  return true
+}
+
 /** <li> checklist item, only valid inside a checklist ul. */
 export const OphxChecklistItem = Node.create({
   name: 'ophxChecklistItem',
@@ -676,6 +724,10 @@ export const OphxChecklistItem = Node.create({
   defining: true,
   addKeyboardShortcuts() {
     return {
+      Tab: () => indentTask(this.editor, false),
+      'Shift-Tab': () => indentTask(this.editor, true),
+      Backspace: () => deleteTaskBoundary(this.editor, true),
+      Delete: () => deleteTaskBoundary(this.editor, false),
       Enter: () => {
         const editor = this.editor
         const { $from, $to } = editor.state.selection
