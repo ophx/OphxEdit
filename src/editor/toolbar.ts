@@ -1,3 +1,4 @@
+import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
 import { toolbarImageHandlers } from './image-paste.js'
 import { editTitleGroup } from './title-group.js'
 import { isTocSection } from './toc.js'
@@ -18,10 +19,7 @@ import { format, resolveLocale, type DeepPartial, type OphxLocale, type OphxLoca
 
 export interface ToolbarOptions {
   onInsertImage?: (file: File) => void
-  /**
-   * Root for the floating popovers (table, image, link, label). Pass the editor's shadow root when
-   * the toolbar lives inside one; defaults to `document.body`.
-   */
+  /** Defaults to the toolbar's shadow root or its owner document body. */
   popoverContainer?: ShadowRoot | HTMLElement
   /** Built-in locale ('ru' | 'en') or a resolved `OphxLocale` object. Defaults to 'en'. */
   locale?: OphxLocaleCode | OphxLocale
@@ -134,6 +132,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const locale = resolveLocale(options.locale, options.translations)
   // Popovers must live in the same tree as the toolbar, otherwise they stay unstyled inside a shadow root.
   const ownerDocument = host.ownerDocument
+  const win = ownerDocument.defaultView!
+  const roots = scrollRoots(editor.view.dom)
   const shortcuts = editorShortcuts(ownerDocument, locale.toolbar)
   function describe(button: HTMLElement, action: string, fallback: string) {
     const shortcut = shortcuts.get(action)
@@ -141,7 +141,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     button.setAttribute('aria-label', shortcut?.label ?? fallback)
     if (shortcut) button.setAttribute('aria-keyshortcuts', shortcut.aria)
   }
-  const popoverContainer: ShadowRoot | HTMLElement = options.popoverContainer ?? ownerDocument.body
+  const popoverContainer: ShadowRoot | HTMLElement = options.popoverContainer ?? defaultPopoverContainer(host)
   const tools = ownerDocument.createElement('div')
   tools.className = 'ophx-toolbar__tools'
   host.append(tools)
@@ -341,16 +341,16 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       ? editor.view.coordsAtPos(editor.state.selection.from)
       : layout.anchor(tableButton).getBoundingClientRect()
     const width = tablePopover.offsetWidth
-    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+    const left = Math.max(8, Math.min(rect.left, win.innerWidth - width - 8))
     tablePopover.style.left = `${left}px`
-    tablePopover.style.top = `${Math.min(rect.bottom + 8, window.innerHeight - tablePopover.offsetHeight - 8)}px`
+    tablePopover.style.top = `${Math.min(rect.bottom + 8, win.innerHeight - tablePopover.offsetHeight - 8)}px`
   }
 
   function closeTablePopover(): void {
     tablePopover.hidden = true
     tableButton.setAttribute('aria-expanded', 'false')
-    window.removeEventListener('resize', positionTablePopover)
-    document.removeEventListener('scroll', positionTablePopover, true)
+    win.removeEventListener('resize', positionTablePopover)
+    for (const root of roots) root.removeEventListener('scroll', positionTablePopover, true)
   }
 
   function openTablePopover(atCaret = false): void {
@@ -363,8 +363,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     tablePopover.hidden = false
     tableButton.setAttribute('aria-expanded', 'true')
     positionTablePopover()
-    window.addEventListener('resize', positionTablePopover)
-    document.addEventListener('scroll', positionTablePopover, true)
+    win.addEventListener('resize', positionTablePopover)
+    for (const root of roots) root.addEventListener('scroll', positionTablePopover, true)
     tableRowsInput.focus()
     tableRowsInput.select()
   }
@@ -392,7 +392,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const path = event.composedPath()
     if (!path.includes(tablePopover) && !path.includes(tableButton)) closeTablePopover()
   }
-  document.addEventListener('click', handleTableOutsideClick)
+  ownerDocument.addEventListener('click', handleTableOutsideClick)
 
   const linkId = 'ophx-link-' + editor.instanceId
   const linkPopover = ownerDocument.createElement('form')
@@ -431,33 +431,14 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const positionLinkPopover = () => {
     if (linkPopover.hidden || !linkRange) return
-    try {
-      const start = editor.view.coordsAtPos(linkRange.from)
-      const end = editor.view.coordsAtPos(linkRange.to)
-      const anchorX = (start.left + end.right) / 2
-      const viewportPadding = 8
-      const width = linkPopover.offsetWidth
-      const height = linkPopover.offsetHeight
-      const left = Math.max(viewportPadding, Math.min(anchorX - width / 2, window.innerWidth - width - viewportPadding))
-      const fitsBelow = end.bottom + height + 14 <= window.innerHeight - viewportPadding
-      const top = fitsBelow
-        ? end.bottom + 12
-        : Math.max(viewportPadding, start.top - height - 12)
-
-      linkPopover.style.left = `${left}px`
-      linkPopover.style.top = `${top}px`
-      linkPopover.dataset.placement = fitsBelow ? 'bottom' : 'top'
-      linkPopover.style.setProperty('--ophx-link-arrow-left', `${Math.max(14, Math.min(anchorX - left, width - 14))}px`)
-    } catch {
-      closeLinkPopover()
-    }
+    if (!positionPopoverAtRange(editor, linkPopover, linkRange)) closeLinkPopover()
   }
 
   function closeLinkPopover(): void {
     linkPopover.hidden = true
     linkButton.setAttribute('aria-expanded', 'false')
-    window.removeEventListener('resize', positionLinkPopover)
-    document.removeEventListener('scroll', positionLinkPopover, true)
+    win.removeEventListener('resize', positionLinkPopover)
+    for (const root of roots) root.removeEventListener('scroll', positionLinkPopover, true)
   }
 
   function openLinkPopover(toggle = true): void {
@@ -485,8 +466,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     linkPopover.hidden = false
     linkButton.setAttribute('aria-expanded', 'true')
     positionLinkPopover()
-    window.addEventListener('resize', positionLinkPopover)
-    document.addEventListener('scroll', positionLinkPopover, true)
+    win.addEventListener('resize', positionLinkPopover)
+    for (const root of roots) root.addEventListener('scroll', positionLinkPopover, true)
     linkInput.focus()
     linkInput.select()
   }
@@ -503,7 +484,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   }
   function followLink(value: string) {
     const href = value.trim()
-    if (!href.startsWith('#')) return openLinkInNewTab(href)
+    if (!href.startsWith('#')) return openLinkInNewTab(win, href)
     closeLinkPopover()
     navigateToId(editor, anchorId(href))
   }
@@ -575,7 +556,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const path = event.composedPath()
     if (!path.includes(linkPopover) && !path.includes(linkButton)) closeLinkPopover()
   }
-  document.addEventListener('click', handleLinkOutsideClick)
+  ownerDocument.addEventListener('click', handleLinkOutsideClick)
 
   const LABEL_PRESETS = ['важно', 'идея']
   const labelPopover = ownerDocument.createElement('form')
@@ -625,8 +606,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   function closeLabelPopover(): void {
     labelPopover.hidden = true
     labelButton?.setAttribute('aria-expanded', 'false')
-    window.removeEventListener('resize', positionLabelPopover)
-    document.removeEventListener('scroll', positionLabelPopover, true)
+    win.removeEventListener('resize', positionLabelPopover)
+    for (const root of roots) root.removeEventListener('scroll', positionLabelPopover, true)
   }
 
   function documentLabels(): string[] {
@@ -669,8 +650,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     labelPopover.hidden = false
     labelButton?.setAttribute('aria-expanded', String(mode === 'edit'))
     positionLabelPopover()
-    window.addEventListener('resize', positionLabelPopover)
-    document.addEventListener('scroll', positionLabelPopover, true)
+    win.addEventListener('resize', positionLabelPopover)
+    for (const root of roots) root.addEventListener('scroll', positionLabelPopover, true)
     if (mode === 'edit') {
       labelInput.focus()
       labelInput.select()
@@ -767,7 +748,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const path = event.composedPath()
     if (!path.includes(labelPopover) && !(labelButton && path.includes(labelButton))) closeLabelPopover()
   }
-  document.addEventListener('click', handleLabelOutsideClick)
+  ownerDocument.addEventListener('click', handleLabelOutsideClick)
 
   const refresh = () => {
     const editable = canEditStructure(editor)
@@ -843,18 +824,18 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     editor.off('transaction', handleTransaction)
     editor.off('selectionUpdate', handleSelectionUpdate)
     editor.view.dom.removeEventListener('ophx:editablechange', refresh)
-    document.removeEventListener('click', handleTableOutsideClick)
+    ownerDocument.removeEventListener('click', handleTableOutsideClick)
     closeTablePopover()
     tablePopover.remove()
     editor.view.dom.removeEventListener('pointerover', handleLinkPointerOver)
     editor.view.dom.removeEventListener('contextmenu', handleEditorLinkClick, true)
     editor.view.dom.removeEventListener('click', handleEditorLinkClick)
-    document.removeEventListener('click', handleLinkOutsideClick)
+    ownerDocument.removeEventListener('click', handleLinkOutsideClick)
     closeLinkPopover()
     linkPopover.remove()
     editor.view.dom.removeEventListener('pointerover', handleLabelPointerOver)
     editor.view.dom.removeEventListener('click', handleEditorLabelClick)
-    document.removeEventListener('click', handleLabelOutsideClick)
+    ownerDocument.removeEventListener('click', handleLabelOutsideClick)
     closeLabelPopover()
     labelPopover.remove()
     host.replaceChildren()
@@ -865,14 +846,15 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 /** Places a fixed popover under (or above) a document range. Returns false if the range is gone. */
 function positionPopoverAtRange(editor: Editor, popover: HTMLElement, range: { from: number; to: number }): boolean {
   try {
+    const win = popover.ownerDocument.defaultView!
     const start = editor.view.coordsAtPos(range.from)
     const end = editor.view.coordsAtPos(range.to)
     const anchorX = (start.left + end.right) / 2
     const viewportPadding = 8
     const width = popover.offsetWidth
     const height = popover.offsetHeight
-    const left = Math.max(viewportPadding, Math.min(anchorX - width / 2, window.innerWidth - width - viewportPadding))
-    const fitsBelow = end.bottom + height + 14 <= window.innerHeight - viewportPadding
+    const left = Math.max(viewportPadding, Math.min(anchorX - width / 2, win.innerWidth - width - viewportPadding))
+    const fitsBelow = end.bottom + height + 14 <= win.innerHeight - viewportPadding
     const top = fitsBelow ? end.bottom + 12 : Math.max(viewportPadding, start.top - height - 12)
     popover.style.left = `${left}px`
     popover.style.top = `${top}px`
@@ -884,11 +866,11 @@ function positionPopoverAtRange(editor: Editor, popover: HTMLElement, range: { f
   }
 }
 
-function openLinkInNewTab(value: string): void {
+function openLinkInNewTab(win: Window, value: string): void {
   try {
-    const url = new URL(value.trim(), window.location.href)
+    const url = new URL(value.trim(), win.location.href)
     if (['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) {
-      window.open(url.href, '_blank', 'noopener,noreferrer')
+      win.open(url.href, '_blank', 'noopener,noreferrer')
     }
   } catch {
     // Ignore empty or malformed URLs.

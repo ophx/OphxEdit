@@ -1,4 +1,7 @@
 .ophx-editor-surface {
+  position: relative;
+  white-space: pre-wrap;
+  white-space: break-spaces;
   display: flow-root;
   min-height: 480px;
   padding: clamp(24px, 5vw, 64px) clamp(22px, 8vw, 100px);
@@ -6,8 +9,40 @@
   color: #24262d;
   background: #fff;
   font: 16px/1.75 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
   overflow-wrap: anywhere;
 }
+
+/* Keep editing behavior local, including when mounted inside a shadow root. */
+.ophx-editor-surface [contenteditable="false"] { white-space: normal; }
+.ophx-editor-surface [contenteditable="false"] [contenteditable="true"],
+.ophx-editor-surface pre { white-space: pre-wrap; }
+.ophx-editor-surface img.ProseMirror-separator {
+  display: inline !important;
+  border: 0 !important;
+  margin: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.ophx-editor-surface.ProseMirror-hideselection * { caret-color: transparent; }
+.ophx-editor-surface.ProseMirror-hideselection *::selection { background: transparent; }
+.ophx-editor-surface .ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  margin: 0;
+}
+.ophx-editor-surface.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+.ophx-editor-surface .ProseMirror-gapcursor::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  width: 20px;
+  border-top: 1px solid currentColor;
+  animation: ophx-cursor-blink 1.1s steps(2, start) infinite;
+}
+@keyframes ophx-cursor-blink { to { visibility: hidden; } }
 
 @media screen {
   .ophx-editor-surface section {

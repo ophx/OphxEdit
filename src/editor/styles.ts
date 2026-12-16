@@ -15,12 +15,8 @@ interface InstalledStyles {
 }
 
 const installed = new WeakMap<Document | ShadowRoot, InstalledStyles>()
-let baseSheet: CSSStyleSheet | null = null
-
-const supportsAdopted = () =>
-  typeof CSSStyleSheet !== 'undefined' &&
-  'replaceSync' in CSSStyleSheet.prototype &&
-  'adoptedStyleSheets' in Document.prototype
+// A constructed stylesheet can only be adopted inside the document that created it.
+const baseSheets = new WeakMap<Document, CSSStyleSheet>()
 
 /**
  * Installs the library stylesheet into a document or a shadow root. Idempotent: a repeated call for
@@ -36,31 +32,35 @@ export function installOphxStyles(
   const sheets: CSSStyleSheet[] = []
   const nodes: HTMLStyleElement[] = []
 
-  if (supportsAdopted()) {
+  const doc = 'head' in root ? root : root.ownerDocument
+  const Sheet = doc.defaultView?.CSSStyleSheet
+  if (Sheet?.prototype.replaceSync && 'adoptedStyleSheets' in root) {
+    let baseSheet = baseSheets.get(doc)
     if (!baseSheet) {
-      baseSheet = new CSSStyleSheet()
+      baseSheet = new Sheet()
+      baseSheets.set(doc, baseSheet)
       baseSheet.replaceSync(ophxStyles)
     }
     sheets.push(baseSheet)
     if (options.css) {
-      const extra = new CSSStyleSheet()
+      const extra = new Sheet()
       extra.replaceSync(options.css)
       sheets.push(extra)
     }
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...sheets]
   } else {
-    const documentNode = root.ownerDocument ?? document
-    const style = documentNode.createElement('style')
+    const style = doc.createElement('style')
     style.setAttribute('data-ophx', '')
     if (options.nonce) style.nonce = options.nonce
     style.textContent = options.css ? `${ophxStyles}\n${options.css}` : ophxStyles
-    const container: ParentNode = root instanceof Document ? root.head : root
+    const container: ParentNode = 'head' in root ? root.head : root
     container.append(style)
     nodes.push(style)
   }
 
   const dispose = () => {
-    if (supportsAdopted()) {
+    if (installed.get(root)?.dispose !== dispose) return
+    if (sheets.length) {
       root.adoptedStyleSheets = root.adoptedStyleSheets.filter((sheet) => !sheets.includes(sheet))
     }
     for (const node of nodes) node.remove()

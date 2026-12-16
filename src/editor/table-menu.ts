@@ -1,3 +1,4 @@
+import { scrollRoots } from './dom-scope.js'
 import type { PasteImages } from './image-paste.js'
 import { editFigureCaption } from './figure-caption.js'
 import { updateContents } from './toc-command.js'
@@ -348,11 +349,13 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const outside = (event: Event) => { if (!event.composedPath().includes(menu)) close() }
     doc.addEventListener('pointerdown', outside, { capture: true, signal })
     doc.addEventListener('contextmenu', outside, { capture: true, signal })
-    doc.addEventListener('scroll', outside, { capture: true, signal })
+    for (const tree of scrollRoots(root)) tree.addEventListener('scroll', outside, { capture: true, signal })
     win.addEventListener('resize', position, { signal })
     win.addEventListener('blur', close, { signal })
     doc.addEventListener('keydown', event => {
-      const focused = event.composedPath()[0]
+      const path = event.composedPath()
+      if (!path.includes(root) && !path.includes(menu)) return close()
+      const focused = path[0]
       if (focused instanceof HTMLButtonElement && menu.contains(focused) && focused.matches('[role="menuitemradio"]') &&
           (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
         event.preventDefault()

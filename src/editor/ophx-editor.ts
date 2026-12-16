@@ -1,3 +1,4 @@
+import { defaultPopoverContainer } from './dom-scope.js'
 import { normalizeClipboardHTML } from './clipboard-html.js'
 import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
 import { imageFiles, mountImageDrop, pasteImages } from './image-paste.js'
@@ -160,13 +161,6 @@ function resolveElement(target: HTMLElement | string, option: string): HTMLEleme
   return element
 }
 
-/** Shadow root when the container lives inside one, otherwise the document body. */
-function defaultPopoverContainer(element: HTMLElement): ShadowRoot | HTMLElement {
-  const root = element.getRootNode()
-  const Shadow = element.ownerDocument.defaultView?.ShadowRoot
-  return Shadow && root instanceof Shadow ? root : element.ownerDocument.body
-}
-
 /** A framework-neutral Tiptap editor wrapper. UI is intentionally optional. */
 export class OphxEditor {
   readonly editor: Editor
@@ -253,6 +247,7 @@ export class OphxEditor {
         error instanceof Error ? error.message : String(error)), dropPos)
     this.editor = new Editor({
       element: editorElement,
+      injectCSS: false,
       content: typeof options.content === 'string' ? prepareContent(options.content) : options.content ?? '<p></p>',
       editable: initialMode !== 'view',
       extensions: [

@@ -1,3 +1,4 @@
+import { scrollRoots } from './dom-scope.js'
 import type { OphxLocale } from './i18n.js'
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
@@ -165,7 +166,7 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
       root.addEventListener('blur', close, { signal })
       root.addEventListener('ophx:editablechange', close, { signal })
       win.addEventListener('resize', position, { signal })
-      doc.addEventListener('scroll', position, { capture: true, signal })
+      for (const tree of scrollRoots(root)) tree.addEventListener('scroll', position, { capture: true, signal })
       doc.addEventListener('pointerdown', event => {
         if (!event.composedPath().includes(list)) close()
       }, { capture: true, signal })
