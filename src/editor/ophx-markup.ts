@@ -77,7 +77,7 @@ export function validateTextMarkup(document: Document, strict: boolean): void {
     const code = pre.firstElementChild
     if (!code) continue
     if (code.localName !== 'code' || pre.childElementCount !== 1 || code.childElementCount ||
-        Array.from(pre.childNodes).some(child => child.nodeType === 3 && child.textContent?.trim())) {
+        Array.from(pre.childNodes).some(child => child.nodeType === 3 && child.textContent?.length)) {
       throw new Error('OPHX: в <pre> допускается только текст или один <code> с текстом')
     }
   }

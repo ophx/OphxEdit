@@ -103,7 +103,10 @@ it('preserves quote sources and change metadata', async () => {
   expect(doc.querySelector('ins[cite="new"]')?.getAttribute('datetime')).toBe('2026-01-02')
 })
 
-it.each(['<p><code class="other">x</code></p>', '<pre><strong>x</strong></pre>', '<pre>x<code>y</code></pre>', '<p><abbr>AB</abbr></p>'])(
+it.each([
+  '<pre>  <code>x</code></pre>', '<pre><code>x</code> </pre>', '<pre>\n<code>x</code></pre>',
+  '<pre><code>x</code>\t</pre>', '<pre><code><strong>x</strong></code></pre>',
+  '<p><code class="other">x</code></p>', '<pre><strong>x</strong></pre>', '<pre>x<code>y</code></pre>', '<p><abbr>AB</abbr></p>'])(
   'rejects markup that would lose structure: %s', async html => {
     const zip = await createZip([
       { name: 'mimetype', content: 'application/vnd.ophx', method: 'STORE' },
@@ -347,4 +350,16 @@ it('toggles joined lines back to text without moving to the following paragraph'
   expect(button.getAttribute('aria-pressed')).toBe('true')
   button.click()
   expect(editor.getHTML()).toBe('<p>A<br>B</p><p>After</p>')
+})
+
+it.each(['\nabc', '\n\n  abc\n', '\n', '\n  ', '\n\n\n'])('preserves initial code line breaks through repeated saves: %j', async text => {
+  const editor = create('<pre></pre><pre><code class="language-js"></code></pre>')
+  const tr = editor.state.tr.insertText(text, 3).insertText(text, 1)
+  editor.view.dispatch(tr)
+  for (let i = 0; i < 2; i++) {
+    await instance.loadOphx(await instance.saveOphx(options))
+    expect(editor.state.doc.child(0).textContent).toBe(text)
+    expect(editor.state.doc.child(1).textContent).toBe(text)
+    expect(editor.state.doc.child(1).attrs.language).toBe('js')
+  }
 })

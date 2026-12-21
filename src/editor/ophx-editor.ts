@@ -150,8 +150,13 @@ export type OphxEventHandler<K extends OphxEventName> = (payload: OphxEventMap[K
 export type Unsubscribe = () => void
 
 function prepareContent(html: string) {
-  // Close the group before a following body paragraph can be parsed as a subtitle.
-  return protectGlossaryCaptions(html).replace(/^(\s*)(<h1\b[^>]*>[\s\S]*?<\/h1\s*>)/i, '$1<hgroup>$2</hgroup>')
+  // Tiptap removes standalone LF whitespace nodes before parsing. Use CR
+  // references for the initial run, which ProseMirror normalizes back to LF.
+  return protectGlossaryCaptions(html)
+    .replace(/(<pre\s*>(?:<code\b[^>]*>)?)([\r\n]+)/gi,
+      (_, tag, lines: string) => tag + lines.replace(/\r\n?|\n/g, '&#13;'))
+    // Close the group before a following body paragraph can be parsed as a subtitle.
+    .replace(/^(\s*)(<h1\b[^>]*>[\s\S]*?<\/h1\s*>)/i, '$1<hgroup>$2</hgroup>')
 }
 
 function resolveElement(target: HTMLElement | string, option: string): HTMLElement {
