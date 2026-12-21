@@ -410,6 +410,41 @@ it('wraps a heading through its subsections, stopping at an existing peer sectio
   expect(editor.state.doc.child(1).type.name).toBe('ophxSection')
 })
 
+it('counts OPHX 0.4.7 headings after disabling numbering on two introductory sections', async () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const panel = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, panel, content: '<p></p>' })
+  const css = `:root { --numbered: 1 }
+    section[data-autonumbers="false"] { --numbered: 0 }
+    section[data-autonumbers="true"] { --numbered: 1 }
+    body { counter-reset: chapter }
+    h2 { counter-increment: chapter var(--numbered); counter-reset: part }
+    h3 { counter-increment: part var(--numbered) }
+    h2::before { content: counter(chapter) ". " }
+    h3::before { content: counter(chapter) "." counter(part) " " }`
+  instance.setContent('<p>Start</p><section><h2>Аннотация</h2></section>' +
+    '<section><h2>Копирайт</h2></section><h2>Введение</h2><h3>Цели</h3><h2>Термины</h2><h3>Определения</h3>',
+    { styles: { 'default.css': css } })
+  const numbers = (root: HTMLElement) => Array.from(root.querySelectorAll('[data-heading-number]'),
+    node => node.getAttribute('data-heading-number'))
+  expect(numbers(editor.view.dom)).toEqual(['1.', '2.', '3.', '3.1', '4.', '4.1'])
+  for (const index of [0, 1]) {
+    openHeading(index)
+    button('autonumbers').click()
+  }
+  editor.commands.setTextSelection(1)
+  toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  function check() {
+    const expected = ['1.', '1.1', '2.', '2.1']
+    expect(numbers(editor.view.dom)).toEqual(expected)
+    expect(numbers(panel)).toEqual(expected)
+    expect(tocLabels(editor.view.dom)).toEqual([null, null, ...expected])
+  }
+  check()
+  await instance.loadOphx(await instance.saveOphx())
+  check()
+})
+
 it('keeps excluded annotation and copyright sections navigable and starts numbering at the introduction', async () => {
   const toolbar = document.body.appendChild(document.createElement('div'))
   const panel = document.body.appendChild(document.createElement('div'))

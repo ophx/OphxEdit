@@ -41,7 +41,12 @@ export function parseHeadingCounters(css: string): HeadingCounters | null {
       const target = rules[level] ??= {}
       for (const key of ['reset', 'increment', 'set'] as const) {
         const value = style.getPropertyValue('counter-' + key)
-        if (value) target[key] = operations(value, key === 'increment' ? 1 : 0)
+        if (!value) continue
+        // OPHX 0.4.7 uses --numbered as a section switch. headingNumbers
+        // already skips disabled sections, so every remaining step is one.
+        target[key] = key === 'increment'
+          ? operations(value.replace(/\svar\(\s*--numbered\s*\)(?=\s|$)/g, ' 1'), 1)
+          : operations(value, 0)
       }
       if (!match?.[2]) continue
       const content = style.getPropertyValue('content')
