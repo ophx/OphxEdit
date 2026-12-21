@@ -434,7 +434,7 @@ it('creates a standalone glossary from the blank line menu without a toolbar', (
   openEmptyLine()
   button('glossary').click()
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
-  expect(editor.getHTML()).toContain('<p></p><dl><dt></dt><dd></dd></dl><p>After</p>')
+  expect(editor.getHTML()).toContain('<p>Before</p><dl><dt></dt><dd></dd></dl><p>After</p>')
 })
 
 it('inserts standalone contents from a blank line without a toolbar or headings', () => {

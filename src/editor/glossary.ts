@@ -36,11 +36,16 @@ export function insertGlossary(editor: Editor) {
   const { state } = editor
   if (!canEditStructure(editor) || editor.isActive('ophxGlossary')) return false
   const { $from } = state.selection
-  // Insert after the top-level block, keeping the paragraph or section intact.
-  const at = $from.depth ? $from.after(1) : state.doc.content.size
+  // Keep compound blocks (lists, tables, title groups) intact within the nearest section.
+  let depth = $from.depth
+  while (depth > 1 && $from.node(depth - 1).type.name !== 'ophxSection') depth--
+  const paragraph = state.selection.empty && depth === $from.depth && $from.parent.type === state.schema.nodes.paragraph
+  const at = paragraph && $from.parentOffset === 0 ? $from.before()
+    : depth ? $from.after(depth) : state.doc.content.size
+  const end = paragraph && !$from.parent.content.size ? $from.after() : at
   const { ophxGlossary, ophxTerm, ophxDefinition } = state.schema.nodes
   const list = ophxGlossary.create(null, [ophxTerm.create(), ophxDefinition.create()])
-  const tr = closeHistory(state.tr).insert(at, list)
+  const tr = closeHistory(state.tr).replaceWith(at, end, list)
   return move(editor, tr, at + 2)
 }
 

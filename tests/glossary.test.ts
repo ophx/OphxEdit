@@ -132,15 +132,15 @@ it('rejects incomplete glossary headers', async () => {
   await expect(importOphx(file)).rejects.toThrow(/dt/)
 })
 
-it('inserts another standalone glossary after the current block and focuses its first term', async () => {
+it('inserts another glossary inside the current section and focuses its first term', async () => {
   const editor = create('<dl><dt>A</dt><dd>First</dd></dl><section><p>Second</p></section><p>Last</p>')
   const book = document.querySelector<HTMLButtonElement>('[data-action="glossary"]')!
   const before = editor.getHTML()
-  editor.commands.setTextSelection(editor.view.posAtDOM(editor.view.dom.querySelector('section p')!, 2))
+  editor.commands.setTextSelection(editor.view.posAtDOM(editor.view.dom.querySelector('section p')!.firstChild!, 2))
   book.click()
-  expect(editor.state.doc.child(2).type.name).toBe('ophxGlossary')
-  expect(editor.state.doc.child(2).childCount).toBe(2)
-  expect(editor.state.selection.$from.index(0)).toBe(2)
+  expect(editor.state.doc.child(1).child(1).type.name).toBe('ophxGlossary')
+  expect(editor.state.doc.child(1).child(1).childCount).toBe(2)
+  expect(editor.state.selection.$from.index(0)).toBe(1)
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
   expect(book.disabled).toBe(true)
   expect(editor.view.dom.querySelectorAll('dl')).toHaveLength(2)
@@ -149,7 +149,7 @@ it('inserts another standalone glossary after the current block and focuses its 
   editor.commands.redo()
   const saved = await importOphx(await instance.saveOphx())
   expect(saved.html).not.toContain('data-glossary-hint')
-  expect(saved.html).toContain('</section><dl><dt></dt><dd></dd></dl><p>Last</p>')
+  expect(saved.html).toContain('<p>Second</p><dl><dt></dt><dd></dd></dl></section><p>Last</p>')
 })
 
 it('shows localized hints only for empty glossary fields', () => {
@@ -246,4 +246,30 @@ it('tabs through headers and values, skipping the caption and creating a final r
     expect(editor.state.selection.$from.parent.textContent).toBe(text)
   }
   expect(tab(true)).toBe(false)
+})
+
+it.each([
+  [0, '<dl><dt></dt><dd></dd></dl><p><strong>AB</strong></p>'],
+  [1, '<p><strong>AB</strong></p><dl><dt></dt><dd></dd></dl>'],
+  [2, '<p><strong>AB</strong></p><dl><dt></dt><dd></dd></dl>'],
+] as const)('inserts around a formatted paragraph at offset %i without splitting it', (offset, expected) => {
+  const editor = create('<p><strong>AB</strong></p><p>Next</p>')
+  editor.commands.setTextSelection(1 + offset)
+  const book = document.querySelector<HTMLButtonElement>('[data-action="glossary"]')!
+  book.click()
+  book.click()
+  expect(editor.getHTML()).toBe(expected + '<p>Next</p>')
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
+  instance.undo()
+  expect(editor.getHTML()).toBe('<p><strong>AB</strong></p><p>Next</p>')
+})
+
+it('replaces only the blank paragraph in the innermost section', async () => {
+  const editor = create('<section><p>A</p><section><p></p><p>B</p></section></section><p>C</p>')
+  editor.commands.setTextSelection(editor.view.posAtDOM(editor.view.dom.querySelector('section section p')!, 0))
+  buttons()[0].click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
+  editor.commands.insertContent('OPHX')
+  await instance.loadOphx(await instance.saveOphx())
+  expect(editor.getHTML()).toContain('<section><p>A</p><section><dl><dt>OPHX</dt><dd></dd></dl><p>B</p></section></section>')
 })
