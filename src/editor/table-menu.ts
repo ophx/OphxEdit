@@ -12,13 +12,13 @@ import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables'
 import { canEditStructure } from './extensions.js'
 import { format, type OphxLocale } from './i18n.js'
 import { insertionActions } from './toolbar.js'
-import { headerState } from './table-header.js'
+import { headerState, toggleTableHeader } from './table-header.js'
 import { clipboardHasContent, runClipboardAction, type ClipboardAction } from './table-clipboard.js'
 
 type MenuKind = 'image' | 'table' | 'text' | 'insert' | 'heading' | 'glossary'
 
 type TableAction = 'addRowBefore' | 'addRowAfter' | 'deleteRow' | 'addColumnBefore' |
-  'addColumnAfter' | 'deleteColumn' | 'deleteTable' | 'toggleHeaderRow' | 'mergeCells' | 'splitCell'
+  'addColumnAfter' | 'deleteColumn' | 'deleteTable' | 'mergeCells' | 'splitCell'
 
 function selectTarget(editor: Editor, cell: Element, event: MouseEvent) {
   const { state, view } = editor
@@ -288,14 +288,17 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     }
   }
 
-  function appendTableActions() {
+  function appendTableActions(targetRow?: number) {
     const rect = selectedRect(editor.state)
     const rows = rect.bottom - rect.top
     const columns = rect.right - rect.left
     const count = (label: string, n: number) => n > 1 ? label + ' × ' + n : label
-    const header = headerState(editor.state)!
+    const header = headerState(editor.state, targetRow)!
     menu.append(doc.createElement('hr'))
-    item('toggleHeaderRow', t.headerRow, header.available, header.enabled)
+    command('toggleHeaderRow', t.headerRow, header.available, () => {
+      dismiss()
+      editor.commands.command(toggleTableHeader(header.index))
+    }, header.enabled)
     item('tableCaption', t.tableCaption!, true)
     submenu(t.cellsGroup!,
       item('mergeCells', t.mergeCells!, editor.can().mergeCells()),
@@ -311,7 +314,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       item('deleteTable', t.deleteTable!, editor.can().deleteTable()))
   }
 
-  function open(x: number, y: number, keyboard: boolean, kind: MenuKind) {
+  function open(x: number, y: number, keyboard: boolean, kind: MenuKind, targetRow?: number) {
     close()
     menu.dataset.kind = kind
     const labels = { image: t.image, glossary: locale.panel.glossary, insert: t.insertGroup, table: t.tableActions, heading: t.section, text: t.textActions }
@@ -332,7 +335,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     })
     if (kind === 'image' && state.selection instanceof NodeSelection) appendImageActions(state.selection)
     if (kind === 'glossary') appendGlossaryActions()
-    if (kind === 'table') appendTableActions()
+    if (kind === 'table') appendTableActions(targetRow)
     if (kind === 'heading') appendSectionActions()
 
     container.append(menu)
@@ -438,7 +441,10 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     } else if (hasSelectedText(event)) kind = 'text'
     else return
     event.preventDefault()
-    open(event.clientX, event.clientY, false, kind)
+    // A right click inside a multi-row selection keeps the selection for merge/delete.
+    const targetRow = kind === 'table' && cell
+      ? editor.state.doc.resolve(editor.view.posAtDOM(cell, 0) - 1).index(-1) : undefined
+    open(event.clientX, event.clientY, false, kind, targetRow)
   }
   function keyboard(event: KeyboardEvent) {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return

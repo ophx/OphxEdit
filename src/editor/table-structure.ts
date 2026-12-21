@@ -6,7 +6,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { renderColumns } from './table-resize.js'
 import { portableWidth } from './table-markup.js'
 import type { Attributes } from '@tiptap/core'
-import { headerRowCount, toggleFirstHeader } from './table-header.js'
+import { headerRowCount, toggleTableHeader } from './table-header.js'
 import { changeTableCells } from './table-cells.js'
 import { mergeAttributes } from '@tiptap/core'
 import { Table, TableCell, TableHeader, TableRow, TableView } from '@tiptap/extension-table'
@@ -143,7 +143,7 @@ export const OphxTable = Table.extend({
       deleteRow: () => deleteTableRange('row', parent.deleteRow!()),
       deleteColumn: () => deleteTableRange('column', parent.deleteColumn!()),
       deleteTable: () => deleteTableRange('table', parent.deleteTable!()),
-      toggleHeaderRow: () => toggleFirstHeader,
+      toggleHeaderRow: () => toggleTableHeader(),
       mergeCells: () => changeTableCells('merge'),
       splitCell: () => changeTableCells('split'),
       mergeOrSplit: () => props => changeTableCells('merge')(props) || changeTableCells('split')(props),

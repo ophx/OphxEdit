@@ -4,11 +4,14 @@ import { OphxEditor } from '../src/editor/ophx-editor.js'
 let instance: OphxEditor
 afterEach(() => instance.destroy())
 
-function setup(bounds = [0, 240, 500, 1000], tableWidth = '') {
+function setup(
+  bounds = [0, 240, 500, 1000], tableWidth = '',
+  body = '<td colwidth="180pt">A</td><td width="26%">B</td><td width="50%">C</td>',
+) {
   instance = new OphxEditor({
     element: document.createElement('div'), editableStorageKey: null,
-    content: '<table' + tableWidth + '><thead><tr><th colspan="2">AB</th><th>C</th></tr></thead>' +
-      '<tbody><tr><td colwidth="180pt">A</td><td width="26%">B</td><td width="50%">C</td></tr></tbody></table>',
+    content: '<table' + tableWidth + '><thead><tr><th colspan="' + (bounds.length - 2) + '">AB</th><th>C</th></tr></thead>' +
+      '<tbody><tr>' + body + '</tr></tbody></table>',
   })
   const root = instance.editor.view.dom
   const cols = Array.from(root.querySelectorAll('col'))
@@ -160,4 +163,33 @@ it('limits the outer edge to the available space and cancels without changing th
   expect(instance.getHTML()).toBe(before)
   expect(instance.editor.view.dom.querySelector('table')!.style.width).toBe('')
   expect(widths()).toEqual(['240px', '26%', '50%'])
+})
+
+it('preserves both outside columns despite pixel rounding on a narrow percentage grid', async () => {
+  const mouse = setup([0, 100, 301, 602, 1003], ' width="65%"',
+    '<td width="10%">A</td><td width="20%">B</td><td width="30%">C</td><td width="40%">D</td>')
+  const before = instance.getHTML()
+  expect(mouse('mousedown', 300, 1)).toBe(true)
+  mouse('mousemove', 350)
+  expect(widths()[0]).toBe('10%')
+  expect(widths()[3]).toBe('40%')
+  expect(widths().slice(1, 3).map(parseFloat).reduce((a, b) => a + b)).toBeCloseTo(50)
+  expect(instance.getHTML()).toBe(before)
+  mouse('mouseup', 400)
+  const archive = await instance.saveOphx()
+  instance.undo()
+  expect(instance.getHTML()).toBe(before)
+  await instance.loadOphx(archive)
+  expect(widths()).toEqual(['10%', '30%', '20%', '40%'])
+  expect(instance.editor.view.dom.querySelector('table')!.style.width).toBe('65%')
+})
+
+it('does not rewrite rounded percentage widths when dragging back to the starting point', () => {
+  const mouse = setup([0, 201, 502, 1003], '', '<td width="20%">A</td><td width="30%">B</td><td width="50%">C</td>')
+  const before = instance.editor.state.doc
+  mouse('mousedown', 201)
+  mouse('mousemove', 260)
+  mouse('mouseup', 201)
+  expect(widths()).toEqual(['20%', '30%', '50%'])
+  expect(instance.editor.state.doc).toBe(before)
 })

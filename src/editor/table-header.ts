@@ -5,43 +5,57 @@ import type { EditorState } from '@tiptap/pm/state'
 import { isInTable, selectedRect } from '@tiptap/pm/tables'
 import { canEditStructure } from './extensions.js'
 
-// Keep at least one body row. Infer headers only for newly inserted Tiptap tables.
-// Imported tbody rows may legitimately contain th cells used as row labels.
-export function headerRowCount(table: ModelNode): number {
+function allHeaders(row: ModelNode) {
+  return row.childCount > 0 && row.content.content.every(cell => cell.type.name === 'tableHeader')
+}
+
+// Preserve imported row groups until the user changes a header. Never split
+// a rowspan between groups, and leave at least one row in the required tbody.
+export function headerRowCount(table: ModelNode, change?: { index: number; enabled: boolean }): number {
   let count = 0
-  while (count < table.childCount - 1) {
-    const row = table.child(count)
-    const header = row.attrs.inHead ?? (count === 0 && row.childCount > 0 &&
-      row.content.content.every(cell => cell.type.name === 'tableHeader'))
+  let spanEnd = 0
+  for (let i = 0; i < table.childCount - 1; i++) {
+    const row = table.child(i)
+    const header = change
+      ? (i === change.index ? change.enabled : row.attrs.inHead || allHeaders(row))
+      : (row.attrs.inHead ?? (i === 0 && allHeaders(row)))
     if (!header) break
-    count++
+    row.forEach(cell => { spanEnd = Math.max(spanEnd, i + cell.attrs.rowspan) })
+    if (spanEnd <= i + 1) count = i + 1
   }
   return count
 }
 
-export function headerState(state: EditorState) {
+export function headerState(state: EditorState, targetRow?: number) {
   if (!isInTable(state)) return null
-  const { table, tableStart } = selectedRect(state)
-  const count = headerRowCount(table)
-  const first = table.firstChild!
-  const available = table.childCount > 1 && count <= 1 &&
-    first.content.content.every(cell => cell.attrs.rowspan === 1)
-  return { first, tableStart, enabled: count > 0, available }
+  const { table, tableStart, top } = selectedRect(state)
+  const index = targetRow ?? top
+  const row = table.maybeChild(index)
+  if (!row) return null
+  const enabled = index < headerRowCount(table) || allHeaders(row)
+  return { table, tableStart, index, enabled, available: row.childCount > 0 }
 }
 
-export const toggleFirstHeader: Command = ({ state, editor, tr, dispatch }) => {
-  if (!canEditStructure(editor)) return false
-  const header = headerState(state)
-  if (!header?.available) return false
-  if (!dispatch) return true
-  const { first, enabled, tableStart } = header
-  const type = enabled ? state.schema.nodes.tableCell : state.schema.nodes.tableHeader
-  closeHistory(tr)
-  tr.setNodeAttribute(tableStart, 'inHead', !enabled)
-  first.forEach((cell, offset) => {
-    if (cell.type !== type) tr.setNodeMarkup(tableStart + 1 + offset, type, cell.attrs, cell.marks)
-  })
-  return true
+export function toggleTableHeader(targetRow?: number): Command {
+  return ({ state, editor, tr, dispatch }) => {
+    if (!canEditStructure(editor)) return false
+    const header = headerState(state, targetRow)
+    if (!header?.available) return false
+    if (!dispatch) return true
+    const { table, tableStart, index, enabled } = header
+    const type = enabled ? state.schema.nodes.tableCell : state.schema.nodes.tableHeader
+    const count = headerRowCount(table, { index, enabled: !enabled })
+    closeHistory(tr)
+    table.forEach((row, offset, i) => {
+      const pos = tableStart + offset
+      if (row.attrs.inHead !== (i < count)) tr.setNodeAttribute(pos, 'inHead', i < count)
+      if (i !== index) return
+      row.forEach((cell, cellOffset) => {
+        if (cell.type !== type) tr.setNodeMarkup(pos + 1 + cellOffset, type, cell.attrs, cell.marks)
+      })
+    })
+    return true
+  }
 }
 
 // Live tables have one editable tbody for ProseMirror. Print the serialized version

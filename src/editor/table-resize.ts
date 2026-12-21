@@ -116,11 +116,15 @@ export function mountTableResize(editor: Editor) {
     const total = pixels.reduce((a, b) => a + b, 0)
     if (!total) return
     const percent = (px: number) => Number((px * 100 / total).toFixed(4))
-    const widths = pixels.map(percent)
     const outer = index === -1
     // Retain exact percentage grids. Only pixel and implicit widths need conversion.
-    const proportional = outer && cols.every(col => col.style.width.endsWith('%')) &&
+    const proportional = cols.every(col => col.style.width.endsWith('%')) &&
       Math.abs(cols.reduce((sum, col) => sum + parseFloat(col.style.width), 0) - 100) < 0.01
+    // A rendered pixel grid may be rounded. Preserve authored percentages
+    // and transfer only the pointer delta between the two adjacent columns.
+    const widths = proportional ? cols.map(col => parseFloat(col.style.width)) : pixels.map(percent)
+    const originalLeft = widths[index]
+    const originalRight = widths[index + 1]
     const left = outer ? 0 : pixels[index]
     const pair = outer ? 0 : left + pixels[index + 1]
     const available = table.parentElement!.clientWidth
@@ -147,11 +151,13 @@ export function mountTableResize(editor: Editor) {
         if (proportional) return
       } else {
         const next = delta ? Math.max(min, Math.min(pair - min, left + delta)) : left
-        widths[index] = percent(next)
-        widths[index + 1] = percent(pair - next)
+        const shift = percent(next - left)
+        widths[index] = shift ? Number((originalLeft + shift).toFixed(4)) : originalLeft
+        widths[index + 1] = shift ? Number((originalRight - shift).toFixed(4)) : originalRight
       }
       table.classList.add('ophx-sized-grid')
       cols.forEach((col, i) => {
+        if (proportional && i !== index && i !== index + 1) return
         const width = widths[i] + '%'
         if (col.style.width !== width) col.style.width = width
       })
@@ -166,8 +172,8 @@ export function mountTableResize(editor: Editor) {
         const value = Math.max(1, Math.round(size * 100 / available)) + '%'
         if (size === initial || value === node.attrs.width) return
         tr.setNodeAttribute(pos, 'width', value)
-      } else if (percent(left) === widths[index]) return
-      if (!proportional) applyColumnWidths(tr, node, pos, widths)
+      } else if (originalLeft === widths[index]) return
+      if (!outer || !proportional) applyColumnWidths(tr, node, pos, widths)
       editor.view.dispatch(tr)
     }, { signal })
     win.addEventListener('keydown', e => { if (e.key === 'Escape') cancel?.() }, { signal })
