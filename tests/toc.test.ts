@@ -224,3 +224,77 @@ it('normalizes legacy contents HTML to a single unnumbered section', () => {
   expect(root.querySelectorAll('section > ul[data-type]')).toHaveLength(3)
   expect(root.querySelector('section [data-heading-number]')).toBeNull()
 })
+
+it('inserts after the current paragraph inside the innermost section and refreshes there', async () => {
+  const root = create('<section><h2>A</h2><section><h3>B</h3><p>First</p><p>Last</p></section></section>')
+  const editor = instance.editor
+  editor.commands.setTextSelection(11)
+  expect(editor.state.selection.$from.parent.textContent).toBe('First')
+  const insert = document.querySelector<HTMLButtonElement>('[data-action="toc"]')!
+  insert.click()
+  const check = () => {
+    expect(root.querySelectorAll('section[data-type="toc"]')).toHaveLength(1)
+    expect(root.querySelector('section > section > p + section[data-type="toc"] + p')?.textContent).toBe('Last')
+    expect(root.querySelector('p')?.textContent).toBe('First')
+  }
+  check()
+  editor.commands.setTextSelection(2)
+  insert.click()
+  check()
+  expect(editor.state.selection.$from.parent.textContent).toBe('Оглавление')
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  check()
+})
+
+it('keeps only the first outline on creation, insertion and archive import, preserving notes', async () => {
+  const extra = contents.replace('Оглавление', 'Копия').replace('</section>', '<p>Заметка</p></section>')
+  const source = contents + '<h2>Раздел</h2>' + extra + contents
+  const root = create(source)
+  function check() {
+    expect(root.querySelectorAll('section[data-type="toc"]')).toHaveLength(1)
+    expect(root.querySelector('section h2')?.textContent).toBe('Оглавление')
+    expect(root.querySelector('h2 + p')?.textContent).toBe('Заметка')
+    expect(root.querySelectorAll('ul[data-type]')).toHaveLength(3)
+  }
+  check()
+  instance.editor.commands.insertContentAt(instance.editor.state.doc.content.size, contents)
+  check()
+  await instance.loadOphx(await exportOphx(source, { specVersion: '0.4.7' }))
+  check()
+  await instance.loadOphx(await instance.saveOphx())
+  check()
+})
+
+it('removes the entire contents section when its visible text is deleted and restores it on undo', () => {
+  const root = create('<p>Before</p>' + contents + '<p>After</p>')
+  const editor = instance.editor
+  const before = editor.getHTML()
+  const title = root.querySelector('h2 .ophx-heading__content')!
+  const last = root.querySelector('a[href="#scheme"]')!
+  editor.commands.setTextSelection({
+    from: editor.view.posAtDOM(title, 0),
+    to: editor.view.posAtDOM(last, last.childNodes.length),
+  })
+  editor.commands.deleteSelection()
+  expect(editor.getHTML()).toBe('<p>Before</p><p>After</p>')
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('keeps the outline when only the title is deleted', () => {
+  const root = create(contents)
+  const editor = instance.editor
+  editor.commands.setTextSelection({ from: 2, to: 2 + 'Оглавление'.length })
+  editor.commands.deleteSelection()
+  expect(root.querySelectorAll('section[data-type="toc"] > ul')).toHaveLength(3)
+})
+
+it('leaves an editable paragraph after clearing a sole contents title', () => {
+  create('<section data-type="toc"><h2>Оглавление</h2></section>')
+  const editor = instance.editor
+  editor.commands.setTextSelection({ from: 2, to: 2 + 'Оглавление'.length })
+  editor.commands.deleteSelection()
+  expect(editor.getHTML()).toBe('<p></p>')
+  editor.commands.insertContent('Текст')
+  expect(editor.getHTML()).toBe('<p>Текст</p>')
+})

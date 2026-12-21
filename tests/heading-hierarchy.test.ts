@@ -169,8 +169,9 @@ it('promotes 1.1 to 2 and restores the nested level, caret and contents links', 
   document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   const root = editor.view.dom
   const links = () => Array.from(root.querySelectorAll('section[data-type="toc"] a'), a => a.getAttribute('data-toc-number'))
-  editor.commands.setTextSelection(9)
-  const id = root.querySelector('section:first-child h3')!.id
+  const child = root.querySelector('section:first-child > h3')!
+  editor.commands.setTextSelection(editor.view.posAtDOM(child, 0) + 1)
+  const id = child.id
   expect(links()).toEqual(['1.', '1.1'])
   expect(arrow('outdent').disabled).toBe(false)
   arrow('outdent').click()

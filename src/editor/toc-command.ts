@@ -107,7 +107,12 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
   }
 
   const section = schema.nodes.ophxSection.createChecked(current?.attrs ?? { dataType: 'toc' }, blocks)
-  const at = existing ?? (selection.$from.depth ? selection.$from.after(1) : doc.content.size)
+  // Keep the current paragraph intact and stay inside the nearest section.
+  // For a list, table or title group, insert after the enclosing block.
+  const { $from } = selection
+  let depth = $from.depth
+  while (depth > 0 && $from.node(depth).type !== schema.nodes.ophxSection) depth--
+  const at = existing ?? (depth === $from.depth ? $from.pos : $from.after(depth + 1))
   if (!current) tr.insert(at, section)
   else if (!current.eq(section)) tr.replaceWith(at + 1, at + current.nodeSize - 1, blocks)
   return at

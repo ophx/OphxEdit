@@ -7,7 +7,7 @@ import { tocNumbering } from './toc-numbering.js'
 import { focusSection } from './section-focus.js'
 import { navigateToId } from './navigation.js'
 import { anchorId } from './link-caption.js'
-import { tocNodes } from './toc.js'
+import { normalizeContents, tocNodes } from './toc.js'
 import { closeHistory, history } from '@tiptap/pm/history'
 import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
@@ -358,6 +358,8 @@ export class OphxEditor {
       // Passing `onUpdate: undefined` would replace Tiptap's default handler and crash on the first edit.
       ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     })
+    const normalized = normalizeContents(this.editor.state)
+    if (normalized) this.editor.view.dispatch(normalized.setMeta('addToHistory', false).setMeta('preventUpdate', true))
     this.unmountTableResize = mountTableResize(this.editor)
     this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
