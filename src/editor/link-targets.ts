@@ -2,7 +2,7 @@ import { captionInfo } from './caption-numbering.js'
 import type { Node } from '@tiptap/pm/model'
 import type { OphxLocale } from './i18n.js'
 
-const kinds = ['section', 'table', 'figure'] as const
+const kinds = ['section', 'table', 'figure', 'glossary'] as const
 type Kind = typeof kinds[number]
 export interface LinkTarget {
   kind: Kind
@@ -20,14 +20,14 @@ function collectTargets(doc: Node, t: OphxLocale['toolbar']) {
   const targets: LinkTarget[] = []
   const used = new Set<string>()
   const claimed = new Set<string>()
-  const counts = { section: 0, table: 0, figure: 0 }
+  const counts = { section: 0, table: 0, figure: 0, glossary: 0 }
   doc.descendants(node => {
     if (node.attrs.id) used.add(node.attrs.id)
   })
   doc.descendants((node, pos) => {
     const name = node.type.name
     const kind = name === 'heading' ? 'section' : name === 'ophxFigure' ? 'figure'
-      : name === 'table' || name === 'ophxGlossary' ? 'table' : null
+      : name === 'table' ? 'table' : name === 'ophxGlossary' ? 'glossary' : null
     if (name === 'ophxGlossary' && !captionInfo(node)) return
     if (!kind) return
     const number = ++counts[kind]
@@ -57,7 +57,7 @@ export function createLinkTargets(host: HTMLElement, t: OphxLocale['toolbar'], c
   results.className = 'ophx-link-targets__results'
   let targets: LinkTarget[] = []
   let active: Kind = 'section'
-  const labels = { section: t.linkSections!, table: t.linkTables!, figure: t.linkFigures! }
+  const labels = { section: t.linkSections!, table: t.linkTables!, figure: t.linkFigures!, glossary: t.linkGlossaries! }
   function render() {
     const query = search.value.trim().toLowerCase()
     results.replaceChildren()

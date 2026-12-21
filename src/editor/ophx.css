@@ -1028,7 +1028,7 @@
   text-align: center;
 }
 .ophx-table-menu button[role="menuitemcheckbox"][aria-checked="true"]::before { content: "✓"; background: #1e88c4; color: white; }
-.ophx-table-menu button[data-command="deleteTable"] { color: #ad3636; }
+.ophx-table-menu button:is([data-command="deleteTable"], [data-command="deleteGlossaryList"]) { color: #ad3636; }
 .ophx-table-menu button:disabled { color: #939eac; cursor: default; }
 .ophx-table-menu button:is(:enabled:hover, :focus-visible, [aria-expanded="true"]) { background: #e0f3ff; outline: none; }
 .ophx-table-menu__image-label {
@@ -1118,20 +1118,24 @@
 }
 .ophx-panel__numbering select:disabled { background: #f5f7fa; color: #717d8c; cursor: default; }
 .ophx-editor-surface[lang="ru"][data-caption-style="none"],
-.ophx-editor-surface[data-caption-style^="ru-"] { --ophx-table-prefix: "Таблица "; --ophx-figure-prefix: "Рисунок "; }
+.ophx-editor-surface[data-caption-style^="ru-"] { --ophx-table-prefix: "Таблица "; --ophx-glossary-prefix: "Глоссарий "; --ophx-figure-prefix: "Рисунок "; }
 .ophx-editor-surface[lang="en"][data-caption-style="none"],
-.ophx-editor-surface[data-caption-style^="en-"] { --ophx-table-prefix: "Table "; --ophx-figure-prefix: "Figure "; }
+.ophx-editor-surface[data-caption-style^="en-"] { --ophx-table-prefix: "Table "; --ophx-glossary-prefix: "Glossary "; --ophx-figure-prefix: "Figure "; }
 .ophx-editor-surface[data-caption-style$="-roman"] { --ophx-number-style: upper-roman; }
 .ophx-editor-surface[data-caption-style="none"],
 .ophx-editor-surface section:is([data-autonumbers="false"], [autonumbers="false"]) { --ophx-caption-display: none; }
 .ophx-editor-surface section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { --ophx-caption-display: inline; }
 .ophx-editor-surface[data-caption-style] {
-  counter-reset: ophx-table ophx-figure;
+  counter-reset: ophx-table ophx-figure ophx-glossary;
 }
 .ophx-editor-surface :is(table, dl) > caption::before {
   display: var(--ophx-caption-display, inline);
   counter-increment: ophx-table;
   content: var(--ophx-table-prefix) counter(ophx-table, var(--ophx-number-style, decimal)) ". ";
+}
+.ophx-editor-surface dl > caption::before {
+  counter-increment: ophx-glossary;
+  content: var(--ophx-glossary-prefix) counter(ophx-glossary, var(--ophx-number-style, decimal)) ". ";
 }
 .ophx-editor-surface figure > figcaption::before {
   display: var(--ophx-caption-display, inline);
@@ -1145,7 +1149,7 @@
   overflow-y: auto;
 }
 .ophx-link-targets { margin-top: 14px; }
-.ophx-link-targets__tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.ophx-link-targets__tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .ophx-link-targets button {
   padding: 6px 8px;
   border: 0;

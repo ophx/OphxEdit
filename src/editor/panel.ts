@@ -239,7 +239,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   type CaptionItem = { pos: number; text: string }
   const closedLists = new Set<string>()
 
-  function captionList(kind: 'table' | 'figure', items: CaptionItem[]) {
+  type OutlineCaption = 'table' | 'figure'
+  function captionList(kind: OutlineCaption, items: CaptionItem[]) {
     const group = ownerDocument.createElement('details')
     group.className = 'ophx-panel__captions'
     group.dataset.kind = kind
@@ -272,12 +273,13 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     outlineTargets.length = 0
     const items: HeadingItem[] = []
     const parents: HeadingItem[] = []
-    const captions: Record<'table' | 'figure', CaptionItem[]> = { table: [], figure: [] }
+    const captions: Record<OutlineCaption, CaptionItem[]> = { table: [], figure: [] }
     const counts = { table: 0, figure: 0 }
     const style = doc.attrs.captionStyle
     const fallback = editor.view.dom.lang === 'ru' ? 'ru-decimal' : 'en-decimal'
     doc.descendants((node, pos) => {
       const caption = captionInfo(node)
+      if (caption?.kind === 'glossary') return false
       if (caption) {
         const { kind, title } = caption
         const { includeToc, autonumbers } = sectionSettings(doc.resolve(pos))

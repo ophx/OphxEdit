@@ -87,6 +87,8 @@ export interface OphxLocale {
     removeCaption?: string
     saveCaption?: string
     figureCaption?: string
+    glossaryCaption?: string
+    deleteGlossary?: string
     tableCaption?: string
     insertGroup?: string
     deleteGroup?: string
@@ -120,6 +122,7 @@ export interface OphxLocale {
     linkSearch?: string
     linkEmpty?: string
     linkFigures?: string
+    linkGlossaries?: string
     linkTables?: string
     linkSections?: string
     linkInvalid?: string
@@ -289,11 +292,13 @@ export const ophxEnLocale: OphxLocale = {
     romanNumbers: 'Roman',
     noNumbers: 'No numbering',
     headingNumbering: 'Heading numbering',
-    numbering: 'Table and figure numbering',
+    numbering: 'Table, figure and glossary numbering',
     styleTab: 'Style',
     removeCaption: 'Remove caption',
     saveCaption: 'Save',
     figureCaption: 'Figure caption',
+    glossaryCaption: 'Glossary caption',
+    deleteGlossary: 'Delete glossary',
     tableCaption: 'Table caption',
     insertGroup: 'Insert',
     deleteGroup: 'Delete',
@@ -327,6 +332,7 @@ export const ophxEnLocale: OphxLocale = {
     linkSearch: 'Search by title',
     linkEmpty: 'No matches',
     linkFigures: 'Figures',
+    linkGlossaries: 'Glossaries',
     linkTables: 'Tables',
     linkSections: 'Sections',
     linkInvalid: 'Enter an HTTP, HTTPS, mailto or tel address, or a #fragment.',
@@ -491,11 +497,13 @@ export const ophxRuLocale: OphxLocale = {
     romanNumbers: 'Римские',
     noNumbers: 'Без нумерации',
     headingNumbering: 'Нумерация заголовков',
-    numbering: 'Нумерация таблиц и рисунков',
+    numbering: 'Нумерация таблиц, рисунков и глоссариев',
     styleTab: 'Стиль',
     removeCaption: 'Удалить подпись',
     saveCaption: 'Сохранить',
     figureCaption: 'Подпись рисунка',
+    glossaryCaption: 'Подпись глоссария',
+    deleteGlossary: 'Удалить глоссарий',
     tableCaption: 'Подпись таблицы',
     insertGroup: 'Вставить',
     deleteGroup: 'Удалить',
@@ -529,6 +537,7 @@ export const ophxRuLocale: OphxLocale = {
     linkSearch: 'Поиск по названию',
     linkEmpty: 'Ничего не найдено',
     linkFigures: 'Рисунки',
+    linkGlossaries: 'Глоссарии',
     linkTables: 'Таблицы',
     linkSections: 'Разделы',
     linkInvalid: 'Введите адрес HTTP, HTTPS, mailto, tel или якорь #id.',

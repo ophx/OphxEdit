@@ -151,17 +151,17 @@ it('updates contents link numbers from destination styles without changing the s
     select.value = value
     select.dispatchEvent(new Event('change'))
   }
-  expect(labels()).toEqual(['2.', '2.1', undefined, undefined, undefined, undefined])
+  expect(labels()).toEqual(['2.', '2.1', undefined, undefined, undefined])
   set('headingNumbering', 'upper-roman')
   set('captionStyle', 'upper-roman')
-  const roman = ['II.', 'II.I', undefined, 'Таблица I.', 'Таблица II.', 'Рисунок I.']
+  const roman = ['II.', 'II.I', undefined, 'Таблица I.', 'Рисунок I.']
   expect(labels()).toEqual(roman)
   expect(editor.getHTML()).not.toContain('data-toc-number')
   await instance.loadOphx(await instance.saveOphx())
   expect(labels()).toEqual(roman)
   set('headingNumbering', '')
   set('captionStyle', '')
-  expect(labels()).toEqual(Array(6).fill(undefined))
+  expect(labels()).toEqual(Array(5).fill(undefined))
 })
 
 it('promotes 1.1 to 2 and restores the nested level, caret and contents links', () => {

@@ -174,3 +174,19 @@ it.each(['ctrlKey', 'metaKey'])('limits %s+A to the caption and saves its deleti
   expect(instance.editor.view.dom.querySelector('caption')).toBeNull()
   expect(instance.editor.view.dom.querySelector('td')?.textContent).toBe('A')
 })
+
+it('numbers glossary captions once and preserves the following table and inline marks', async () => {
+  const select = create('<dl><caption>Глоссарий. <strong>Термины</strong></caption><dt>A</dt><dd>B</dd></dl>' +
+    table.replace('<tbody>', '<caption>Таблица. Цены</caption><tbody>'))
+  style(select, 'decimal')
+  expect(instance.getHTML()).toContain('<caption><strong>Термины</strong></caption>')
+  expect(instance.getHTML()).toContain('<caption>Цены</caption>')
+  style(select, 'upper-roman')
+  const file = await instance.saveOphx()
+  style(select, '')
+  expect(instance.getHTML()).toContain('<caption>Глоссарий. <strong>Термины</strong></caption>')
+  expect(instance.getHTML()).toContain('<caption>Таблица. Цены</caption>')
+  const loaded = await instance.loadOphx(file)
+  expect(loaded.styles[loaded.activeStylesheet!]).toContain('dl > caption::before { counter-increment: ophx-glossary; content: "Глоссарий " counter(ophx-glossary, upper-roman)')
+  expect(select.value).toBe('upper-roman')
+})

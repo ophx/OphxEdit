@@ -95,7 +95,7 @@ export function glossaryActions(editor: Editor) {
       const tr = editor.state.tr
       const at = listPos + 1
       if (first) return move(editor, tr, at + list.firstChild!.nodeSize - 1)
-      const seed = tableCaptionSeed(tr.doc, listPos, editor.view.dom.lang)
+      const seed = tableCaptionSeed(tr.doc, listPos, editor.view.dom.lang, 'glossary')
       const caption = nodes.ophxGlossaryCaption.create(null, seed ? schema.text(seed) : null)
       return move(editor, closeHistory(tr).insert(at, caption), at + caption.nodeSize - 1)
     },
@@ -164,7 +164,11 @@ function field(name: string, tag: string) {
     name,
     content: 'inline*',
     isolating: true,
-    addAttributes: () => tag === 'dt' || tag === 'dthd' ? { width: { default: null } } : {},
+    addAttributes() {
+      if (tag === 'caption') return { captionSeed: { default: null, rendered: false, parseHTML: () => null } }
+      if (tag === 'dt' || tag === 'dthd') return { width: { default: null } }
+      return {}
+    },
     parseHTML: () => [{ tag: tag === 'caption' ? 'ophx-dl-caption' : tag, context: 'ophxGlossary/' }],
     renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
   })

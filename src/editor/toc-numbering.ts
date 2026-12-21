@@ -28,7 +28,7 @@ export function tocNumbering(lang: string) {
 
     const prefixes = new Map<string, string>()
     const headings = headingNumbers(doc)
-    const counts = { table: 0, figure: 0 }
+    const counts = { table: 0, figure: 0, glossary: 0 }
     const style = doc.attrs.captionStyle
     const fallback = lang === 'ru' ? 'ru-decimal' : 'en-decimal'
     doc.descendants((node, pos) => {

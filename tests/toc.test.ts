@@ -96,7 +96,7 @@ it('inserts a nested outline after the current block and undoes generated ids wi
   expect(editor.getHTML()).toBe(generated)
 })
 
-it('links captioned tables and glossaries in document order and lists figures separately', async () => {
+it('excludes glossaries from generated lists of tables and figures', async () => {
   create(`<p>Intro</p>
     <table id="data"><caption>Данные</caption><tr><td>A</td></tr></table>
     <figure><figcaption>Схема <em>сети</em></figcaption><img src="https://example.org/diagram.png"></figure>
@@ -115,11 +115,11 @@ it('links captioned tables and glossaries in document order and lists figures se
   expect(Array.from(toc.querySelectorAll('h3'), h => h.textContent)).toEqual(['Перечень таблиц', 'Перечень рисунков'])
   const tables = Array.from(toc.querySelectorAll<HTMLAnchorElement>('ul[data-type="list-of-tables"] a'))
   const figures = Array.from(toc.querySelectorAll<HTMLAnchorElement>('ul[data-type="list-of-figures"] a'))
-  expect(tables.map(a => a.textContent)).toEqual(['Данные', 'Термины', 'Итоги'])
+  expect(tables.map(a => a.textContent)).toEqual(['Данные', 'Итоги'])
   expect(tables[0].hash).toBe('#data')
   expect(figures.map(a => a.textContent)).toEqual(['Схема сети', 'Детали'])
   expect([...tables, ...figures].map(a => doc.querySelector(a.hash)?.localName))
-    .toEqual(['table', 'dl', 'table', 'figure', 'figure'])
+    .toEqual(['table', 'table', 'figure', 'figure'])
 })
 
 it('refreshes imported contents in place, retaining titles and link attributes in one undo step', () => {

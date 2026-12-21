@@ -50,6 +50,7 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
     if (isTocSection(node)) return false
     const { level } = node.attrs
     const caption = captionInfo(node)
+    if (caption?.kind === 'glossary') return false
     if (caption ? !caption.title : node.type !== schema.nodes.heading) return
     const { includeToc } = sectionSettings(doc.resolve(pos))
     if (includeToc === false) return

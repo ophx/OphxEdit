@@ -198,10 +198,12 @@ it('follows a link on left click and edits the entire link on right click inside
   expect(target.scrollIntoView).toHaveBeenCalledOnce()
 })
 
-it('links to captioned glossaries in the table tab and navigates to them after reload', async () => {
+it('links to captioned glossaries in their own tab and navigates to them after reload', async () => {
   const editor = create('<p></p><dl><dt>A</dt><dd>B</dd></dl><dl><caption>Словарь <em>терминов</em></caption><dt>A</dt><dd>B</dd></dl>')
   const { tab, results } = picker()
   tab('table')
+  expect(results()).toHaveLength(0)
+  tab('glossary')
   expect(results().map(item => item.textContent)).toEqual(['Словарь терминов'])
   results()[0].click()
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
