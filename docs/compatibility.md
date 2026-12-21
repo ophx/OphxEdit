@@ -17,6 +17,8 @@ The active stylesheet controls H2–H6 numbering. Without recognized rules, numb
 
 The editor reads simple rules for `body`, `h2`–`h6` and heading `::before` separately. It supports `counter-reset`, `counter-increment`, `counter-set` and `content` with `counter()` in `decimal`, `upper-roman` and `lower-roman` formats. Numbering does not emulate complex selectors or the full CSS cascade.
 
+The editor updates TOC link numbers in the active stylesheet while you edit. Each numbered link gets a `::before` rule with its current label. A normal save writes this CSS to the archive. Extract the linked stylesheet alongside `document.html` to see the numbers in a browser. Editing the HTML outside the editor does not recalculate TOC labels.
+
 The active stylesheet can hide a contents list and its heading with two selectors. The links remain in the archive. This example hides the list of tables.
 
 ```css

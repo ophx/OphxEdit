@@ -1,3 +1,4 @@
+import { tocLabels } from './helpers/toc-labels.js'
 import { readZipEntryText } from './helpers/zip.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { TableMap } from '@tiptap/pm/tables'
@@ -479,8 +480,7 @@ it('numbers an explicitly enabled H2 and its children in the document and both o
       el => el.getAttribute('data-heading-number'))
     expect(numbers(editor.view.dom)).toEqual(expected)
     expect(numbers(panel)).toEqual(expected)
-    expect(Array.from(editor.view.dom.querySelectorAll('[data-toc-number]'),
-      el => el.getAttribute('data-toc-number'))).toEqual(expected)
+    expect(tocLabels(editor.view.dom).filter(Boolean)).toEqual(expected)
   }
   check(['1.', '1.1', '1.1.1', '2.'])
   openHeading()

@@ -91,9 +91,6 @@
   padding-inline-start: 1.6em;
 }
 .ophx-editor-surface section[data-type="toc"] > ul { padding-inline-start: 0; }
-.ophx-editor-surface section[data-type="toc"] a[data-toc-number]::before {
-  content: attr(data-toc-number) " ";
-}
 /* The editor counts folded headings too. Override standalone stylesheet counters. */
 .ophx-editor-surface .ophx-heading::before { content: none; }
 .ophx-editor-surface .ophx-heading[data-heading-number]::before {

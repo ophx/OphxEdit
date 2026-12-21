@@ -77,8 +77,16 @@ export function mountDocumentPreview(surface: HTMLElement) {
   style.dataset.ophxPreviewStyle = id
   const scope = `.ophx-editor-surface[data-ophx-preview="${id}"]`
   const container = 'host' in root ? root : doc.head
+  const toc = doc.createElement('style')
+  toc.dataset.ophxTocStyle = id
   container.appendChild(style)
+  container.appendChild(toc)
   return {
+    // Only accept rules generated from escaped link targets and labels.
+    updateToc(rules: string[]) {
+      const css = rules.map(rule => scope + ' ' + rule).join('\n')
+      if (toc.textContent !== css) toc.textContent = css
+    },
     update(css: string) {
       style.textContent = ''
       const Sheet = doc.defaultView?.CSSStyleSheet
@@ -116,6 +124,7 @@ export function mountDocumentPreview(surface: HTMLElement) {
       style.textContent = rules.join('\n')
     },
     destroy() {
+      toc.remove()
       style.remove()
       delete surface.dataset.ophxPreview
     },
