@@ -72,6 +72,45 @@ function parseImageWidth(value: string | null): number | null {
   return Number.isInteger(width) && width >= IMAGE_WIDTH_MIN && width <= IMAGE_WIDTH_MAX ? width : null
 }
 
+const imageSourceName = {
+  default: null,
+  parseHTML: (element: HTMLElement) => element.getAttribute('data-ophx-source'),
+  renderHTML: (attributes: { sourceName?: string | null }) =>
+    attributes.sourceName ? { 'data-ophx-source': attributes.sourceName } : {},
+}
+
+// The enclosing text block determines the image role on import, regardless of pixel size.
+export const OphxInlineImage = Node.create({
+  name: 'inlineImage',
+  inline: true,
+  group: 'inline',
+  atom: true,
+  addAttributes() {
+    return {
+      src: { default: null },
+      alt: { default: null },
+      title: { default: null },
+      width: { default: null },
+      height: { default: null },
+      sourceName: imageSourceName,
+    }
+  },
+  parseHTML() {
+    return [{
+      tag: 'img[src]',
+      // Clipboard parsing may inherit a paragraph context even for a top-level image.
+      getAttrs: element => {
+        const parent = element.closest('p,h1,h2,h3,h4,h5,h6,figcaption,dt,dd,dthd,ddhd,caption,figure')
+        return parent && parent.localName !== 'figure' ? {} : false
+      },
+      priority: 80,
+    }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['img', HTMLAttributes]
+  },
+})
+
 /** Image node with portable width and text-wrapping attributes. */
 export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabels }>({
   addOptions() {
@@ -83,12 +122,7 @@ export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabe
   addAttributes() {
     return {
       ...this.parent?.(),
-      sourceName: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute('data-ophx-source'),
-        renderHTML: (attributes: { sourceName?: string | null }) =>
-          attributes.sourceName ? { 'data-ophx-source': attributes.sourceName } : {},
-      },
+      sourceName: imageSourceName,
       width: {
         default: null,
         parseHTML: (element: HTMLElement) => parseImageWidth(element.getAttribute('width')),

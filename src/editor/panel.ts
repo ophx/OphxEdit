@@ -327,7 +327,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     editor.state.doc.descendants((node) => {
       if (node.type.name === 'heading') headings += 1
       else if (node.type.name === 'table') tables += 1
-      else if (node.type.name === 'image') images += 1
+      else if (node.type.name === 'image' || node.type.name === 'inlineImage') images += 1
     })
     const words = editor.getText().trim().split(/\s+/).filter(Boolean).length
 

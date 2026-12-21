@@ -198,6 +198,11 @@
   height: auto;
   border-radius: 6px;
 }
+.ophx-editor-surface img:not(.ProseMirror-separator, .ophx-image-node img) {
+  display: inline;
+  vertical-align: middle;
+  border-radius: 0;
+}
 .ophx-editor-surface .ophx-image-node {
   position: relative;
   display: table;
