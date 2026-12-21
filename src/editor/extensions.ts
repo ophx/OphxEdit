@@ -81,6 +81,7 @@ const imageSourceName = {
 // The enclosing text block determines the image role on import, regardless of pixel size.
 export const OphxInlineImage = Node.create({
   name: 'inlineImage',
+  selectable: false,
   inline: true,
   group: 'inline',
   atom: true,

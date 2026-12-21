@@ -93,3 +93,27 @@ it('sizes existing inline icons when the linked default.css has no image styles'
   expect(css).toContain('height: 1em')
   expect((await importOphx(await instance.saveOphx())).styles).toEqual(saved.styles)
 })
+
+it('places the caret on either side of a leading icon and joins paragraphs on Backspace', () => {
+  const editor = create('<p>Before</p><p><img src="mark.png">After</p>')
+  const { view } = editor
+  const icon = view.dom.querySelector('img[src]')!
+  const pos = view.posAtDOM(icon, 0)
+  const node = editor.state.doc.nodeAt(pos)!
+  icon.getBoundingClientRect = () => new DOMRect(100, 50, 16, 16)
+  function click(clientX: number) {
+    const event = new MouseEvent('click', { clientX })
+    Object.defineProperty(event, 'target', { value: icon })
+    expect(view.props.handleClickOn!(view, pos, node, pos, event, true)).toBe(true)
+    expect(editor.state.selection.empty).toBe(true)
+  }
+  click(115)
+  expect(editor.state.selection.from).toBe(pos + 1)
+  click(101)
+  expect(editor.state.selection.from).toBe(pos)
+  view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', keyCode: 8, bubbles: true, cancelable: true }))
+  expect(editor.getHTML()).toBe('<p>Before<img src="mark.png">After</p>')
+  expect(editor.state.selection.$from.nodeAfter?.type.name).toBe('inlineImage')
+  instance.undo()
+  expect(editor.getHTML()).toBe('<p>Before</p><p><img src="mark.png">After</p>')
+})

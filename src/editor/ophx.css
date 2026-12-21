@@ -206,6 +206,9 @@
   vertical-align: middle;
   border-radius: 0;
 }
+.ophx-editor-surface[contenteditable="true"] img:not(.ProseMirror-separator, .ophx-image-node img, a img) {
+  cursor: text;
+}
 .ophx-editor-surface .ophx-image-node {
   position: relative;
   display: table;

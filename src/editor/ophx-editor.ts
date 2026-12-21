@@ -359,6 +359,21 @@ export class OphxEditor {
         ...(options.extensions ?? []),
       ],
       editorProps: {
+        // A normal click on an inline atom selects the whole image. Place a
+        // text caret instead so Backspace at the leading edge joins paragraphs.
+        handleClickOn: (view, _pos, node, pos, event) => {
+          if (node.type.name !== 'inlineImage' || !view.editable || this.mode !== 'edit' ||
+              event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
+              !(event.target instanceof Element) || event.target.closest('a')) return false
+          const icon = view.nodeDOM(pos)
+          if (!(icon instanceof Element) || icon !== event.target) return false
+          const rect = icon.getBoundingClientRect()
+          const right = event.clientX >= rect.left + rect.width / 2
+          const rtl = icon.ownerDocument.defaultView?.getComputedStyle(icon).direction === 'rtl'
+          this.editor.commands.setTextSelection(pos + (right !== rtl ? node.nodeSize : 0))
+          view.focus()
+          return true
+        },
         transformPastedHTML: html => normalizeClipboardHTML(html, editorElement.ownerDocument),
         clipboardTextSerializer: (_, view) => tableClipboardText(view),
         // ProseMirror falls through to its default parser on null, though its type only lists Slice.
