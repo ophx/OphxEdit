@@ -48,7 +48,7 @@ it('scopes variables, root selectors and OPHX contents without modifying host va
   expect(css).toContain(prefix + 'ink')
   expect(css).toContain('var(' + prefix + 'space)')
   expect(css).toContain('1px solid var(' + prefix + 'ink)')
-  expect(css).toContain(':is(section,nav)')
+  expect(css).toContain('section[data-type="toc"]')
   expect(css).not.toContain(':host')
 })
 
@@ -66,10 +66,10 @@ it('discards external resources, overlay rules and selectors escaping the surfac
 
 it('keeps editor controls usable and drops stale rules when switching styles', () => {
   const a = preview()
-  a.surface.innerHTML = '<h2>Title<button>Fold</button></h2><nav data-type="toc"><h2>Contents</h2></nav>'
+  a.surface.innerHTML = '<h2>Title<button>Fold</button></h2><section data-type="toc"><h2>Contents</h2></section>'
   a.update('body * { padding: 37px } section[data-type="toc"] > h2 { margin-left: 35px }')
   expect(getComputedStyle(a.surface.querySelector('button')!).paddingLeft).not.toBe('37px')
-  const heading = a.surface.querySelector('nav h2')!
+  const heading = a.surface.querySelector('section h2')!
   expect(getComputedStyle(heading).marginLeft).toBe('35px')
   a.update('h2 { color: blue }')
   expect(getComputedStyle(heading).marginLeft).not.toBe('35px')

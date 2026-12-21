@@ -233,7 +233,7 @@ export class OphxEditor {
       const pressed = pressedLink
       pressedLink = null
       if (event.button !== 0 || !(event.target instanceof Element)) return false
-      const link = event.target.closest<HTMLAnchorElement>(':is(nav, section)[data-type="toc"] a[href^="#"]')
+      const link = event.target.closest<HTMLAnchorElement>('section[data-type="toc"] a[href^="#"]')
       if (!link || !this.editor.view.dom.contains(link)) return false
       event.preventDefault()
       if (event.type === 'mousedown') pressedLink = link

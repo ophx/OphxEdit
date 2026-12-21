@@ -144,7 +144,7 @@ it('updates contents link numbers from destination styles without changing the s
     '<table><caption>Data</caption><tr><td>X</td></tr></table>' +
     '<dl><caption>Terms</caption><dt>A</dt><dd>B</dd></dl><figure><figcaption>Map</figcaption></figure>')
   document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
-  const labels = () => Array.from(editor.view.dom.querySelectorAll<HTMLElement>('nav[data-type="toc"] a'),
+  const labels = () => Array.from(editor.view.dom.querySelectorAll<HTMLElement>('section[data-type="toc"] a'),
     link => link.dataset.tocNumber)
   const set = (name: string, value: string) => {
     const select = document.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!
@@ -168,21 +168,21 @@ it('promotes 1.1 to 2 and restores the nested level, caret and contents links', 
   const editor = create('<section data-autonumbers="true" data-include-toc="true"><h2>Root</h2><h3>Child</h3></section>')
   document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   const root = editor.view.dom
-  const links = () => Array.from(root.querySelectorAll('nav[data-type="toc"] a'), a => a.getAttribute('data-toc-number'))
+  const links = () => Array.from(root.querySelectorAll('section[data-type="toc"] a'), a => a.getAttribute('data-toc-number'))
   editor.commands.setTextSelection(9)
   const id = root.querySelector('section:first-child h3')!.id
   expect(links()).toEqual(['1.', '1.1'])
   expect(arrow('outdent').disabled).toBe(false)
   arrow('outdent').click()
   expect(links()).toEqual(['1.', '2.'])
-  expect(root.querySelectorAll('nav[data-type="toc"] > ul > li')).toHaveLength(2)
+  expect(root.querySelectorAll('section[data-type="toc"] > ul > li')).toHaveLength(2)
   expect(editor.state.selection.$from.parent.attrs.level).toBe(2)
   expect(editor.state.selection.$from.parent.attrs.id).toBe(id)
   expect(arrow('outdent').disabled).toBe(true)
   expect(arrow('indent').disabled).toBe(false)
   arrow('indent').click()
   expect(links()).toEqual(['1.', '1.1'])
-  expect(root.querySelector('nav[data-type="toc"] li li a')?.textContent).toBe('Child')
+  expect(root.querySelector('section[data-type="toc"] li li a')?.textContent).toBe('Child')
   instance.undo()
   expect(links()).toEqual(['1.', '2.'])
 })

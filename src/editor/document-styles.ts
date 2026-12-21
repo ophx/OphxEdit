@@ -17,7 +17,7 @@ const size = /^(?:min-|max-)?(?:width|height)$/
 // A document may hide outline lists, but must not hide arbitrary editable blocks.
 // Keep specificity unchanged so more specific rules can restore a list.
 const tocList = 'ul:is([data-type="table-of-contents"],[data-type="list-of-tables"],[data-type="list-of-figures"])'
-const tocParent = ':is(section,nav)[data-type="toc"]'
+const tocParent = 'section[data-type="toc"]'
 const tocTarget = `:where(${tocParent} > ${tocList},${tocParent} > :is(h2,h3,h4,h5,h6):has(+ ${tocList}))`
 
 // Split only top-level commas. A comma inside :is() must never introduce
@@ -37,9 +37,8 @@ function scopedSelectors(text: string, scope: string) {
     if (!part || !/^[\w.*#>+~\s:()[\]="',-]+$/.test(part) || part.includes('::')) continue
     // Do not allow siblings of the surface or host/shadow selectors.
     const root = /^(?:(?:html|:root)\s+(?:>\s*)?body|html|body|:root|:host)(?=$|\s|>)/i
-    const rest = part.replace(root, '').trimStart()
-    if (/^[+~]/.test(rest) || /:(?:host|root|scope)\b/.test(rest)) continue
-    const selector = rest.replace(/\bsection(?=\[data-type=["']?toc["']?\])/g, ':is(section,nav)')
+    const selector = part.replace(root, '').trimStart()
+    if (/^[+~]/.test(selector) || /:(?:host|root|scope)\b/.test(selector)) continue
     // Editor-only controls can live inside headings, code blocks and lists.
     const content = ':where(:not(button, button *, .ophx-code-language, .ophx-code-language *, .ProseMirror-separator))'
     result.add(selector ? scope + ' ' + selector + content : scope)

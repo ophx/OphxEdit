@@ -541,7 +541,7 @@ export const OphxSection = Node.create<{ placeholder: string }>({
     }
   },
   parseHTML() {
-    return [{ tag: 'section' }]
+    return [{ tag: 'section' }, { tag: 'nav[data-type="toc"]' }]
   },
   renderHTML({ HTMLAttributes }) {
     return ['section', HTMLAttributes, 0]
@@ -806,7 +806,7 @@ function foldedBlocks(state: EditorState, target: number | null | undefined, hid
     parent.forEach((node, offset) => {
       const pos = start + offset
       const heading = node.type.name === 'heading'
-      const first = node.type.name === 'ophxSection' || node.type.name === 'ophxHgroup' || isTocSection(node)
+      const first = node.type.name === 'ophxSection' || node.type.name === 'ophxHgroup'
         ? node.firstChild : node
       if (folded !== null && first?.type.name === 'heading' && first.attrs.level <= folded) folded = null
       const containsTarget = target != null && target >= pos && target < pos + node.nodeSize
