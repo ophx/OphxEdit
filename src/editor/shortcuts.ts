@@ -1,4 +1,4 @@
-import type { OphxLocale } from './i18n.js'
+import { format, type OphxLocale } from './i18n.js'
 
 // Use the same Mod convention as ProseMirror's keymap.
 export function isAppleKeyboard(doc: Document) {
@@ -22,14 +22,21 @@ export function editorShortcuts(doc: Document, t: OphxLocale['toolbar']) {
   add('del', t.deletedText!, 'D')
   add('strike', t.strike, 'S', 'Shift')
   add('code', t.inlineCode ?? 'code', 'E')
+  add('sub', t.subscript ?? 'Subscript', ',')
+  add('sup', t.superscript ?? 'Superscript', '.')
+  add('blockquote', t.blockquote ?? 'Block quote', 'B', 'Shift')
   add('bullet', t.bulletList, '8', 'Shift')
   add('ordered', t.orderedList, '7', 'Shift')
   add('p', t.styleParagraph, '0', 'Alt')
   add('2', t.styleHeading2, '2', 'Alt')
   add('3', t.styleHeading3, '3', 'Alt')
+  for (const level of ['4', '5', '6']) add(level, format(t.styleHeading, { level }), level, 'Alt')
   add('pre', t.codeBlock ?? t.technicalText ?? 'pre', 'C', 'Alt')
   add('undo', t.undo, 'Z')
   add('redo', t.redo, 'Z', 'Shift')
+  add('cut', t.cut ?? 'Cut', 'X')
+  add('copy', t.copy ?? 'Copy', 'C')
+  add('paste', t.paste ?? 'Paste', 'V')
   add('search', t.searchLabel, 'F')
   return shortcuts
 }

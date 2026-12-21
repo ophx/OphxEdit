@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 
 const instances: OphxEditor[] = []
@@ -70,15 +70,72 @@ it('scopes find to its editor in view and fill modes and supports Russian layout
   expect(press(create(undefined, false).root, 'f', { ctrlKey: true })).toBe(false)
 })
 
-it.each(['Enter', 'Space'])('converts an isolated -- with %s into a separator and paragraph', key => {
-  const { root, editor } = create('<p>--</p><p>Next</p>')
-  editor.commands.setTextSelection(3)
-  if (key === 'Enter') press(root, 'Enter')
-  else editor.view.someProp('handleTextInput', fn => fn(editor.view, 3, 3, ' ', () => editor.state.tr))
+function typeText(editor: OphxEditor['editor'], text: string) {
+  for (const char of text) {
+    const { from, to } = editor.state.selection
+    const insert = () => editor.state.tr.insertText(char, from, to)
+    const handled = editor.view.someProp('handleTextInput', fn => fn(editor.view, from, to, char, insert))
+    if (!handled) editor.view.dispatch(insert())
+  }
+}
+
+it.each(['---', '*** ', '___ '])('inserts a separator with %s', sequence => {
+  const { editor } = create('<p></p><p>Next</p>')
+  typeText(editor, sequence)
   expect(editor.getHTML()).toBe('<hr><p></p><p>Next</p>')
-  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
-  editor.commands.undo()
-  expect(editor.getHTML()).toBe('<p>--</p><p>Next</p>')
+})
+
+it('inserts an en dash and places the caret inside paired quotes', () => {
+  const { editor } = create('<p></p>')
+  typeText(editor, 'A--B ""text')
+  expect(editor.getHTML()).toBe('<p>A–B «text»</p>')
+})
+
+it('keeps punctuation literal in technical text', () => {
+  const { editor } = create('<pre></pre>')
+  typeText(editor, '---""')
+  expect(editor.state.doc.firstChild?.textContent).toBe('---""')
+})
+
+it.each([
+  ['## ', 'h2'], ['### ', 'h3'], ['#### ', 'h4'], ['##### ', 'h5'], ['###### ', 'h6'],
+  ['- ', 'ul'], ['* ', 'ul'], ['+ ', 'ul'], ['1. ', 'ol'], ['> ', 'blockquote'],
+  ['**abc**', 'strong'], ['__abc__', 'strong'], ['*abc*', 'em'], ['_abc_', 'em'], ['`abc`', 'code'],
+])('converts %s to %s while typing', (input, tag) => {
+  const { editor, root } = create('<p></p>')
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(30, 50, 1, 16))
+  typeText(editor, input)
+  expect(root.querySelector(tag)).toBeTruthy()
+})
+
+it.each([['e', 'code'], [',', 'sub'], ['.', 'sup']])('applies Ctrl+%s to selected text', (key, tag) => {
+  const { editor, root } = create()
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  expect(press(root, key, { ctrlKey: true })).toBe(true)
+  expect(editor.getHTML()).toContain(`<${tag}>Text</${tag}>`)
+})
+
+it.each([['B', 66, 'blockquote'], ['*', 56, 'ul'], ['&', 55, 'ol']] as const)(
+  'handles Ctrl+Shift+%s', (key, keyCode, tag) => {
+    const { root } = create()
+    expect(press(root, key, { ctrlKey: true, shiftKey: true, keyCode })).toBe(true)
+    expect(root.querySelector(tag)).toBeTruthy()
+  })
+
+it.each(['2', '3', '4', '5', '6'])('handles Ctrl+Alt+%s', key => {
+  const { root } = create()
+  expect(press(root, key, { ctrlKey: true, altKey: true })).toBe(true)
+  expect(root.querySelector('h' + key)).toBeTruthy()
+})
+
+it('undoes and redoes keyboard formatting', () => {
+  const { root, editor } = create()
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  press(root, 'b', { ctrlKey: true })
+  press(root, 'z', { ctrlKey: true })
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+  press(root, 'Z', { ctrlKey: true, shiftKey: true, keyCode: 90 })
+  expect(editor.getHTML()).toBe('<p><strong>Text</strong></p>')
 })
 
 it('removes an existing semantic underline with Ctrl+U', () => {

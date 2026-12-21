@@ -37,6 +37,9 @@ it.each(['Win32', 'Linux x86_64'])('shows Control shortcuts in the toolbar and p
   expect(keys).toContain('Ctrl+Shift+8')
   expect(keys).toContain('Ctrl+Alt+C')
   expect(keys).toContain('Ctrl+E')
+  expect(keys).toEqual(expect.arrayContaining([
+    'Ctrl+,', 'Ctrl+.', 'Ctrl+Shift+B', 'Ctrl+Alt+6', 'Ctrl+X', 'Ctrl+C', 'Ctrl+V', '--', '""', '#',
+  ]))
 })
 
 it('uses Mac symbols for buttons, styles and link hover hints', () => {

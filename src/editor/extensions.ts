@@ -2,7 +2,7 @@ import { isTocSection } from './toc.js'
 import { navigationKey, preserveHeadingPosition } from './navigation.js'
 import { headingNumbers } from './heading-numbering.js'
 import { sectionFlagAttribute } from './section-attributes.js'
-import { Extension, Mark, Node, type Editor } from '@tiptap/core'
+import { Extension, InputRule, Mark, Node, nodeInputRule, textInputRule, type Editor } from '@tiptap/core'
 import { Heading, type HeadingOptions } from '@tiptap/extension-heading'
 import { Image, type ImageOptions } from '@tiptap/extension-image'
 import { BulletList } from '@tiptap/extension-bullet-list'
@@ -1067,36 +1067,38 @@ function searchDocument(doc: ProseMirrorNode, query: string): SearchResult {
   return { matches, active: -1, decorations: DecorationSet.create(doc, matches.slice()) }
 }
 
-function insertSeparator(view: EditorView) {
-  const { selection, schema, tr } = view.state
-  const { $from } = selection
-  if (!schema.nodes.horizontalRule || !selection.empty || $from.parent.type !== schema.nodes.paragraph ||
-      $from.parent.textContent !== '--' || $from.parentOffset !== 2 || $from.parent.content.size !== 2) return false
-  const parent = $from.node(-1)
-  const index = $from.index(-1)
-  if (!parent.canReplaceWith(index, index + 1, schema.nodes.horizontalRule)) return false
-  const pos = $from.before()
-  tr.replaceWith(pos, $from.after(), [schema.nodes.horizontalRule.create(), schema.nodes.paragraph.create()])
-  tr.setSelection(TextSelection.create(tr.doc, pos + 2))
-  view.dispatch(tr.scrollIntoView())
-  return true
-}
-
 export const WysiwymRules = Extension.create({
   name: 'ophxWysiwymRules',
+  addKeyboardShortcuts() {
+    return {
+      'Mod-,': () => canEditStructure(this.editor) && this.editor.commands.toggleMark('sub'),
+      'Mod-.': () => canEditStructure(this.editor) && this.editor.commands.toggleMark('sup'),
+    }
+  },
+  addInputRules() {
+    return [
+      textInputRule({ find: /--$/, replace: '–' }),
+      // The first two hyphens have already become an en dash when typing ---.
+      nodeInputRule({ find: /^–-$/, type: this.editor.schema.nodes.horizontalRule }),
+      new InputRule({
+        find: /""$/,
+        handler: ({ state, range }) => {
+          const tr = state.tr.insertText('«»', range.from, range.to)
+          tr.setSelection(TextSelection.create(tr.doc, range.from + 1))
+        },
+      }),
+    ]
+  },
   addProseMirrorPlugins() {
-    const editor = this.editor
     return [
       new Plugin({
         props: {
           handleTextInput(view, from, _to, text) {
             if (text !== ' ') return false
-            if (canEditStructure(editor) && insertSeparator(view)) return true
             return /\s/.test(view.state.doc.textBetween(Math.max(0, from - 1), from))
           },
           handleKeyDown(view, event) {
             if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return false
-            if (!event.altKey && !event.ctrlKey && !event.metaKey && canEditStructure(editor) && insertSeparator(view)) return true
             const { $from } = view.state.selection
             if (!$from.parent.isTextblock || $from.parent.content.size !== 0 || $from.depth === 0) return false
             const index = $from.index($from.depth - 1)

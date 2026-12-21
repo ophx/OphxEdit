@@ -389,21 +389,35 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     }
   }
 
-  const keysList = ownerDocument.createElement('ul')
-  keysList.className = 'ophx-panel__keys'
-  for (const { label, keys } of editorShortcuts(ownerDocument, locale.toolbar).values()) {
-    const li = ownerDocument.createElement('li')
-    const kbd = ownerDocument.createElement('kbd')
-    kbd.textContent = keys
-    li.append(label, kbd)
-    keysList.append(li)
+  function keyGroup(title: string, entries: Iterable<{ label: string; keys: string }>) {
+    const heading = ownerDocument.createElement('h3')
+    heading.textContent = title
+    const list = ownerDocument.createElement('ul')
+    list.className = 'ophx-panel__keys'
+    for (const { label, keys } of entries) {
+      const li = ownerDocument.createElement('li')
+      const kbd = ownerDocument.createElement('kbd')
+      kbd.textContent = keys
+      li.append(label, kbd)
+      list.append(li)
+    }
+    keysPane.append(heading, list)
   }
-  const separator = ownerDocument.createElement('li')
-  const sequence = ownerDocument.createElement('kbd')
-  sequence.textContent = '-- ↵'
-  separator.append(locale.toolbar.separator!, sequence)
-  keysList.append(separator)
-  keysPane.append(keysList)
+  const shortcuts = editorShortcuts(ownerDocument, locale.toolbar)
+  keyGroup(locale.panel.keysShortcuts, shortcuts.values())
+  keyGroup(locale.panel.keysMarkdown, [
+    { label: locale.panel.heading ?? 'Heading', keys: '## … ###### ␣' },
+    { label: locale.toolbar.bulletList, keys: '- ␣ / * ␣ / + ␣' },
+    { label: locale.toolbar.orderedList, keys: '1. ␣' },
+    { label: shortcuts.get('blockquote')!.label, keys: '> ␣' },
+    { label: locale.toolbar.separator!, keys: '--- / *** ␣ / ___ ␣' },
+    { label: shortcuts.get('bold')!.label, keys: '**abc** / __abc__' },
+    { label: shortcuts.get('italic')!.label, keys: '*abc* / _abc_' },
+    { label: shortcuts.get('code')!.label, keys: '`abc`' },
+    { label: locale.panel.glossary, keys: '#' },
+    { label: '–', keys: '--' },
+    { label: '«»', keys: '""' },
+  ])
 
   const resize = mountPanelResize(host, editor.view.dom, locale.panel.resize!)
   let activeTab: PanelTab = 'structure'
