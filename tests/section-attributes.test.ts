@@ -28,7 +28,7 @@ it.each(['0.4.6', '0.4.7'])('inherits flags independently and preserves explicit
     expect(flags.get('Numbered')).toEqual({ autonumbers: true, includeToc: true })
     expect(flags.get('Outside')).toEqual({ autonumbers: null, includeToc: null })
     expect(Array.from(panel.querySelectorAll('.ophx-panel__heading'), el => el.textContent))
-      .toEqual(['Visible', 'Numbered', 'Outside'])
+      .toEqual(['Hidden', 'Inherited', 'Visible', 'Numbered', 'Hidden again', 'Outside'])
 
     const saved = await editor.saveOphx()
     const html = await readZipEntryText(saved, 'document.html')

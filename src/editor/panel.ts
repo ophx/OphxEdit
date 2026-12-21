@@ -298,8 +298,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       if (node.type.name !== 'heading') return
       const level = Number(node.attrs.level) || 2
       while (parents.length && parents[parents.length - 1].level >= level) parents.pop()
-      const text = node.textContent.trim()
-      if (!text || sectionSettings(doc.resolve(pos)).includeToc === false) return
+      // The navigation tree includes headings omitted from the document TOC.
+      const text = node.textContent.trim() || locale.toolbar.untitled
       const item = { level, pos, text, children: [] }
       const siblings = parents.at(-1)?.children ?? items
       siblings.push(item)

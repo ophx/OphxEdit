@@ -32,7 +32,7 @@ Referenced local images, videos and posters retain their filenames and bytes. Vi
 
 ## Supported HTML subset
 
-- Headings `h1`–`h6` with IDs and anchor links, `hgroup`, paragraphs, quotes, lists and checkboxes. Section attributes `autonumbers` and `include-toc` control numbering and inclusion in the table of contents.
+- Headings `h1`–`h6` with IDs and anchor links, `hgroup`, paragraphs, quotes, lists and checkboxes. Section attributes `autonumbers` and `include-toc` control numbering and inclusion in the table of contents. The navigation panel lists all section headings, including those excluded from the document table of contents.
 - Tables with editable captions, `thead` and `tbody`, figures with `figcaption`, and `dl` glossaries with `dt` and `dd` pairs and `dthd` and `ddhd` headers. OPHX 0.4.7 uses cell `width` and `align`.
 - In 0.4.7, `pre` accepts plain text or one `code` element containing text. The optional language class follows the `language-<name>` convention.
 - Unsupported markup such as `article` or `tfoot` triggers an import error. Sanitization strips active elements including `script` and `iframe`.

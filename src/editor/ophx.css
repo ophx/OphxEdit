@@ -828,7 +828,6 @@
   color: #6b7080;
   cursor: pointer;
 }
-.ophx-panel__tab[data-tab="attributes"] { display: none; }
 .ophx-panel__toggle svg,
 .ophx-panel__tab svg { width: 16px; height: 16px; }
 .ophx-panel__toggle:hover,

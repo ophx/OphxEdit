@@ -74,10 +74,12 @@ it('keeps title navigation separate from folding in view mode', () => {
   expect(visible()).toEqual(['A', 'B', 'D', 'E'])
 })
 
-it('does not make headings following an excluded sibling children of the previous section', () => {
+it('keeps the navigation hierarchy when a heading is excluded from the document TOC', () => {
   create('<h2>One</h2><section data-include-toc="false"><h2>Hidden</h2></section><h3>Next</h3>')
-  expect(visible()).toEqual(['One', 'Next'])
-  expect(branches()).toHaveLength(0)
+  expect(visible()).toEqual(['One', 'Hidden', 'Next'])
+  expect(branches()).toHaveLength(1)
+  branches()[0].click()
+  expect(visible()).toEqual(['One', 'Hidden'])
 })
 
 it('focuses a nested heading in a folded section without editing the document', () => {

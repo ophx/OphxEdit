@@ -410,7 +410,36 @@ it('wraps a heading through its subsections, stopping at an existing peer sectio
   expect(editor.state.doc.child(1).type.name).toBe('ophxSection')
 })
 
-it('updates numbering and both outlines, preserving nested section flags on reload', async () => {
+it('keeps excluded annotation and copyright sections navigable and starts numbering at the introduction', async () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const panel = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, panel, content: '<p>Start</p><h2>Аннотация</h2><p>Описание</p>' +
+    '<h2>Копирайт</h2><p>Автор</p><h2>Введение</h2>' })
+  for (const index of [0, 1]) {
+    for (const action of ['section', 'autonumbers', 'includeToc']) {
+      openHeading(index)
+      button(action).click()
+    }
+  }
+  editor.commands.setTextSelection(1)
+  toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  function check() {
+    const root = editor.view.dom
+    expect(Array.from(root.querySelectorAll('section[data-type="toc"] a'), a => a.textContent)).toEqual(['Введение'])
+    expect(tocLabels(root)).toEqual(['1.'])
+    const outline = Array.from(panel.querySelectorAll('.ophx-panel__heading'), el => el.textContent)
+    expect(outline).toContain('Введение')
+    expect(outline).toContain('Аннотация')
+    expect(outline).toContain('Копирайт')
+    expect(Array.from(root.querySelectorAll('h2[data-heading-number]'),
+      el => [el.textContent, el.getAttribute('data-heading-number')])).toEqual([['Введение', '1.']])
+  }
+  check()
+  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
+  check()
+})
+
+it('keeps nested headings in navigation when excluded from the TOC across reload', async () => {
   const toolbar = document.body.appendChild(document.createElement('div'))
   const panel = document.body.appendChild(document.createElement('div'))
   const editor = create({ toolbar, panel, content: '<section><h2>A</h2><section data-autonumbers="true" data-include-toc="true"><h3>B</h3></section></section><h2>C</h2>' })
@@ -420,7 +449,7 @@ it('updates numbering and both outlines, preserving nested section flags on relo
   expect(editor.view.dom.querySelector('h3')!.hasAttribute('data-heading-number')).toBe(false)
   openHeading(1)
   button('includeToc').click()
-  expect(Array.from(panel.querySelectorAll('.ophx-panel__heading'), el => el.textContent)).toEqual(['A', 'C'])
+  expect(Array.from(panel.querySelectorAll('.ophx-panel__heading'), el => el.textContent)).toEqual(['A', 'B', 'C'])
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   openHeading(1)
   expect(button('includeToc').getAttribute('aria-checked')).toBe('false')
@@ -465,6 +494,11 @@ it('refreshes the existing contents immediately when explicitly including the fi
   openHeading()
   button('includeToc').click()
   expect(labels()).toEqual(['Intro'])
+  const excluded = panel.querySelector<HTMLButtonElement>('.ophx-panel__heading')!
+  expect(excluded.textContent).toBe('Title')
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+  excluded.click()
+  expect(editor.state.selection.$from.parent.textContent).toBe('Title')
   editor.commands.undo()
   expect(labels()).toEqual(['Title', 'Intro'])
 })
