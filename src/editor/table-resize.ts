@@ -10,7 +10,10 @@ import { canEditStructure } from './extensions.js'
 export function renderColumns(table: HTMLTableElement, node: Node) {
   const map = TableMap.get(node)
   const cols = table.querySelectorAll<HTMLElement>(':scope > colgroup > col')
-  table.style.width = ''
+  const width = node.attrs.width
+  if (width) table.setAttribute('width', width)
+  else table.removeAttribute('width')
+  table.style.width = width && /^\d+$/.test(width) ? width + 'px' : width || ''
   table.style.minWidth = ''
   cols.forEach((col, i) => {
     col.style.minWidth = ''
@@ -30,12 +33,6 @@ export function renderColumns(table: HTMLTableElement, node: Node) {
     }
   })
   table.classList.toggle('ophx-sized-grid', Array.from(cols).every(col => !!col.style.width))
-}
-
-function commit(editor: Editor, table: Node, pos: number, widths: number[]) {
-  const tr = closeHistory(editor.state.tr)
-  applyColumnWidths(tr, table, pos, widths)
-  editor.view.dispatch(tr)
 }
 
 export function applyColumnWidths(tr: Transaction, table: Node, pos: number, widths: number[]) {
@@ -69,24 +66,42 @@ export function mountTableResize(editor: Editor) {
   const root = editor.view.dom
   const win = root.ownerDocument.defaultView!
   let cancel: (() => void) | undefined
+  let highlighted: HTMLTableElement | undefined
   function boundary(event: MouseEvent) {
     if (!canEditStructure(editor) || !(event.target instanceof Element)) return
-    const cell = event.target.closest('td,th')
-    const table = cell?.closest('table')
-    if (!cell || !table || !root.contains(table)) return
-    const box = cell.getBoundingClientRect()
+    const target = event.target
+    const table = target.matches('.tableWrapper')
+      ? target.querySelector<HTMLTableElement>(':scope > table')
+      : target.closest('table')
+    if (!table || !root.contains(table) || target.closest('caption')) return
     const x = event.clientX
-    if (Math.min(Math.abs(box.left - x), Math.abs(box.right - x)) > 5) return
+    const rect = table.getBoundingClientRect()
     const cols = Array.from(table.querySelectorAll<HTMLElement>(':scope > colgroup > col'))
+    if (rect.width && Math.abs(rect.right - x) <= 5 && event.clientY >= rect.top && event.clientY <= rect.bottom) {
+      return { table, cols, index: -1 }
+    }
+    const cell = target.closest('td,th')
+    if (!cell) return
+    const box = cell.getBoundingClientRect()
+    if (Math.min(Math.abs(box.left - x), Math.abs(box.right - x)) > 5) return
     const index = cols.findIndex((col, i) => i < cols.length - 1 &&
       Math.abs(col.getBoundingClientRect().right - x) <= 5)
     if (index >= 0) return { table, cols, index }
   }
+  function indicate(edge?: ReturnType<typeof boundary>) {
+    const next = edge?.index === -1 ? edge.table : undefined
+    if (highlighted !== next) {
+      highlighted?.classList.remove('ophx-table-resizing')
+      highlighted = next
+      highlighted?.classList.add('ophx-table-resizing')
+    }
+    root.classList.toggle('ophx-column-resize', !!edge)
+  }
   function hover(event: MouseEvent) {
-    if (!cancel) root.classList.toggle('ophx-column-resize', !!boundary(event))
+    if (!cancel) indicate(boundary(event))
   }
   function clear() {
-    root.classList.remove('ophx-column-resize')
+    if (!cancel) indicate()
   }
   function start(event: MouseEvent) {
     if (event.button !== 0 || cancel) return
@@ -102,13 +117,20 @@ export function mountTableResize(editor: Editor) {
     if (!total) return
     const percent = (px: number) => Number((px * 100 / total).toFixed(4))
     const widths = pixels.map(percent)
-    const left = pixels[index]
-    const pair = left + pixels[index + 1]
+    const outer = index === -1
+    // Retain exact percentage grids. Only pixel and implicit widths need conversion.
+    const proportional = outer && cols.every(col => col.style.width.endsWith('%')) &&
+      Math.abs(cols.reduce((sum, col) => sum + parseFloat(col.style.width), 0) - 100) < 0.01
+    const left = outer ? 0 : pixels[index]
+    const pair = outer ? 0 : left + pixels[index + 1]
+    const available = table.parentElement!.clientWidth
+    const initial = table.getBoundingClientRect().width
+    let size = initial
     const min = 25
-    if (pair <= min * 2 || widths.includes(0)) return
+    if (widths.includes(0) || (outer ? !available : pair <= min * 2)) return
     event.preventDefault()
     event.stopPropagation()
-    root.classList.add('ophx-column-resize')
+    indicate(edge)
     const controller = new win.AbortController()
     const signal = controller.signal
     cancel = () => {
@@ -119,9 +141,15 @@ export function mountTableResize(editor: Editor) {
     }
     const move = (e: MouseEvent) => {
       const delta = e.clientX - event.clientX
-      const next = delta ? Math.max(min, Math.min(pair - min, left + delta)) : left
-      widths[index] = percent(next)
-      widths[index + 1] = percent(pair - next)
+      if (outer) {
+        size = Math.min(available, Math.max(min * cols.length, initial + delta))
+        table.style.width = size * 100 / available + '%'
+        if (proportional) return
+      } else {
+        const next = delta ? Math.max(min, Math.min(pair - min, left + delta)) : left
+        widths[index] = percent(next)
+        widths[index + 1] = percent(pair - next)
+      }
       table.classList.add('ophx-sized-grid')
       cols.forEach((col, i) => {
         const width = widths[i] + '%'
@@ -132,9 +160,15 @@ export function mountTableResize(editor: Editor) {
     win.addEventListener('mouseup', e => {
       move(e)
       cancel?.()
-      if (percent(left) !== widths[index] && editor.state.doc === doc && canEditStructure(editor)) {
-        commit(editor, node, pos, widths)
-      }
+      if (editor.state.doc !== doc || !canEditStructure(editor)) return
+      const tr = closeHistory(editor.state.tr)
+      if (outer) {
+        const value = Math.max(1, Math.round(size * 100 / available)) + '%'
+        if (size === initial || value === node.attrs.width) return
+        tr.setNodeAttribute(pos, 'width', value)
+      } else if (percent(left) === widths[index]) return
+      if (!proportional) applyColumnWidths(tr, node, pos, widths)
+      editor.view.dispatch(tr)
     }, { signal })
     win.addEventListener('keydown', e => { if (e.key === 'Escape') cancel?.() }, { signal })
     win.addEventListener('blur', cancel, { signal })

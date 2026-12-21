@@ -247,6 +247,7 @@
 .ophx-image-node__resize-handle:hover { background: #082d42; }
 .ophx-image-node.ProseMirror-selectednode .ophx-image-node__resize-handle { display: grid; place-items: center; }
 .ophx-image-node__resize-handle svg { width: 8px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.ophx-editor-surface table.ophx-table-resizing { box-shadow: 2px 0 #1e88c4; }
 .ophx-editor-surface table:not([width]) { width: 100%; }
 .ophx-editor-surface table { border-collapse: collapse; table-layout: fixed; margin: 1em 0; }
 /* When colgroup defines the grid, first-row width hints must not compete with it. */

@@ -53,7 +53,7 @@ it('preserves spanning headers and proportional widths through OPHX 0.4.7', asyn
   expect(instance.editor.view.dom.querySelector('th')?.getAttribute('width')).toBe('60%')
 })
 
-it('ignores outer boundaries and read-only documents', () => {
+it('ignores the left edge, unmeasurable tables and read-only documents', () => {
   const mouse = setup()
   vi.spyOn(instance.editor.view, 'posAtCoords').mockReturnValue(null)
   expect(mouse('mousedown', 0)).toBe(false)
@@ -108,5 +108,56 @@ it('tracks single pixels during a drag without expanding a narrow table on relea
   expect(instance.getHTML()).toContain('<table width="75%">')
   expect(instance.getHTML()).not.toContain('24.3%')
   instance.editor.commands.undo()
+  expect(widths()).toEqual(['240px', '26%', '50%'])
+})
+
+function outerSetup() {
+  const mouse = setup()
+  const table = instance.editor.view.dom.querySelector('table')!
+  vi.spyOn(table, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 120))
+  Object.defineProperty(table.parentElement!, 'clientWidth', { value: 1000 })
+  const hover = () => table.querySelectorAll('td')[2].dispatchEvent(
+    new MouseEvent('mousemove', { bubbles: true, clientX: 999 }))
+  return { mouse, table, hover }
+}
+
+it('previews the outer edge live, scales pixel columns and undoes the entire drag', () => {
+  const { mouse, table, hover } = outerSetup()
+  const before = instance.getHTML()
+  hover()
+  expect(table.classList.contains('ophx-table-resizing')).toBe(true)
+  expect(mouse('mousedown', 998, 2)).toBe(true)
+  mouse('mousemove', 748)
+  expect(table.style.width).toBe('75%')
+  expect(widths()).toEqual(['24%', '26%', '50%'])
+  expect(instance.getHTML()).toBe(before)
+  mouse('mouseup', 698)
+  expect(instance.editor.view.dom.querySelector('table')!.style.width).toBe('70%')
+  expect(table.classList.contains('ophx-table-resizing')).toBe(false)
+  instance.editor.commands.undo()
+  expect(instance.getHTML()).toBe(before)
+  expect(instance.editor.view.dom.querySelector('table')!.style.width).toBe('')
+})
+
+it('restores table and column proportions after an archive round trip', async () => {
+  const { mouse } = outerSetup()
+  mouse('mousedown', 1000, 2)
+  mouse('mouseup', 650)
+  await instance.loadOphx(await instance.saveOphx())
+  expect(instance.editor.view.dom.querySelector('table')!.style.width).toBe('65%')
+  expect(widths()).toEqual(['24%', '26%', '50%'])
+})
+
+it('limits the outer edge to the available space and cancels without changing the document', () => {
+  const { mouse, table } = outerSetup()
+  const before = instance.getHTML()
+  mouse('mousedown', 1000, 2)
+  mouse('mousemove', 1200)
+  expect(table.style.width).toBe('100%')
+  mouse('mousemove', 650)
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  mouse('mouseup', 650)
+  expect(instance.getHTML()).toBe(before)
+  expect(instance.editor.view.dom.querySelector('table')!.style.width).toBe('')
   expect(widths()).toEqual(['240px', '26%', '50%'])
 })
