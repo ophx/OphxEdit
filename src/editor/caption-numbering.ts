@@ -1,6 +1,7 @@
 import { roman } from './number-format.js'
 import { headingFormat, headingsOff, romanHeadings, romanTitleHeadings, titleHeadings } from './heading-numbering.js'
-import type { Node } from '@tiptap/pm/model'
+import type { Transaction } from '@tiptap/pm/state'
+import { Fragment, type Node } from '@tiptap/pm/model'
 import { sectionSettings } from './section-attributes.js'
 import { Extension } from '@tiptap/core'
 import type { OphxExportOptions } from './ophx-archive.js'
@@ -49,6 +50,35 @@ export function tableCaptionSeed(doc: Node, pos: number, lang: string) {
   const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!doc.attrs.captionStyle
   if (numbered) return ''
   return lang === 'ru' ? 'Таблица.' : 'Table.'
+}
+
+// Keep the editor's plain prefix out of numbered content. Remember it for
+// switching back in this session, without adding private markup to OPHX.
+export function updateTableCaptionSeeds(tr: Transaction) {
+  const doc = tr.doc
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'table' || node.attrs.caption == null) return
+    const { caption, captionContent, captionSeed } = node.attrs
+    const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!doc.attrs.captionStyle
+    const schema = node.type.schema
+    if (numbered) {
+      const prefix = /^(?:Таблица|Table)\.[ \u00a0]*/.exec(caption)?.[0]
+      if (!prefix || captionSeed) return
+      const content = captionContent ? Fragment.fromJSON(schema, captionContent) : Fragment.from(schema.text(caption))
+      const seed = content.cut(0, prefix.length)
+      if (seed.textBetween(0, seed.size) !== prefix) return
+      tr.setNodeAttribute(pos, 'captionSeed', seed.toJSON())
+      tr.setNodeAttribute(pos, 'caption', caption.slice(prefix.length))
+      if (captionContent) tr.setNodeAttribute(pos, 'captionContent', content.cut(prefix.length).toJSON())
+    } else if (captionSeed) {
+      const seed = Fragment.fromJSON(schema, captionSeed)
+      const content = captionContent ? Fragment.fromJSON(schema, captionContent)
+        : caption ? Fragment.from(schema.text(caption)) : Fragment.empty
+      tr.setNodeAttribute(pos, 'caption', seed.textBetween(0, seed.size) + caption)
+      tr.setNodeAttribute(pos, 'captionContent', seed.append(content).toJSON())
+      tr.setNodeAttribute(pos, 'captionSeed', null)
+    }
+  })
 }
 
 export function numberedCaption(kind: 'table' | 'figure', title: string, index: number, style: string) {

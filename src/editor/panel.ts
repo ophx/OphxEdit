@@ -5,7 +5,7 @@ import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
-import { captionInfo, numberedCaption } from './caption-numbering.js'
+import { captionInfo, numberedCaption, updateTableCaptionSeeds } from './caption-numbering.js'
 import { glossaryEntries, insertGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
@@ -147,7 +147,9 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       if (!canEditStructure(editor)) return
       const lang = editor.view.dom.lang === 'ru' ? 'ru' : 'en'
       const value = headings ? select.value : select.value ? lang + '-' + select.value : null
-      editor.view.dispatch(closeHistory(editor.state.tr).setDocAttribute(name, value))
+      const tr = closeHistory(editor.state.tr).setDocAttribute(name, value)
+      if (!headings) updateTableCaptionSeeds(tr)
+      editor.view.dispatch(tr)
     }
     field.append(select)
     label.append(field)

@@ -132,3 +132,45 @@ it('uses the automatic table prefix only once for new table and glossary caption
   editor.commands.insertContent('Словарь')
   expect(instance.getHTML()).toContain('<dl><caption>Словарь</caption>')
 })
+
+it('replaces the table seed with automatic numbering without losing inline formatting', async () => {
+  const select = create(table.replace('<tbody>', '<caption>Таблица. <strong>Цены</strong></caption><tbody>'))
+  style(select, 'decimal')
+  expect(instance.getHTML()).toContain('<caption><strong>Цены</strong></caption>')
+  instance.undo()
+  expect(instance.getHTML()).toContain('<caption>Таблица. <strong>Цены</strong></caption>')
+  instance.redo()
+  style(select, 'upper-roman')
+  expect(instance.editor.view.dom.querySelector('caption')?.textContent).toBe('Цены')
+  const archive = await instance.saveOphx()
+  style(select, '')
+  expect(instance.getHTML()).toContain('<caption>Таблица. <strong>Цены</strong></caption>')
+  await instance.loadOphx(archive)
+  expect(instance.getHTML()).toContain('<caption><strong>Цены</strong></caption>')
+  expect(select.value).toBe('upper-roman')
+})
+
+it('leaves unnumbered sections and ordinary caption text unchanged', () => {
+  const select = create('<section data-autonumbers="false">' +
+    table.replace('<tbody>', '<caption>Таблица. Данные</caption><tbody>') + '</section>' +
+    table.replace('<tbody>', '<caption>Таблица цен</caption><tbody>'))
+  style(select, 'decimal')
+  expect(instance.getHTML()).toContain('<caption>Таблица. Данные</caption>')
+  expect(instance.getHTML()).toContain('<caption>Таблица цен</caption>')
+})
+
+it.each(['ctrlKey', 'metaKey'])('limits %s+A to the caption and saves its deletion', async modifier => {
+  create()
+  const field = edit()
+  const event = new KeyboardEvent('keydown', { key: 'a', [modifier]: true, bubbles: true, cancelable: true })
+  field.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+  const selection = document.getSelection()!
+  expect(selection.toString()).toBe('Таблица.')
+  selection.deleteFromDocument()
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  field.blur()
+  await instance.loadOphx(await instance.saveOphx())
+  expect(instance.editor.view.dom.querySelector('caption')).toBeNull()
+  expect(instance.editor.view.dom.querySelector('td')?.textContent).toBe('A')
+})

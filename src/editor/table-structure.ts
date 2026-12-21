@@ -91,6 +91,7 @@ export class OphxTableView extends TableView {
       if (first) closeHistory(tr)
       first = false
       tr.setNodeAttribute(pos, 'caption', text || null)
+      if (!text && this.node.attrs.captionSeed) tr.setNodeAttribute(pos, 'captionSeed', null)
       tr.setNodeAttribute(pos, 'captionContent', text && field.childElementCount ? parsed.content.toJSON() : null)
       this.writingCaption = true
       try { view.dispatch(tr) } finally { this.writingCaption = false }
@@ -99,6 +100,13 @@ export class OphxTableView extends TableView {
       if (this.node.attrs.caption == null) caption.remove()
     }
     field.onkeydown = event => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
+          (event.code === 'KeyA' || event.key.toLowerCase() === 'a') && !event.isComposing) {
+        event.preventDefault()
+        event.stopPropagation()
+        field.ownerDocument.getSelection()?.selectAllChildren(field)
+        return
+      }
       if (event.key !== 'Enter' && event.key !== 'Escape' || event.isComposing) return
       event.preventDefault()
       const start = view.posAtDOM(this.table, 0)
@@ -155,6 +163,7 @@ export const OphxTable = Table.extend({
       id: { default: null, parseHTML: element => element.getAttribute('id') },
       width: { default: null, parseHTML: element => element.getAttribute('width') },
       caption: { default: null, rendered: false, parseHTML: () => null },
+      captionSeed: { default: null, rendered: false, parseHTML: () => null },
       captionContent: { default: null, rendered: false, parseHTML: () => null },
     }
   },
