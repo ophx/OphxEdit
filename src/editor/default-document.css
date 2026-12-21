@@ -26,6 +26,12 @@ body table { border-collapse: collapse; }
 body :is(th, td) { border: 1px solid #cbd3dc; padding: .4em .65em; vertical-align: top; }
 body th { background: #f4f6f8; }
 body :is(img, video) { max-width: 100%; height: auto; }
+body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img:not(figure > img) {
+  width: auto;
+  height: 1em;
+  object-fit: contain;
+  vertical-align: middle;
+}
 body :is(caption, figcaption) { text-align: center; padding: .5em; }
 body table > caption { text-align: right; padding-inline: 0; }
 body dl { display: grid; grid-template-columns: 20% minmax(0, 1fr); }

@@ -200,6 +200,9 @@
 }
 .ophx-editor-surface img:not(.ProseMirror-separator, .ophx-image-node img) {
   display: inline;
+  width: auto;
+  height: 1em;
+  object-fit: contain;
   vertical-align: middle;
   border-radius: 0;
 }

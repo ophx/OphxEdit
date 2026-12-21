@@ -246,3 +246,19 @@ it('uses the configured icon limit and preserves mixed file order', async () => 
   instance.undo()
   expect(editor.getHTML()).toBe('<p>BeforeAfter</p>')
 })
+
+it.each([
+  ['<p></p>', 1],
+  ['<ul><li><p></p></li></ul>', 3],
+  ['<ol><li><p></p></li></ol>', 3],
+] as const)('leaves a text caret after an icon in %s', async (content, pos) => {
+  const editor = create({ content })
+  mockDimensions([64, 32])
+  editor.commands.setTextSelection(pos)
+  paste([png])
+  await vi.waitFor(() => expect(editor.state.selection.from).toBe(pos + 1))
+  expect(editor.state.selection.empty).toBe(true)
+  expect(editor.state.selection.$from.nodeBefore?.type.name).toBe('inlineImage')
+  editor.commands.insertContent('Продолжение')
+  expect(editor.getHTML()).toMatch(/<p><img [^>]+>Продолжение<\/p>/)
+})
