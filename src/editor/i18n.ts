@@ -63,6 +63,8 @@ export interface OphxLocale {
     deletedText?: string
     separator?: string
     searchLabel: string
+    tableGrid?: string
+    customSize?: string
     tablePopover: string
     rows: string
     cols: string
@@ -268,6 +270,8 @@ export const ophxEnLocale: OphxLocale = {
     deletedText: 'Mark as deleted',
     separator: 'Separator',
     searchLabel: 'Search text',
+    tableGrid: 'Choose on grid',
+    customSize: 'Custom size',
     tablePopover: 'Create table',
     rows: 'Rows',
     cols: 'Columns',
@@ -468,6 +472,8 @@ export const ophxRuLocale: OphxLocale = {
     deletedText: 'Пометить как удалённое',
     separator: 'Разделитель',
     searchLabel: 'Поиск по тексту',
+    tableGrid: 'Выбрать на сетке',
+    customSize: 'Другой размер',
     tablePopover: 'Создать таблицу',
     rows: 'Строки',
     cols: 'Столбцы',

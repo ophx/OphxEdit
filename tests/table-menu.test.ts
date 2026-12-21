@@ -1,3 +1,4 @@
+import { readZipEntryText } from './helpers/zip.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { TableMap } from '@tiptap/pm/tables'
 import { OphxEditor, type OphxEditorOptions } from '../src/editor/ophx-editor.js'
@@ -305,6 +306,72 @@ it('opens insertion dialogs at the empty line and reuses the configured image pi
   form.requestSubmit()
   expect(editor.state.doc.child(1).type.name).toBe('table')
   expect(rows()).toHaveLength(3)
+})
+
+function openPicker() {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  create({ toolbar, content: '<p></p>' })
+  toolbar.querySelector<HTMLButtonElement>('[data-action="table"]')!.click()
+  return document.querySelector<HTMLFormElement>('.ophx-table-popover')!
+}
+
+it('previews columns by rows and exports percentage widths in a single undo step', async () => {
+  const form = openPicker()
+  const cells = form.querySelectorAll<HTMLButtonElement>('.ophx-table-popover__grid button')
+  expect(cells).toHaveLength(80)
+  cells[12].dispatchEvent(new MouseEvent('mouseenter'))
+  expect(form.querySelector('output')!.value).toBe('3 × 2')
+  expect(form.querySelectorAll('.is-active')).toHaveLength(6)
+  cells[12].click()
+  expect(form.hidden).toBe(true)
+  const html = await readZipEntryText(await instance.saveOphx(), 'document.html')
+  const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table')!
+  expect(table.getAttribute('width')).toBe('100%')
+  expect(table.rows).toHaveLength(2)
+  expect(table.querySelectorAll('th')).toHaveLength(3)
+  for (const row of table.rows) {
+    expect(Array.from(row.cells, cell => cell.getAttribute('width'))).toEqual(['33%', '34%', '33%'])
+  }
+  instance.editor.commands.undo()
+  expect(rows()).toHaveLength(0)
+})
+
+it('moves the initial grid focus to the hovered size and continues from there with arrows', () => {
+  const form = openPicker()
+  const cells = form.querySelectorAll<HTMLButtonElement>('.ophx-table-popover__grid button')
+  expect(document.activeElement).toBe(cells[22])
+  cells[44].dispatchEvent(new MouseEvent('mouseenter'))
+  expect(document.activeElement).toBe(cells[44])
+  expect(form.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
+  cells[44].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  expect(document.activeElement).toBe(cells[45])
+  expect(form.querySelector('output')!.value).toBe('6 × 5')
+})
+
+it('allows larger custom tables without a header and rejects invalid dimensions', () => {
+  const form = openPicker()
+  form.querySelector<HTMLButtonElement>('.ophx-table-popover__toggle')!.click()
+  const [cols, count, header] = form.querySelectorAll('input')
+  cols.value = '21'
+  count.value = '9'
+  expect(form.checkValidity()).toBe(false)
+  cols.value = '11'
+  header.checked = false
+  form.requestSubmit()
+  expect(rows()).toHaveLength(9)
+  expect(rows()[0]).toHaveLength(11)
+  expect(instance.getHTML()).not.toContain('<th>')
+})
+
+it('uses the picker without a toolbar and keeps single-row tables editable as data', () => {
+  const editor = create({ content: emptyLine })
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(45, 80, 1, 18))
+  openEmptyLine()
+  button('table').click()
+  document.querySelectorAll<HTMLButtonElement>('.ophx-table-popover__grid button')[3].click()
+  expect(rows()).toEqual([['', '', '', '']])
+  expect(editor.state.doc.child(1).firstChild!.firstChild!.type.name).toBe('tableCell')
+  expect(document.querySelector('.ophx-table-popover')).toBeNull()
 })
 
 it('keeps the native menu on a blank line when context menus are disabled', () => {

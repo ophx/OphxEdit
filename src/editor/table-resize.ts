@@ -1,3 +1,4 @@
+import type { Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
@@ -33,6 +34,11 @@ export function renderColumns(table: HTMLTableElement, node: Node) {
 
 function commit(editor: Editor, table: Node, pos: number, widths: number[]) {
   const tr = closeHistory(editor.state.tr)
+  applyColumnWidths(tr, table, pos, widths)
+  editor.view.dispatch(tr)
+}
+
+export function applyColumnWidths(tr: Transaction, table: Node, pos: number, widths: number[]) {
   const map = TableMap.get(table)
   // Keep the measured grid for layout. OPHX stores whole percentages, so
   // round cumulative edges only when writing the portable cell attributes.
@@ -57,7 +63,6 @@ function commit(editor: Editor, table: Node, pos: number, widths: number[]) {
     const precise = grid.some((size, i) => size !== portable[left + i])
     if (precise || cell.attrs.layoutWidths) tr.setNodeAttribute(at, 'layoutWidths', precise ? grid : null)
   }
-  editor.view.dispatch(tr)
 }
 
 export function mountTableResize(editor: Editor) {

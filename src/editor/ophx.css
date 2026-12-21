@@ -702,7 +702,49 @@
   color: #242733;
   font: 13px/1.4 "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
-.ophx-table-popover[hidden] { display: none; }
+.ophx-table-popover { box-sizing: border-box; max-height: calc(100dvh - 16px); overflow: auto; }
+.ophx-table-popover[hidden], .ophx-table-popover [hidden] { display: none; }
+.ophx-table-popover output { text-align: right; color: #116fa5; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ophx-table-popover__grid, .ophx-table-popover fieldset {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(10, 1fr);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ophx-table-popover fieldset { grid-template-columns: 1fr 1fr; gap: 10px; }
+.ophx-table-popover fieldset input { box-sizing: border-box; }
+.ophx-table-popover__grid button {
+  aspect-ratio: 1;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ophx-table-popover__grid button::before {
+  content: "";
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid #cbd4df;
+  border-radius: 3px;
+  background: #f8fafc;
+}
+.ophx-table-popover__grid .is-active::before { background: #d7efff; border-color: #399dd6; }
+.ophx-table-popover__grid button[tabindex="0"]::before { background: #1e88c4; }
+.ophx-table-popover__toggle {
+  grid-column: 1 / -1;
+  padding: 9px 0 0;
+  border: 0;
+  border-top: 1px solid #dfe3ed;
+  background: transparent;
+  color: #116fa5;
+  font: inherit;
+  cursor: pointer;
+}
+.ophx-table-popover__toggle:hover { text-decoration: underline; }
 .ophx-table-popover__label { display: grid; gap: 5px; color: #555b69; font-size: 12px; font-weight: 600; }
 .ophx-table-popover__label input {
   width: 100%;

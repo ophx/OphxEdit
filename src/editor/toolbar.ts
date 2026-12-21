@@ -1,3 +1,4 @@
+import { mountTablePicker } from './table-picker.js'
 import { isParagraphEdit } from './paragraph-edit.js'
 import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
 import { toolbarImageHandlers } from './image-paste.js'
@@ -111,7 +112,7 @@ export function insertionActions(editor: Editor, locale: OphxLocale) {
       switch (action) {
         case 'table':
           if (dialogs) dialogs.table()
-          else editor.commands.insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+          else mountTablePicker(editor, locale.toolbar).open(true)
           break
         case 'image':
           if (dialogs) dialogs.image()
@@ -295,7 +296,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
         return
       }
       if (item.action === 'table') {
-        openTablePopover()
+        picker.open()
         return
       }
       if (item.action === 'label') {
@@ -315,85 +316,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const imageInput = createImageInput(editor, options.onInsertImage)
   host.append(imageInput)
 
-  const tablePopover = ownerDocument.createElement('form')
-  tablePopover.className = 'ophx-table-popover'
-  tablePopover.setAttribute('aria-label', locale.toolbar.tablePopover)
-  tablePopover.hidden = true
-  tablePopover.innerHTML = `
-    <label class="ophx-table-popover__label">${locale.toolbar.rows}<input name="rows" type="number" min="1" max="30" value="3" required></label>
-    <label class="ophx-table-popover__label">${locale.toolbar.cols}<input name="cols" type="number" min="1" max="20" value="3" required></label>
-    <label class="ophx-table-popover__header"><input name="header" type="checkbox" checked> ${locale.toolbar.headerRow}</label>
-    <button class="ophx-table-popover__insert" type="submit">${locale.toolbar.insertTable}</button>
-  `
-  popoverContainer.append(tablePopover)
   const tableButton = buttons.get('table')!
-  const tableRowsInput = tablePopover.querySelector<HTMLInputElement>('input[name="rows"]')!
-  const tableColsInput = tablePopover.querySelector<HTMLInputElement>('input[name="cols"]')!
-  const tableHeaderInput = tablePopover.querySelector<HTMLInputElement>('input[name="header"]')!
-
-  tableRowsInput.addEventListener('input', () => {
-    tableHeaderInput.disabled = Number(tableRowsInput.value) < 2
-  })
-
-  let tableAtCaret = false
-  const positionTablePopover = () => {
-    if (tablePopover.hidden) return
-    const rect = tableAtCaret
-      ? editor.view.coordsAtPos(editor.state.selection.from)
-      : layout.anchor(tableButton).getBoundingClientRect()
-    const width = tablePopover.offsetWidth
-    const left = Math.max(8, Math.min(rect.left, win.innerWidth - width - 8))
-    tablePopover.style.left = `${left}px`
-    tablePopover.style.top = `${Math.min(rect.bottom + 8, win.innerHeight - tablePopover.offsetHeight - 8)}px`
-  }
-
-  function closeTablePopover(): void {
-    tablePopover.hidden = true
-    tableButton.setAttribute('aria-expanded', 'false')
-    win.removeEventListener('resize', positionTablePopover)
-    for (const root of roots) root.removeEventListener('scroll', positionTablePopover, true)
-  }
-
-  function openTablePopover(atCaret = false): void {
-    if (!canEditStructure(editor)) return
-    if (!tablePopover.hidden && !atCaret) {
-      closeTablePopover()
-      return
-    }
-    tableAtCaret = atCaret
-    tablePopover.hidden = false
-    tableButton.setAttribute('aria-expanded', 'true')
-    positionTablePopover()
-    win.addEventListener('resize', positionTablePopover)
-    for (const root of roots) root.addEventListener('scroll', positionTablePopover, true)
-    tableRowsInput.focus()
-    tableRowsInput.select()
-  }
-
-  tableButton.setAttribute('aria-haspopup', 'dialog')
-  tableButton.setAttribute('aria-expanded', 'false')
-  tablePopover.addEventListener('mousedown', (event) => event.stopPropagation())
-  tablePopover.addEventListener('submit', (event) => {
-    event.preventDefault()
-    const rows = Math.max(1, Math.min(30, Number(tableRowsInput.value) || 1))
-    const cols = Math.max(1, Math.min(20, Number(tableColsInput.value) || 1))
-    tableRowsInput.value = String(rows)
-    tableColsInput.value = String(cols)
-    editor.chain().focus().insertTable({ rows, cols, withHeaderRow: rows > 1 && tableHeaderInput.checked }).run()
-    closeTablePopover()
-  })
-  tablePopover.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      closeTablePopover()
-      tableButton.focus()
-    }
-  })
-  const handleTableOutsideClick = (event: MouseEvent) => {
-    const path = event.composedPath()
-    if (!path.includes(tablePopover) && !path.includes(tableButton)) closeTablePopover()
-  }
-  ownerDocument.addEventListener('click', handleTableOutsideClick)
+  const picker = mountTablePicker(editor, locale.toolbar, popoverContainer, tableButton, () => layout.anchor(tableButton))
 
   const linkId = 'ophx-link-' + editor.instanceId
   const linkPopover = ownerDocument.createElement('form')
@@ -808,7 +732,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (insertedImagePosition !== null) editor.commands.setNodeSelection(insertedImagePosition)
   }
   insertDialogs.set(editor, {
-    table: () => openTablePopover(true),
+    table: () => picker.open(true),
     image: () => imageInput.click(),
     link: () => openLinkPopover(false),
   })
@@ -823,9 +747,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     layout.destroy()
     editor.off('transaction', handleTransaction)
     editor.view.dom.removeEventListener('ophx:editablechange', refresh)
-    ownerDocument.removeEventListener('click', handleTableOutsideClick)
-    closeTablePopover()
-    tablePopover.remove()
+    picker.destroy()
     editor.view.dom.removeEventListener('pointerover', handleLinkPointerOver)
     editor.view.dom.removeEventListener('contextmenu', handleEditorLinkClick, true)
     editor.view.dom.removeEventListener('click', handleEditorLinkClick)
