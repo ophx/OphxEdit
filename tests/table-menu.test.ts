@@ -880,3 +880,54 @@ it('retains the inferred header and rounded percentages of a table from the pick
   expect(table.tHead!.rows).toHaveLength(2)
   expect(Array.from(table.rows[0].cells, c => c.width)).toEqual(['33%', '34%', '33%'])
 })
+
+it.each([
+  [2, ['38%', '62%']],
+  [3, ['29%', '71%']],
+  [4, ['40%', '60%']],
+] as const)('normalizes the grid and spanning header after deleting cell %i’s column', async (index, widths) => {
+  const editor = create({ content: sizedTable })
+  const before = instance.getHTML()
+  open(index)
+  button('deleteColumn').click()
+  function check() {
+    const table = new DOMParser().parseFromString(instance.getHTML(), 'text/html').querySelector('table')!
+    expect(table.width).toBe('75%')
+    expect(table.caption!.textContent).toBe('Test')
+    expect(Array.from(table.rows[1].cells, c => c.width)).toEqual(widths)
+    expect(Array.from(table.tHead!.rows[0].cells, c => c.width)).toEqual(index === 4 ? ['100%'] : widths)
+    expect(table.rows[0].cells[0].colSpan).toBe(index === 4 ? 2 : 1)
+    expect(TableMap.get(editor.state.doc.firstChild!).problems).toBeNull()
+  }
+  check()
+  instance.undo()
+  expect(instance.getHTML()).toBe(before)
+  instance.redo()
+  await instance.loadOphx(await instance.saveOphx())
+  check()
+})
+
+it('removes covered rows and shortens every crossing rowspan in one undoable column deletion', async () => {
+  const editor = create({ content: '<table><tbody>' +
+    '<tr><td rowspan="4" width="20%">A</td><td rowspan="3" width="30%">B</td><td width="50%">C</td></tr>' +
+    '<tr><td>D</td></tr><tr><td>E</td></tr><tr><td>F</td><td>G</td></tr></tbody></table><p>After</p>' })
+  const before = instance.getHTML()
+  open(3)
+  button('deleteColumn').click()
+  function check() {
+    expect(rows()).toEqual([['A', 'B'], ['F']])
+    expect(TableMap.get(editor.state.doc.firstChild!)).toMatchObject({ width: 2, height: 2, problems: null })
+    const cells = editor.view.dom.querySelectorAll('td')
+    expect(Array.from(cells, c => c.rowSpan)).toEqual([2, 1, 1])
+    expect(Array.from(cells, c => c.width)).toEqual(['40%', '60%', '60%'])
+    expect(editor.state.doc.lastChild!.textContent).toBe('After')
+  }
+  check()
+  instance.undo()
+  expect(instance.getHTML()).toBe(before)
+  instance.redo()
+  const file = await instance.saveOphx()
+  expect(await readZipEntryText(file, 'document.html')).not.toContain('<tr></tr>')
+  await instance.loadOphx(file)
+  check()
+})

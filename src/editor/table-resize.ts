@@ -58,6 +58,7 @@ export function applyColumnWidths(tr: Transaction, table: Node, pos: number, wid
     if (cell.attrs.width !== width) tr.setNodeAttribute(at, 'width', width)
     if (cell.attrs.colwidth) tr.setNodeAttribute(at, 'colwidth', null)
     if (end - left > 1) tr.setNodeAttribute(at, 'splitWidths', portable.slice(left, end))
+    else if (cell.attrs.splitWidths) tr.setNodeAttribute(at, 'splitWidths', null)
     const grid = sizes.slice(left, end)
     const precise = grid.some((size, i) => size !== portable[left + i])
     if (precise || cell.attrs.layoutWidths) tr.setNodeAttribute(at, 'layoutWidths', precise ? grid : null)
