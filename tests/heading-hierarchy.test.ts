@@ -219,3 +219,81 @@ it('keeps the document title out of decimal and Roman numbering', async () => {
   expect(numbers()).toEqual(['I.', 'II.'])
   expect(editor.getHTML()).not.toContain('<section')
 })
+
+it('switches between custom counters and plain CSS without changing either file', async () => {
+  const editor = create('<p></p>')
+  const styles = {
+    'roman.css': `body { counter-reset: chapter }
+      h2 { counter-increment: chapter; counter-reset: part }
+      h2::before { content: counter(chapter, upper-roman) ". " }
+      h3:before { counter-increment: part; content: counter(chapter, upper-roman) "." counter(part) " " }`,
+    'plain.css': 'h2 { color: red }',
+  }
+  instance.setContent('<p>Start</p><h2>A</h2><h3>B</h3><h2>C</h2><h3>D</h3>', { styles })
+  const select = document.querySelector<HTMLSelectElement>('.ophx-toolbar__stylesheet')!
+  const format = document.querySelector<HTMLSelectElement>('select[name=headingNumbering]')!
+  const switchTo = (name: string) => {
+    select.value = name
+    select.dispatchEvent(new Event('change'))
+  }
+  const expected = ['I.', 'I.1', 'II.', 'II.1']
+  expect(numbers()).toEqual(expected)
+  expect(format.value).toBe('upper-roman')
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  const labels = () => Array.from(editor.view.dom.querySelectorAll('section[data-type="toc"] a'), a => a.getAttribute('data-toc-number'))
+  expect(labels()).toEqual(expected)
+  switchTo('plain.css')
+  expect(format.value).toBe('')
+  expect(labels()).toEqual([null, null, null, null])
+  instance.undo()
+  expect(select.value).toBe('roman.css')
+  expect(labels()).toEqual(expected)
+  switchTo('')
+  expect(format.disabled).toBe(true)
+  expect(format.value).toBe('')
+  switchTo('roman.css')
+  expect(labels()).toEqual(expected)
+  const restored = await instance.loadOphx(await instance.saveOphx())
+  expect(restored.styles).toEqual(styles)
+  expect(labels()).toEqual(expected)
+})
+
+it('saves heading changes per file and restores the active CSS on reload', async () => {
+  create('<p></p>')
+  const styles = { 'a.css': 'body { color: red }', 'b.css': 'h2 { color: blue }' }
+  instance.setContent('<h2>A</h2><h3>B</h3>', { styles })
+  const choose = (selector: string, value: string) => {
+    const field = document.querySelector<HTMLSelectElement>(selector)!
+    field.value = value
+    field.dispatchEvent(new Event('change'))
+  }
+  const style = '.ophx-toolbar__stylesheet'
+  const format = 'select[name=headingNumbering]'
+  expect(numbers()).toEqual([undefined, undefined])
+  choose(format, 'decimal')
+  expect(numbers()).toEqual(['1.', '1.1'])
+  choose(style, 'b.css')
+  expect(numbers()).toEqual([undefined, undefined])
+  choose(format, 'upper-roman')
+  choose(style, 'a.css')
+  expect(numbers()).toEqual(['1.', '1.1'])
+  const restored = await instance.loadOphx(await instance.saveOphx())
+  expect(restored.styles['a.css']).toContain('counter(ophx-h2)')
+  expect(restored.styles['b.css']).toContain('counter(ophx-h2, upper-roman)')
+  expect(styles['a.css']).toBe('body { color: red }')
+  choose(style, 'b.css')
+  expect(numbers()).toEqual(['I.', 'I.I'])
+})
+
+it('restores plain CSS verbatim when undoing heading numbering', async () => {
+  create('<p></p>')
+  const styles = { 'plain.css': 'h2 { color: red }' }
+  instance.setContent('<h2>A</h2>', { styles })
+  const field = document.querySelector<HTMLSelectElement>('select[name=headingNumbering]')!
+  field.value = 'decimal'
+  field.dispatchEvent(new Event('change'))
+  expect(numbers()).toEqual(['1.'])
+  instance.undo()
+  expect(numbers()).toEqual([undefined])
+  expect((await instance.loadOphx(await instance.saveOphx())).styles).toEqual(styles)
+})

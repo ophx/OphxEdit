@@ -1,3 +1,4 @@
+import { headingCounterLabels } from './heading-counters.js'
 import { isTocSection } from './toc.js'
 import type { Node } from '@tiptap/pm/model'
 import { roman } from './number-format.js'
@@ -18,6 +19,7 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
   if (cached) return cached
   const numbers = new Map<number, string>()
   const format = headingFormat(doc.attrs.headingNumbering)
+  const custom = doc.attrs.headingCounters && headingCounterLabels(doc.attrs.headingCounters)
   const numeral = format === 'upper-roman' ? roman : String
   const counters = [0, 0, 0, 0, 0, 0]
   doc.descendants((node, pos) => {
@@ -26,6 +28,11 @@ export function headingNumbers(doc: Node): ReadonlyMap<number, string> {
     const level = node.attrs.level
     const { autonumbers } = sectionSettings(doc.resolve(pos))
     if (level < 2 || !(autonumbers ?? format)) return false
+    if (custom) {
+      const label = custom(level)
+      if (label) numbers.set(pos, label)
+      return false
+    }
     const index = level - 1
     counters[index]++
     counters.fill(0, index + 1)

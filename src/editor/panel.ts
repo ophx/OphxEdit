@@ -148,7 +148,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       const lang = editor.view.dom.lang === 'ru' ? 'ru' : 'en'
       const value = headings ? select.value : select.value ? lang + '-' + select.value : null
       const tr = closeHistory(editor.state.tr).setDocAttribute(name, value)
-      if (!headings) updateTableCaptionSeeds(tr)
+      if (headings) tr.setDocAttribute('headingCounters', null)
+      else updateTableCaptionSeeds(tr)
       editor.view.dispatch(tr)
     }
     field.append(select)
@@ -162,7 +163,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     const { attrs } = editor.state.doc
     headingSelect.value = headingFormat(attrs.headingNumbering)
     captionSelect.value = attrs.captionStyle?.slice(3) ?? ''
-    headingSelect.disabled = captionSelect.disabled = !canEditStructure(editor)
+    captionSelect.disabled = !canEditStructure(editor)
+    headingSelect.disabled = captionSelect.disabled || !attrs.stylesheet
   }
   syncStyle()
   body.append(stylePane)
