@@ -48,6 +48,9 @@ body dl > :is(dthd, ddhd) { background: #f4f6f8; font-weight: 650; }
 body figure[data-align] { width: fit-content; max-width: 100%; margin-inline: 0; }
 body figure[data-align="center"] { margin-inline: auto; }
 body figure[data-align="right"] { margin-left: auto; }
+body figure[data-align] > img { margin-inline: 0; display: block; }
+body figure[data-align="center"] > img { margin-inline: auto; }
+body figure[data-align="right"] > img { margin-left: auto; }
 body figure:has(> img[data-ophx-wrap="left"]) {
   float: left;
   width: fit-content;

@@ -1,3 +1,4 @@
+import { imageConversion } from './image-conversion.js'
 import { scrollRoots } from './dom-scope.js'
 import type { PasteImages } from './image-paste.js'
 import { editFigureCaption } from './figure-caption.js'
@@ -233,6 +234,16 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const wrap = node.attrs.textWrap
     const alignment = figure?.attrs['data-align'] ?? node.attrs.alignment
     menu.append(doc.createElement('hr'))
+    const inline = node.type.name === 'inlineImage'
+    const convert = imageConversion(editor.state, locale)
+    command(inline ? 'convertToFigure' : 'convertToIcon', inline ? t.convertToFigure! : t.convertToIcon!,
+      !!convert, () => {
+        close()
+        if (!convert || !editor.state.selection.eq(selection) || editor.state.doc !== selection.$from.doc) return
+        editor.view.dispatch(convert().scrollIntoView())
+        editor.view.focus()
+      })
+    if (inline) return
     command('figureCaption', t.figureCaption!, true, () => {
       close()
       editFigureCaption(editor, locale.panel.figure!)
@@ -256,12 +267,22 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       const button = command(kind + '-' + value, label, true, () => {
         close()
         const tr = closeHistory(editor.state.tr)
-        tr.setNodeAttribute(from, 'textWrap', kind === 'wrap' ? value : 'none')
-        if (kind === 'align') {
-          tr.setNodeAttribute(from, 'alignment', value)
-          if (figure) tr.setNodeAttribute($from.before(), 'data-align', value)
+        let selected = from
+        if (kind === 'wrap') {
+          tr.setNodeAttribute(from, 'textWrap', value)
+        } else {
+          // OPHX 0.4.7 positions the whole figure, including its caption.
+          const media = node.type.create({ ...node.attrs, textWrap: 'none', alignment: 'left' })
+          if (figure) {
+            tr.setNodeAttribute($from.before(), 'data-align', value)
+            if (!node.eq(media)) tr.replaceWith(from, selection.to, media)
+          } else {
+            const block = editor.schema.nodes.ophxFigure.createChecked({ 'data-align': value }, media)
+            tr.replaceWith(from, selection.to, block)
+            selected++
+          }
         }
-        editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, from)))
+        editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, selected)))
         editor.view.focus()
       }, checked)
       button.setAttribute('role', 'menuitemradio')
@@ -413,11 +434,11 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const field = event.target.closest('dl > :is(dt,dd,dthd,ddhd)')
     const textBlock = field ?? heading?.querySelector('.ophx-heading__content') ?? heading
     let kind: MenuKind
-    const image = event.target.closest('.ophx-image-node')
+    const image = event.target.closest('.ophx-image-node') ?? event.target.closest('img[src]')
     if (image && root.contains(image)) {
       const parent = image.parentNode!
       const pos = editor.view.posAtDOM(parent, Array.prototype.indexOf.call(parent.childNodes, image))
-      if (editor.state.doc.nodeAt(pos)?.type.name !== 'image') return
+      if (!['image', 'inlineImage'].includes(editor.state.doc.nodeAt(pos)?.type.name ?? '')) return
       editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)))
       kind = 'image'
     } else if (textBlock && root.contains(textBlock)) {
@@ -451,7 +472,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (!canEditStructure(editor)) return
     const { selection } = editor.state
     let kind: MenuKind
-    if (selection instanceof NodeSelection && selection.node.type.name === 'image') kind = 'image'
+    if (selection instanceof NodeSelection && ['image', 'inlineImage'].includes(selection.node.type.name)) kind = 'image'
     else if (glossaryRow(editor)) kind = 'glossary'
     else if (isInTable(editor.state)) kind = 'table'
     else if (selection.$from.parent.type.name === 'heading') kind = 'heading'

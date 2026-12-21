@@ -616,7 +616,7 @@ it('shows effective numbering and contents defaults before creating a section', 
 
 const picture = '<img src="https://example.org/map.png" alt="Map" width="240">'
 function imageMenu(editor: OphxEditor['editor'], index = 0) {
-  const img = editor.view.dom.querySelectorAll('img')[index]
+  const img = editor.view.dom.querySelectorAll('img[src]')[index]
   const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
   img.dispatchEvent(event)
   return event.defaultPrevented
@@ -648,8 +648,11 @@ it('opens image controls only on right click and edits the clicked image', () =>
   imageMenu(editor, 1)
   expect(button('wrap-left').getAttribute('aria-checked')).toBe('true')
   button('align-center').click()
-  expect(images[1].dataset.ophxWrap).toBe('none')
-  expect(images[1].dataset.ophxAlign).toBe('center')
+  const figure = editor.view.dom.querySelector('figure[data-align="center"]')!
+  expect(figure.querySelector('.ophx-image-node')?.getAttribute('data-ophx-wrap')).toBe('none')
+  expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(1)
+  instance.undo()
+  expect(editor.view.dom.querySelector('figure')).toBeNull()
 })
 
 it('creates an editable figure caption, restores its caret and preserves it on export', async () => {
@@ -996,4 +999,63 @@ it('removes covered rows and shortens every crossing rowspan in one undoable col
   expect(await readZipEntryText(file, 'document.html')).not.toContain('<tr></tr>')
   await instance.loadOphx(file)
   check()
+})
+
+it('converts an inline icon to a figure between formatted paragraphs and back', async () => {
+  const editor = create({ content: '<p><strong>Before</strong>' + picture + '<em>After</em></p>' })
+  const before = editor.getHTML()
+  expect(imageMenu(editor)).toBe(true)
+  expect(menu()!.querySelector('[data-command=figureCaption]')).toBeNull()
+  button('convertToFigure').click()
+  expect(editor.getHTML()).toMatch(/<p><strong>Before<\/strong><\/p><figure><img .*<\/figure><p><em>After<\/em><\/p>/)
+  expect(imageMenu(editor)).toBe(true)
+  button('convertToIcon').click()
+  expect(editor.state.selection.$from.nodeBefore?.type.name).toBe('inlineImage')
+  expect(editor.getHTML()).toContain('<p>' + picture + '</p>')
+  instance.undo()
+  expect(editor.getHTML()).toContain('<figure>')
+  instance.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it.each([true, false])('keeps caption text and removes the converted figure from contents (caption first: %s)', async first => {
+  const caption = '<figcaption><strong>Map</strong></figcaption>'
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, content: '<p>Start</p><figure>' + (first ? caption + picture : picture + caption) + '</figure>' })
+  toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  expect(editor.getHTML()).toContain('list-of-figures')
+  expect(imageMenu(editor)).toBe(true)
+  button('convertToIcon').click()
+  expect(editor.getHTML()).not.toContain('list-of-figures')
+  expect(editor.getHTML()).toContain('<p><strong>Map</strong></p>')
+  expect(editor.state.selection.$from.nodeBefore?.type.name).toBe('inlineImage')
+  await instance.loadOphx(await instance.saveOphx())
+  expect(editor.view.dom.querySelector('p img[src]')?.getAttribute('alt')).toBe('Map')
+  expect(editor.getHTML()).not.toContain('<figure')
+})
+
+it('preserves the first paragraph of a list when converting its leading icon', () => {
+  const editor = create({ content: '<ul><li><p>' + picture + 'After</p></li></ul>' })
+  expect(imageMenu(editor)).toBe(true)
+  button('convertToFigure').click()
+  expect(editor.getHTML()).toMatch(/<li><p><\/p><figure>.*<\/figure><p>After<\/p><\/li>/)
+})
+
+it.each(['left', 'center', 'right'])('keeps OPHX figure alignment %s on the figure alone', async alignment => {
+  const editor = create({ content: '<figure id="map" data-align="center"><figcaption>Map</figcaption>' +
+    picture.replace('<img ', '<img data-ophx-align="right" ') + '</figure>' })
+  imageMenu(editor)
+  expect(button('align-center').getAttribute('aria-checked')).toBe('true')
+  button('align-' + alignment).click()
+  const file = await instance.saveOphx({ specVersion: '0.4.7' })
+  const html = await readZipEntryText(file, 'document.html')
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const figure = doc.querySelector('figure#map')!
+  expect(figure.getAttribute('data-align')).toBe(alignment)
+  expect(figure.firstElementChild?.localName).toBe('figcaption')
+  expect(figure.querySelector('img')?.hasAttribute('data-ophx-align')).toBe(false)
+  await instance.loadOphx(file)
+  expect(editor.view.dom.querySelector('figure#map')?.getAttribute('data-align')).toBe(alignment)
+  imageMenu(editor)
+  expect(button('align-' + alignment).getAttribute('aria-checked')).toBe('true')
 })

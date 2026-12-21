@@ -86,6 +86,8 @@ export interface OphxLocale {
     styleTab?: string
     removeCaption?: string
     saveCaption?: string
+    convertToIcon?: string
+    convertToFigure?: string
     figureCaption?: string
     glossaryCaption?: string
     deleteGlossary?: string
@@ -297,6 +299,8 @@ export const ophxEnLocale: OphxLocale = {
     styleTab: 'Style',
     removeCaption: 'Remove caption',
     saveCaption: 'Save',
+    convertToIcon: 'Convert to icon',
+    convertToFigure: 'Convert to illustration',
     figureCaption: 'Figure caption',
     glossaryCaption: 'Glossary caption',
     deleteGlossary: 'Delete glossary',
@@ -503,6 +507,8 @@ export const ophxRuLocale: OphxLocale = {
     styleTab: 'Стиль',
     removeCaption: 'Удалить подпись',
     saveCaption: 'Сохранить',
+    convertToIcon: 'Преобразовать в иконку',
+    convertToFigure: 'Преобразовать в иллюстрацию',
     figureCaption: 'Подпись рисунка',
     glossaryCaption: 'Подпись глоссария',
     deleteGlossary: 'Удалить глоссарий',

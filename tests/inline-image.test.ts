@@ -3,6 +3,7 @@ import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { exportOphx, importOphx } from '../src/editor/ophx-archive.js'
 import { readZipEntryText } from './helpers/zip.js'
 
+const bytes = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
 let instance: OphxEditor
 function create(content = '<p></p>') {
   const element = document.body.appendChild(document.createElement('div'))
@@ -17,7 +18,6 @@ afterEach(() => {
 
 it('preserves the role of each occurrence of the same image across OPHX saves', async () => {
   const editor = create()
-  const bytes = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
   const img = '<img src="mark.png" alt="Mark" width="16" height="16">'
   const html = '<p>Before ' + img + ' after</p><ul><li><p>' + img + '</p></li></ul>' +
     '<figure data-align="center"><img src="mark.png" width="240"><figcaption>Map</figcaption></figure>'
@@ -50,4 +50,29 @@ it('keeps the cursor in the same list paragraph after an inline image', () => {
   editor.commands.insertContent('Continue')
   expect(editor.state.doc.firstChild!.firstChild!.childCount).toBe(1)
   expect(editor.getHTML()).toContain('<img src="icon.png">Continue</p>')
+})
+
+it('keeps a leading icon and its label in a single paragraph across OPHX reloads (issue #11)', async () => {
+  const editor = create()
+  const label = ' – «Параметры фильтра»'
+  const html = '<p><img src="filter.png" width="96" alt="Фильтр">' + label + '</p>'
+  const file = await exportOphx(html, { assets: { 'filter.png': bytes }, specVersion: '0.4.7' })
+  const check = () => {
+    const doc = editor.state.doc
+    expect(doc.childCount).toBe(1)
+    const paragraph = doc.child(0)
+    expect(paragraph.type.name).toBe('paragraph')
+    expect(paragraph.childCount).toBe(2)
+    expect(paragraph.child(0).type.name).toBe('inlineImage')
+    expect(paragraph.child(1).text).toBe(label)
+  }
+  await instance.loadOphx(file)
+  check()
+  const archive = await instance.saveOphx()
+  const saved = new DOMParser().parseFromString(await readZipEntryText(archive, 'document.html'), 'text/html')
+  expect(saved.body.childElementCount).toBe(1)
+  const icon = saved.querySelector('body > p > img[src="filter.png"]:first-child')
+  expect(icon?.nextSibling?.nodeValue).toBe(label)
+  await instance.loadOphx(archive)
+  check()
 })

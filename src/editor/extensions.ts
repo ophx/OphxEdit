@@ -66,7 +66,7 @@ const IMAGE_WIDTH_MAX = 1200
 type ImageTextWrap = 'none' | 'left' | 'right'
 type ImageAlignment = 'left' | 'center' | 'right'
 
-function parseImageWidth(value: string | null): number | null {
+export function parseImageWidth(value: string | null): number | null {
   if (!value || !/^\d+$/.test(value)) return null
   const width = Number(value)
   return Number.isInteger(width) && width >= IMAGE_WIDTH_MIN && width <= IMAGE_WIDTH_MAX ? width : null
