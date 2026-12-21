@@ -143,9 +143,9 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const resources: Array<{ name: string; content: string | Blob | Uint8Array | ArrayBuffer }> = []
 
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
+    image.removeAttribute('data-ophx-wrap')
     if (version === OPHX_SPEC_VERSION_047) {
       // The image node adds these editor defaults even to unstyled imported images.
-      if (image.getAttribute('data-ophx-wrap') === 'none') image.removeAttribute('data-ophx-wrap')
       if (image.getAttribute('data-ophx-align') === 'left' || image.parentElement?.matches('figure[data-align]')) {
         image.removeAttribute('data-ophx-align')
       }

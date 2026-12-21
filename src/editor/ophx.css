@@ -214,16 +214,8 @@
   box-sizing: border-box;
   margin: 0 0 0.8em;
 }
-.ophx-editor-surface .ophx-image-node[data-ophx-wrap="left"] {
-  float: left;
-  margin: 0.25em 1em 0.75em 0;
-}
-.ophx-editor-surface .ophx-image-node[data-ophx-wrap="right"] {
-  float: right;
-  margin: 0.25em 0 0.75em 1em;
-}
-.ophx-editor-surface .ophx-image-node[data-ophx-wrap="none"][data-ophx-align="center"] { margin-inline: auto; }
-.ophx-editor-surface .ophx-image-node[data-ophx-wrap="none"][data-ophx-align="right"] { margin-left: auto; }
+.ophx-editor-surface .ophx-image-node[data-ophx-align="center"] { margin-inline: auto; }
+.ophx-editor-surface .ophx-image-node[data-ophx-align="right"] { margin-left: auto; }
 .ophx-editor-surface .ophx-image-node img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
 .ophx-editor-surface .ophx-image-node.ProseMirror-selectednode {
   outline: 2px solid #5868d9;
@@ -884,19 +876,7 @@
 .ophx-editor-surface figure[data-align] > .ophx-image-node { margin-inline: 0; }
 .ophx-editor-surface figure[data-align="center"] > .ophx-image-node { margin-inline: auto; }
 .ophx-editor-surface figure[data-align="right"] > .ophx-image-node { margin-left: auto; }
-.ophx-editor-surface figure:has(> .ophx-image-node[data-ophx-wrap="left"]) {
-  float: left;
-  width: fit-content;
-  max-width: 100%;
-  margin: .25em 1em .75em 0;
-}
-.ophx-editor-surface figure:has(> .ophx-image-node[data-ophx-wrap="right"]) {
-  float: right;
-  width: fit-content;
-  max-width: 100%;
-  margin: .25em 0 .75em 1em;
-}
-.ophx-editor-surface figure > .ophx-image-node[data-ophx-wrap] { float: none; margin-block: 0; }
+.ophx-editor-surface figure > .ophx-image-node { margin-block: 0; }
 .ophx-editor-surface figure > figcaption { text-align: center; padding: .5em 0; }
 
 .ophx-editor-surface pre,

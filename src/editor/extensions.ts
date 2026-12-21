@@ -63,7 +63,6 @@ const FIELD_ID_PATTERN = /^[A-Za-z0-9._-]+$/
 
 const IMAGE_WIDTH_MIN = 50
 const IMAGE_WIDTH_MAX = 1200
-type ImageTextWrap = 'none' | 'left' | 'right'
 type ImageAlignment = 'left' | 'center' | 'right'
 
 function parseImageWidth(value: string | null): number | null {
@@ -111,7 +110,7 @@ export const OphxInlineImage = Node.create({
   },
 })
 
-/** Image node with portable width and text-wrapping attributes. */
+/** Image node with portable width and alignment attributes. */
 export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabels }>({
   addOptions() {
     return {
@@ -132,18 +131,6 @@ export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabe
             ? { width: String(width) }
             : {}
         },
-      },
-      textWrap: {
-        default: 'none' as ImageTextWrap,
-        parseHTML: (element: HTMLElement): ImageTextWrap => {
-          const value = element.getAttribute('data-ophx-wrap')
-          return value === 'left' || value === 'right' ? value : 'none'
-        },
-        renderHTML: (attributes: { textWrap?: ImageTextWrap }) => ({
-          'data-ophx-wrap': attributes.textWrap === 'left' || attributes.textWrap === 'right'
-            ? attributes.textWrap
-            : 'none',
-        }),
       },
       alignment: {
         default: 'left' as ImageAlignment,
@@ -196,7 +183,6 @@ export const OphxImage = Image.extend<ImageOptions & { labels: OphxExtensionLabe
         const displayedWidth = Number(currentNode.attrs.width) || Math.round(image.getBoundingClientRect().width)
         resizeHandle.setAttribute('aria-valuenow', String(displayedWidth))
         resizeHandle.setAttribute('aria-valuetext', format(labels.pixels, { width: displayedWidth }))
-        wrapper.dataset.ophxWrap = currentNode.attrs.textWrap ?? 'none'
         wrapper.dataset.ophxAlign = currentNode.attrs.alignment ?? 'left'
       }
 

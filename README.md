@@ -6,7 +6,7 @@
 
 A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](https://tiptap.dev). It works without frameworks (React, Vue, Svelte, Angular or plain JS all work) — it only needs a DOM element. Documents are saved as a portable `.ophx` archive (HTML + CSS + images and video in a single ZIP).
 
-- Headings, lists, indentation, tables, images with text wrapping, links and colored labels.
+- Headings, lists, indentation, tables, inline icons and aligned illustrations, links and colored labels.
 - Markdown-like input: `## ` makes a heading, `- ` a bullet list, `1. ` a numbered list.
 - A formatting toolbar and keyboard shortcuts for search, undo and redo.
 - Three modes: edit, template fill (only fields change) and view.

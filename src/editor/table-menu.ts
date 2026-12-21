@@ -231,7 +231,6 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   function appendImageActions(selection: NodeSelection) {
     const { from, node, $from } = selection
     const figure = $from.parent.type.name === 'ophxFigure' ? $from.parent : null
-    const wrap = node.attrs.textWrap
     const alignment = figure?.attrs['data-align'] ?? node.attrs.alignment
     menu.append(doc.createElement('hr'))
     const inline = node.type.name === 'inlineImage'
@@ -249,55 +248,40 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       editFigureCaption(editor, locale.panel.figure!)
     })
     menu.append(doc.createElement('hr'))
-    function group(label: string) {
-      const heading = doc.createElement('div')
-      heading.className = 'ophx-table-menu__image-label'
-      heading.textContent = label
-      const row = doc.createElement('div')
-      row.className = 'ophx-table-menu__image-row'
-      row.setAttribute('role', 'group')
-      row.setAttribute('aria-label', label)
-      menu.append(heading, row)
-      return { heading, row }
-    }
-    const wrapping = group(t.textWrap)
-    const aligning = group(t.alignment)
-    function choice(kind: 'wrap' | 'align', value: string, label: string, path: string) {
-      const checked = kind === 'wrap' ? wrap === value : wrap === 'none' && alignment === value
-      const button = command(kind + '-' + value, label, true, () => {
+    const heading = doc.createElement('div')
+    heading.className = 'ophx-table-menu__image-label'
+    heading.textContent = t.alignment
+    const row = doc.createElement('div')
+    row.className = 'ophx-table-menu__image-row'
+    row.setAttribute('role', 'group')
+    row.setAttribute('aria-label', t.alignment)
+    menu.append(heading, row)
+    function choice(value: string, label: string, path: string) {
+      const button = command('align-' + value, label, true, () => {
         close()
         const tr = closeHistory(editor.state.tr)
         let selected = from
-        if (kind === 'wrap') {
-          tr.setNodeAttribute(from, 'textWrap', value)
+        const media = node.type.create({ ...node.attrs, alignment: 'left' })
+        if (figure) {
+          tr.setNodeAttribute($from.before(), 'data-align', value)
+          if (!node.eq(media)) tr.replaceWith(from, selection.to, media)
         } else {
-          // OPHX 0.4.7 positions the whole figure, including its caption.
-          const media = node.type.create({ ...node.attrs, textWrap: 'none', alignment: 'left' })
-          if (figure) {
-            tr.setNodeAttribute($from.before(), 'data-align', value)
-            if (!node.eq(media)) tr.replaceWith(from, selection.to, media)
-          } else {
-            const block = editor.schema.nodes.ophxFigure.createChecked({ 'data-align': value }, media)
-            tr.replaceWith(from, selection.to, block)
-            selected++
-          }
+          const block = editor.schema.nodes.ophxFigure.createChecked({ 'data-align': value }, media)
+          tr.replaceWith(from, selection.to, block)
+          selected++
         }
         editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, selected)))
         editor.view.focus()
-      }, checked)
+      }, alignment === value)
       button.setAttribute('role', 'menuitemradio')
       button.setAttribute('aria-label', label)
       button.title = label
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
-      const group = kind === 'wrap' ? wrapping : aligning
-      group.row.append(button)
+      row.append(button)
     }
-    choice('wrap', 'none', t.textWrapNone, 'M3 3h18M6 7h12v10H6zM3 21h18')
-    choice('wrap', 'left', t.textWrapLeft, 'M3 4h10v11H3zM16 5h5m-5 4.5h5M16 14h5M3 19h18')
-    choice('wrap', 'right', t.textWrapRight, 'M11 4h10v11H11zM3 5h5m-5 4.5h5M3 14h5M3 19h18')
-    choice('align', 'left', t.alignLeft, 'M3 4h18M3 9h11M3 14h18M3 19h11')
-    choice('align', 'center', t.alignCenter, 'M3 4h18M7 9h10M3 14h18M7 19h10')
-    choice('align', 'right', t.alignRight, 'M3 4h18M10 9h11M3 14h18M10 19h11')
+    choice('left', t.alignLeft, 'M3 4h18M3 9h11M3 14h18M3 19h11')
+    choice('center', t.alignCenter, 'M3 4h18M7 9h10M3 14h18M7 19h10')
+    choice('right', t.alignRight, 'M3 4h18M10 9h11M3 14h18M10 19h11')
     const wrapper = editor.view.nodeDOM(from)
     const image = wrapper instanceof Element ? wrapper.querySelector('img') : null
     const width = Math.round(image?.getBoundingClientRect().width || node.attrs.width || 0)
@@ -305,7 +289,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       const hint = doc.createElement('span')
       hint.textContent = width + ' px'
       hint.title = format(t.imageSizeHint, { width })
-      wrapping.heading.append(hint)
+      heading.append(hint)
     }
   }
 

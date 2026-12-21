@@ -109,10 +109,6 @@ export interface OphxLocale {
     mergeCells?: string
     splitCell?: string
     imageSize: string
-    textWrap: string
-    textWrapNone: string
-    textWrapLeft: string
-    textWrapRight: string
     alignment: string
     alignImage: string
     alignLeft: string
@@ -321,11 +317,7 @@ export const ophxEnLocale: OphxLocale = {
     deleteColumn: 'Delete column',
     mergeCells: 'Merge cells',
     splitCell: 'Split cell',
-    imageSize: 'Image size and wrapping',
-    textWrap: 'Text wrapping',
-    textWrapNone: 'No wrap',
-    textWrapLeft: 'Image left, text right',
-    textWrapRight: 'Image right, text left',
+    imageSize: 'Image size',
     alignment: 'Alignment',
     alignImage: 'Image alignment',
     alignLeft: 'Align left',
@@ -529,11 +521,7 @@ export const ophxRuLocale: OphxLocale = {
     deleteColumn: 'Удалить столбец',
     mergeCells: 'Объединить ячейки',
     splitCell: 'Разделить ячейку',
-    imageSize: 'Размер и обтекание изображения',
-    textWrap: 'Обтекание текстом',
-    textWrapNone: 'Без обтекания',
-    textWrapLeft: 'Изображение слева, текст справа',
-    textWrapRight: 'Изображение справа, текст слева',
+    imageSize: 'Размер изображения',
     alignment: 'Выравнивание',
     alignImage: 'Выравнивание изображения',
     alignLeft: 'Прижать влево',
