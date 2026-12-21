@@ -1,4 +1,5 @@
-import { Extension, Mark } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
+import { Extension, Mark, type Editor } from '@tiptap/core'
 import { Code } from '@tiptap/extension-code'
 import { canEditStructure } from './extensions.js'
 import { CodeBlock, type CodeBlockOptions } from '@tiptap/extension-code-block'
@@ -12,9 +13,56 @@ export const OphxCode = Code.extend({
   },
 })
 
+const codeIndent = '    '
+
+function editCodeLines(editor: Editor, key: 'Tab' | 'Shift-Tab' | 'Enter') {
+  const { selection, schema, tr } = editor.state
+  const { $from, $to, empty } = selection
+  if ($from.parent.type !== schema.nodes.codeBlock || !$from.sameParent($to) ||
+      !canEditStructure(editor) || editor.view.composing) return false
+
+  const text = $from.parent.textContent
+  const before = text.slice(0, $from.parentOffset)
+  const start = before.lastIndexOf('\n') + 1
+  closeHistory(tr)
+  if (key === 'Enter') {
+    const indent = /^[ \t]*/.exec(before.slice(start))![0]
+    tr.insertText('\n' + indent)
+  } else if (key === 'Tab' && empty) {
+    tr.insertText(codeIndent)
+  } else {
+    // At column zero the last line is outside the selection. Work backwards
+    // so positions stay valid and ProseMirror maps both ends of the selection.
+    const lines = text.slice(start, $to.parentOffset).split('\n')
+    let pos = $to.pos
+    for (let i = lines.length - 1; i >= 0; i--) {
+      pos -= lines[i].length
+      if (empty || pos < $to.pos) {
+        if (key === 'Tab') tr.insertText(codeIndent, pos)
+        else {
+          const prefix = /^(?:\t| {1,4})/.exec(text.slice(pos - $from.start(), pos - $from.start() + 4))
+          if (prefix) tr.delete(pos, pos + prefix[0].length)
+        }
+      }
+      pos--
+    }
+  }
+  if (tr.docChanged) editor.view.dispatch(tr.scrollIntoView())
+  return true
+}
+
 export const OphxCodeBlock = CodeBlock.extend<CodeBlockOptions & { languageLabel?: string; unsetLabel?: string }>({
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      Tab: () => editCodeLines(this.editor, 'Tab'),
+      'Shift-Tab': () => editCodeLines(this.editor, 'Shift-Tab'),
+      Enter: () => editCodeLines(this.editor, 'Enter'),
+      'Ctrl-Enter': () => canEditStructure(this.editor) && this.editor.commands.exitCode(),
+    }
+  },
   addNodeView() {
-    const { languageLabel = 'Language', unsetLabel = 'Attribute not set' } = this.options
+    const { languageLabel = 'Language', unsetLabel = languageLabel } = this.options
     return ({ node, view, editor, getPos }) => {
       const doc = view.dom.ownerDocument
       const dom = doc.createElement('pre')

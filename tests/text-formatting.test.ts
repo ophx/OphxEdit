@@ -87,7 +87,7 @@ it('switches script position and changes paragraph style from the toolbar', () =
   expect(instance.getHTML()).not.toContain('<sub>')
   click('[data-action="pre"]')
   expect(instance.getHTML()).toContain('<pre>Text</pre>')
-  expect(toolbar.querySelector('.ophx-toolbar__style-label')?.textContent).toBe('Блок кода')
+  expect(toolbar.querySelector('.ophx-toolbar__style-label')?.textContent).toBe('Блок технического текста')
   expect(toolbar.querySelector<HTMLButtonElement>('[data-action="code"]')?.disabled).toBe(true)
   click('[data-value="p"]')
   expect(instance.getHTML()).toContain('<p>Text</p>')
@@ -156,7 +156,8 @@ it('inserts an empty code block at the caret and keeps newlines inside it', () =
   editor.view.setProps({ handleScrollToSelection: () => true })
   editor.commands.setTextSelection(7)
   const button = toolbar.querySelector<HTMLButtonElement>('[data-action="pre"]')!
-  expect(button.getAttribute('aria-label')).toContain('Блок кода')
+  expect(button.getAttribute('aria-label')).toContain('Блок технического текста')
+  expect(toolbar.querySelector('[data-action="code"]')?.getAttribute('aria-label')).toContain('Технический текст')
   button.click()
   expect(editor.getHTML()).toContain('<p>Before</p><pre></pre><p>After</p>')
   expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock')
@@ -171,7 +172,7 @@ it('edits the code language independently of the text and restores it from OPHX'
   const editor = create('<pre>  SELECT  1</pre>')
   const badge = editor.view.dom.querySelector<HTMLButtonElement>('.ophx-code-language button')!
   const input = editor.view.dom.querySelector<HTMLInputElement>('.ophx-code-language input')!
-  expect(badge.textContent).toBe('Атрибут не задан')
+  expect(badge.textContent).toBe('Язык')
   const edit = (value: string, key: string) => {
     badge.click()
     input.value = value
@@ -215,4 +216,124 @@ it('continues a block quote with Enter and exits on a blank paragraph', () => {
   enter()
   expect(editor.isActive('blockquote')).toBe(false)
   expect(editor.getHTML()).toBe('<blockquote><p>Quote</p></blockquote><p></p><p>After</p>')
+})
+
+it.each(['code', 'pre'])('joins selected HTML lines into one literal block with %s', async action => {
+  const editor = create('<p><code>&lt;div&gt;</code></p><p>&lt;input/&gt;</p><p>&lt;/div&gt;</p><p>After</p>')
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  const before = editor.getHTML()
+  editor.commands.setTextSelection({ from: 1, to: 24 })
+  toolbar.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click()
+  const expected = '<pre>&lt;div&gt;\n&lt;input/&gt;\n&lt;/div&gt;</pre><p>After</p>'
+  expect(editor.getHTML()).toBe(expected)
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+  editor.commands.redo()
+  await instance.loadOphx(await instance.saveOphx(options))
+  expect(editor.getHTML()).toBe(expected)
+})
+
+it('preserves surrounding prose, indentation, line breaks and blank lines', () => {
+  const editor = create('<p>Before A<br>B</p><p></p><p>C After</p>')
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  editor.commands.insertContentAt(10, '  ')
+  editor.commands.setTextSelection({ from: 8, to: 18 })
+  toolbar.querySelector<HTMLButtonElement>('[data-action="code"]')!.click()
+  expect(editor.getHTML()).toBe('<p>Before </p><pre>A\n  B\n\nC</pre><p> After</p>')
+})
+
+it('keeps a single selected fragment inline with the code button', () => {
+  const editor = create('<p>Before A After</p>')
+  editor.commands.setTextSelection({ from: 8, to: 9 })
+  toolbar.querySelector<HTMLButtonElement>('[data-action="code"]')!.click()
+  expect(editor.getHTML()).toBe('<p>Before <code>A</code> After</p>')
+})
+
+function codeKey(key: string, modifiers: KeyboardEventInit = {}) {
+  const view = instance.editor.view
+  view.setProps({ handleScrollToSelection: () => true })
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers })
+  view.dom.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+}
+
+it('indents code, continues indentation, outdents and exits with Ctrl+Enter', () => {
+  const editor = create('<pre>let x</pre>')
+  editor.commands.setTextSelection(1)
+  codeKey('Tab')
+  expect(editor.state.selection.from).toBe(5)
+  editor.commands.setTextSelection(10)
+  codeKey('Enter')
+  expect(editor.state.doc.firstChild?.textContent).toBe('    let x\n    ')
+  codeKey('Tab', { shiftKey: true })
+  expect(editor.state.doc.firstChild?.textContent).toBe('    let x\n')
+  codeKey('Enter', { ctrlKey: true })
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  expect(editor.state.doc.firstChild?.textContent).toBe('    let x\n')
+})
+
+it('indents selected lines once, skips the next line and preserves selection and OPHX whitespace', async () => {
+  const editor = create('<pre><code class="language-js">a\nb\nc</code></pre>')
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  codeKey('Tab')
+  const indented = '    a\n    b\nc'
+  expect(editor.state.doc.firstChild?.textContent).toBe(indented)
+  expect(editor.state.selection.empty).toBe(false)
+  const file = await instance.saveOphx(options)
+  codeKey('Tab', { shiftKey: true })
+  expect(editor.state.doc.firstChild?.textContent).toBe('a\nb\nc')
+  expect(editor.state.selection).toMatchObject({ from: 1, to: 5 })
+  editor.commands.undo()
+  expect(editor.state.doc.firstChild?.textContent).toBe(indented)
+  await instance.loadOphx(file)
+  expect(editor.state.doc.firstChild?.textContent).toBe(indented)
+})
+
+it('outdents partial indentation and imported tabs at the start of a line', () => {
+  const editor = create('<pre>  a\n\tb</pre>')
+  editor.commands.setTextSelection(1)
+  codeKey('Tab', { shiftKey: true })
+  expect(editor.state.doc.firstChild?.textContent).toBe('a\n\tb')
+  editor.commands.setTextSelection(3)
+  codeKey('Tab', { shiftKey: true })
+  expect(editor.state.doc.firstChild?.textContent).toBe('a\nb')
+})
+
+it('toggles a code block back to text and tracks the active button at the caret', () => {
+  const editor = create('<p>Before</p><pre><code class="language-js">a\n    b\n\nc</code></pre><p>After</p>')
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  const button = toolbar.querySelector<HTMLButtonElement>('[data-action="pre"]')!
+  const before = editor.getHTML()
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  editor.commands.setTextSelection(15)
+  expect(button.classList.contains('is-active')).toBe(true)
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  button.click()
+  expect(editor.getHTML()).toBe('<p>Before</p><p>a<br>    b<br><br>c</p><p>After</p>')
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  expect(button.classList.contains('is-active')).toBe(false)
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('removes code formatting on a second click with the text still selected', () => {
+  const editor = create('<p>Example</p>')
+  editor.commands.setTextSelection({ from: 1, to: 8 })
+  const button = toolbar.querySelector<HTMLButtonElement>('[data-action="pre"]')!
+  button.click()
+  expect(editor.state.selection.empty).toBe(false)
+  expect(editor.getHTML()).toBe('<pre>Example</pre><p></p>')
+  button.click()
+  expect(editor.getHTML()).toBe('<p>Example</p><p></p>')
+})
+
+it('toggles joined lines back to text without moving to the following paragraph', () => {
+  const editor = create('<p>A</p><p>B</p><p>After</p>')
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  const button = toolbar.querySelector<HTMLButtonElement>('[data-action="pre"]')!
+  button.click()
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  button.click()
+  expect(editor.getHTML()).toBe('<p>A<br>B</p><p>After</p>')
 })

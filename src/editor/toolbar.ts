@@ -817,27 +817,66 @@ function findInsertedImagePosition(previousDoc: Transaction['before'], currentDo
   return insertedPosition
 }
 
+function focusInsertedCode(tr: Transaction) {
+  // Splitting a paragraph can leave the selection in the trailing text.
+  // Limit the search to the inserted range so existing blocks are skipped.
+  tr.mapping.maps.at(-1)?.forEach((_from, _to, start, end) => {
+    tr.doc.nodesBetween(start, end, (node, pos) => {
+      if (node.type.name === 'codeBlock' && pos >= start && pos + node.nodeSize <= end) {
+        tr.setSelection(TextSelection.create(tr.doc, pos + 1 + node.content.size))
+      }
+    })
+  })
+}
+
+// A block type change formats each paragraph separately. Join only sibling
+// paragraphs so a selection across cells or sections never flattens their structure.
+function joinCodeLines(editor: Editor) {
+  const { selection, schema } = editor.state
+  if (!(selection instanceof TextSelection) || selection.empty) return false
+  const { $from, $to } = selection
+  if ($from.depth !== $to.depth || $from.node(-1) !== $to.node(-1)) return false
+  const lines: string[] = []
+  let plain = true
+  selection.content().content.forEach(block => {
+    if (block.type !== schema.nodes.paragraph) {
+      plain = false
+      return
+    }
+    block.forEach(child => {
+      if (!child.isText && child.type !== schema.nodes.hardBreak) plain = false
+    })
+    lines.push(block.textBetween(0, block.content.size, '', '\n'))
+  })
+  const text = lines.join('\n')
+  if (!plain || !text.includes('\n') ||
+      !$from.node(-1).canReplaceWith($from.index(-1), $to.index(-1) + 1, schema.nodes.codeBlock)) return false
+  const block = schema.nodes.codeBlock.create(null, schema.text(text))
+  return editor.chain().focus().command(({ tr }) => {
+    closeHistory(tr).replaceSelectionWith(block, false)
+    focusInsertedCode(tr)
+    return true
+  }).run()
+}
+
 function runAction(action: string, editor: Editor, locale: OphxLocale): void {
+  if ((action === 'pre' || action === 'code') && joinCodeLines(editor)) return
   const chain = editor.chain().focus()
   switch (action) {
     case 'glossary': insertGlossary(editor); break
     case 'highlight': chain.toggleMark('label').run(); break
     case 'blockquote': chain.toggleBlockquote().run(); break
     case 'pre':
+      if (editor.isActive('codeBlock')) {
+        chain.setParagraph().run()
+        break
+      }
       if (!editor.state.selection.empty) {
         chain.setCodeBlock().run()
         break
       }
       chain.insertContent({ type: 'codeBlock' }).command(({ tr }) => {
-        // Splitting a paragraph can leave the selection in the trailing text.
-        // Limit the search to the inserted range so existing blocks are skipped.
-        tr.mapping.maps.at(-1)?.forEach((_from, _to, start, end) => {
-          tr.doc.nodesBetween(start, end, (node, pos) => {
-            if (node.type.name === 'codeBlock' && pos >= start && pos + node.nodeSize <= end) {
-              tr.setSelection(TextSelection.create(tr.doc, pos + 1))
-            }
-          })
-        })
+        focusInsertedCode(tr)
         return true
       }).run()
       break
