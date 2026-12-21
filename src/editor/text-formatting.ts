@@ -115,6 +115,20 @@ export const OphxAbbreviation = Mark.create({
   parseHTML() {
     return [{ tag: 'abbr[title]' }]
   },
+  addMarkView() {
+    return ({ view, HTMLAttributes }) => {
+      const doc = view.dom.ownerDocument
+      const dom = doc.createElement('abbr')
+      for (const [key, value] of Object.entries(HTMLAttributes)) {
+        if (value != null) dom.setAttribute(key, value)
+      }
+      // Suppress a second, native tooltip without changing the saved abbr.
+      const contentDOM = doc.createElement('span')
+      contentDOM.title = ''
+      dom.append(contentDOM)
+      return { dom, contentDOM }
+    }
+  },
   renderHTML({ HTMLAttributes }) {
     return ['abbr', HTMLAttributes, 0]
   },

@@ -1400,3 +1400,20 @@
 .ophx-image-drop.is-blocked svg { width: 18px; height: 18px; }
 .ophx-image-drop.is-blocked g,
 .ophx-image-drop:not(.is-blocked) svg > path { display: none; }
+
+.ophx-term-tooltip {
+  position: fixed;
+  z-index: 1100;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border: 1px solid #dfe3ed;
+  border-radius: 6px;
+  background: #fff;
+  color: #242733;
+  box-shadow: 0 4px 16px rgba(24, 32, 48, 0.16);
+  font: 13px/1.45 "Segoe UI", Tahoma, sans-serif;
+  overflow-wrap: anywhere;
+}

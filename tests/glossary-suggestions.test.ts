@@ -125,3 +125,32 @@ it('closes the empty state with Escape without replacing the query', () => {
   expect(document.querySelector('.ophx-glossary-suggestions')).toBeNull()
   expect(editor.view.dom.querySelector('p')?.textContent).toBe('#xyz')
 })
+
+it.each(['edit', 'view', 'fill'] as const)('shows a real definition tooltip on hover in %s mode', async mode => {
+  const host = document.body.appendChild(document.createElement('div'))
+  const editor = create('<p></p>', host)
+  editor.commands.insertContent('#АВ')
+  options()[0].click()
+  await instance.loadOphx(await instance.saveOphx())
+  instance.setMode(mode)
+  const term = editor.view.dom.querySelector('abbr')!
+  const before = editor.getHTML()
+  const target = term.firstElementChild ?? term
+  target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+  expect(host.querySelector('[role="tooltip"]')?.textContent).toBe('Вторая & третья')
+  expect(editor.getHTML()).toBe(before)
+  term.dispatchEvent(new MouseEvent('mouseleave'))
+  expect(host.querySelector('[role="tooltip"]')).toBeNull()
+})
+
+it('looks up missing titles and handles empty definitions without modifying the document', () => {
+  const editor = create('<p><abbr title="">АБ</abbr> <abbr title="">Пусто</abbr></p>')
+  const [first, second] = editor.view.dom.querySelectorAll('abbr')
+  first.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+  expect(document.querySelector('.ophx-term-tooltip')?.textContent).toBe('Первая')
+  second.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+  expect(document.querySelector('.ophx-term-tooltip')?.textContent).toBe('No definition provided')
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(document.querySelector('.ophx-term-tooltip')).toBeNull()
+  expect(editor.getHTML()).toContain('<abbr title="">АБ</abbr>')
+})

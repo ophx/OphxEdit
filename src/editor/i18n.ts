@@ -165,6 +165,7 @@ export interface OphxLocale {
     noHeadings: string
     createGlossary?: string
     goGlossary?: string
+    glossaryNoDefinition?: string
     glossaryNoMatches?: string
     emptyGlossary: string
     invalidProperty?: string
@@ -375,6 +376,7 @@ export const ophxEnLocale: OphxLocale = {
     noHeadings: 'No headings yet',
     createGlossary: 'Create glossary',
     goGlossary: 'Go to glossary',
+    glossaryNoDefinition: 'No definition provided',
     glossaryNoMatches: 'No matches found',
     emptyGlossary: 'No terms yet.',
     invalidProperty: 'Enter a name other than label.',
@@ -580,6 +582,7 @@ export const ophxRuLocale: OphxLocale = {
     noHeadings: 'Заголовков пока нет',
     createGlossary: 'Создать глоссарий',
     goGlossary: 'Перейти к глоссарию',
+    glossaryNoDefinition: 'Описание не задано',
     glossaryNoMatches: 'Совпадений не найдено',
     emptyGlossary: 'Пока нет терминов.',
     invalidProperty: 'Введите имя, отличное от label.',

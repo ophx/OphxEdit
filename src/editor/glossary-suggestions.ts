@@ -35,6 +35,7 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
   const root = editor.view.dom
   const doc = root.ownerDocument
   const win = doc.defaultView!
+  const destroyTooltip = mountTermTooltip(editor, container, labels)
   const list = doc.createElement('div')
   list.className = 'ophx-glossary-suggestions'
   list.id = 'ophx-terms-' + editor.instanceId
@@ -177,7 +178,61 @@ export function mountGlossarySuggestions(editor: Editor, container: HTMLElement 
 
   editor.on('transaction', update)
   return () => {
+    destroyTooltip()
     editor.off('transaction', update)
     close()
+  }
+}
+
+function mountTermTooltip(editor: Editor, container: HTMLElement | ShadowRoot, labels: OphxLocale['panel']) {
+  const root = editor.view.dom
+  const doc = root.ownerDocument
+  const win = doc.defaultView!
+  const tip = doc.createElement('div')
+  tip.className = 'ophx-term-tooltip'
+  tip.setAttribute('role', 'tooltip')
+  let current: HTMLElement | null = null
+  let listeners: AbortController | undefined
+
+  function hide() {
+    listeners?.abort()
+    listeners = undefined
+    current = null
+    tip.remove()
+  }
+
+  function show(event: MouseEvent) {
+    if (event.buttons || !(event.target instanceof Element)) return
+    const term = event.target.closest<HTMLElement>('abbr[title]')
+    if (!term || term === current) return
+    hide()
+    current = term
+    const name = term.textContent?.trim()
+    const definition = term.title.trim() ||
+      glossaryEntries(editor.state.doc).find(entry => entry.term === name && entry.definition)?.definition
+    tip.textContent = definition || labels.glossaryNoDefinition || 'No definition provided'
+    container.append(tip)
+    const box = Array.from(term.getClientRects()).find(rect => event.clientY >= rect.top && event.clientY <= rect.bottom)
+      ?? term.getBoundingClientRect()
+    const left = box.left + (box.width - tip.offsetWidth) / 2
+    const above = box.top - tip.offsetHeight - 7
+    tip.style.left = Math.max(8, Math.min(left, win.innerWidth - tip.offsetWidth - 8)) + 'px'
+    tip.style.top = Math.max(8, above >= 8 ? above : Math.min(box.bottom + 7, win.innerHeight - tip.offsetHeight - 8)) + 'px'
+    listeners = new win.AbortController()
+    const { signal } = listeners
+    term.addEventListener('mouseleave', hide, { signal })
+    root.addEventListener('pointerdown', hide, { signal })
+    doc.addEventListener('keydown', hide, { signal, capture: true })
+    win.addEventListener('blur', hide, { signal })
+    win.addEventListener('resize', hide, { signal })
+    for (const tree of scrollRoots(root)) tree.addEventListener('scroll', hide, { signal, capture: true })
+  }
+
+  root.addEventListener('mouseover', show)
+  editor.on('update', hide)
+  return () => {
+    root.removeEventListener('mouseover', show)
+    editor.off('update', hide)
+    hide()
   }
 }
