@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { readDraft, STORAGE_KEY, storeDraft } from '../src/demo-draft.js'
+import { readDraft, recoverLockedBlocks, STORAGE_KEY, storeDraft } from '../src/demo-draft.js'
 import { documentProperties } from '../src/editor/document-properties.js'
 import { exportOphx, importOphx } from '../src/editor/ophx-archive.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
@@ -96,5 +96,48 @@ it('batches typing but writes the latest demo draft on pagehide', async () => {
   } finally {
     instance.destroy()
     document.body.replaceChildren()
+  }
+})
+
+it('restores text below an hgroup in a legacy template draft and on reopening', async () => {
+  const html = '<hgroup><h1>Привет</h1><p>Мир</p></hgroup>' +
+    '<p contenteditable="false">Первый</p><p contenteditable="false">Второй</p>' +
+    '<table contenteditable="false" width="60%"><tbody><tr><td>Текст</td></tr></tbody></table>'
+  storeDraft({ html, bodyContentEditable: 'false' })
+  const instance = new OphxEditor({ element: document.createElement('div') })
+  try {
+    const draft = readDraft()
+    instance.setContent(draft.html!, draft)
+    const archive = await instance.saveOphx()
+    await instance.loadOphx(archive)
+    const confirm = vi.fn(() => true)
+    recoverLockedBlocks(instance, confirm)
+    expect(confirm).not.toHaveBeenCalled()
+    instance.setMode('edit')
+    recoverLockedBlocks(instance, () => false)
+    expect(instance.getHTML()).toContain('contenteditable="false"')
+    recoverLockedBlocks(instance, confirm)
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(instance.getHTML()).not.toContain('contenteditable="false"')
+    expect(instance.editor.view.dom.querySelectorAll(':scope > p[contenteditable="false"]')).toHaveLength(0)
+    instance.undo()
+    expect(instance.getHTML()).toContain('contenteditable="false"')
+  } finally {
+    instance.destroy()
+  }
+})
+
+it('leaves mixed locks intact and preserves nested restrictions during draft recovery', () => {
+  const instance = new OphxEditor({ element: document.createElement('div') })
+  try {
+    const confirm = vi.fn(() => true)
+    instance.setContent('<p>Editable</p><p contenteditable="false">Protected</p>')
+    recoverLockedBlocks(instance, confirm)
+    expect(confirm).not.toHaveBeenCalled()
+    instance.setContent('<p contenteditable="false">Text <span contenteditable="false">Fixed</span></p>')
+    recoverLockedBlocks(instance, confirm)
+    expect(instance.getHTML()).toContain('<p>Text <span contenteditable="false">Fixed</span></p>')
+  } finally {
+    instance.destroy()
   }
 })

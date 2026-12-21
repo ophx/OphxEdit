@@ -1,4 +1,4 @@
-import { readDraft, storeDraft } from './demo-draft.js'
+import { readDraft, recoverLockedBlocks, storeDraft } from './demo-draft.js'
 import { documentProperties } from './editor/document-properties.js'
 import './demo.css'
 import { mountToolbar, OphxEditor, type OphxEditorMode } from './index'
@@ -203,8 +203,10 @@ function initDemo(): void {
       button.setAttribute('aria-checked', String(active))
     }
   }
+  const checkLocks = () => recoverLockedBlocks(editor, () => window.confirm(s.confirmUnlock))
   const setMode = (mode: OphxEditorMode) => {
     editor.setMode(mode)
+    checkLocks()
     syncModeSwitch()
     document.querySelector('#status-message')!.textContent = MODE_STATUS[mode]
   }
@@ -212,6 +214,7 @@ function initDemo(): void {
     button.addEventListener('click', () => setMode(button.dataset.mode as OphxEditorMode))
   }
   syncModeSwitch()
+  checkLocks()
 
 
   const templateList = document.querySelector<HTMLElement>('#template-list')!
@@ -240,9 +243,11 @@ function initDemo(): void {
     const file = fileInput.files?.[0]
     if (!file) return
     try {
-      await editor.loadOphx(file)
+      const loaded = await editor.loadOphx(file)
+      if (editor.mode === 'fill' && loaded.bodyContentEditable !== 'false') editor.setMode('edit')
       isUntouched = false
       activeTemplateId = null
+      checkLocks()
       syncModeSwitch()
       saveDraft(s.opened)
     } catch (error) {

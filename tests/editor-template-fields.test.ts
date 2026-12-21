@@ -45,6 +45,26 @@ describe('OphxEditor template fields integration', () => {
     expect(editor.mode).toBe('fill')
   })
 
+  it('keeps inherited template restrictions out of editable paragraphs after reopening', async () => {
+    const editor = createEditor()
+    editor.setContent('<p>Ordinary text</p><p contenteditable="false">Locked</p>', {
+      bodyContentEditable: 'false',
+    })
+    await editor.loadOphx(await editor.saveOphx())
+    expect(editor.mode).toBe('fill')
+    editor.editor.commands.insertContentAt(1, 'X')
+    expect(editor.getText()).not.toContain('XOrdinary')
+    editor.setMode('edit')
+    const [ordinary, locked] = editor.editor.view.dom.querySelectorAll('p')
+    expect(ordinary.hasAttribute('contenteditable')).toBe(false)
+    expect(locked.getAttribute('contenteditable')).toBe('false')
+    editor.editor.commands.insertContentAt(1, 'X')
+    expect(editor.getText()).toContain('XOrdinary')
+    const reopened = await importOphx(await editor.saveOphx())
+    expect(reopened.bodyContentEditable).toBe('false')
+    expect(reopened.html).toContain('<p>XOrdinary text</p>')
+  })
+
   it('exposes a span field via getFields()', async () => {
     const editor = createEditor()
     const html = fieldHtml(

@@ -443,11 +443,8 @@ async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'le
   }
 
   const bodyContentEditable = document.body.getAttribute('contenteditable')
-  if (bodyContentEditable === 'false') {
-    for (const child of Array.from(document.body.children)) {
-      if (!child.hasAttribute('contenteditable')) child.setAttribute('contenteditable', 'false')
-    }
-  }
+  // The editor enforces the body restriction in fill mode. Copying it onto
+  // children would turn inherited state into permanent per-block overrides.
   sanitizeDocument(document)
 
   const styleEntries = Object.entries(styles)

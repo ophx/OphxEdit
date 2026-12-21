@@ -1,4 +1,4 @@
-import type { OphxSetContentOptions } from './editor/ophx-editor.js'
+import type { OphxEditor, OphxSetContentOptions } from './editor/ophx-editor.js'
 
 export const STORAGE_KEY = 'ophx-editor-content'
 
@@ -80,4 +80,22 @@ export function readDraft(): Draft {
   } catch {
     return {}
   }
+}
+
+// Older imports copied the body lock onto every top-level block. Explicit
+// locks look identical, so only repair a uniformly locked body with consent.
+export function recoverLockedBlocks(instance: OphxEditor, confirmRepair: () => boolean) {
+  if (instance.mode !== 'edit') return
+  const { state, view } = instance.editor
+  const positions: number[] = []
+  let hasUnlockedBlock = false
+  state.doc.forEach((node, pos) => {
+    if (node.type.name === 'ophxHgroup' || !('contenteditable' in node.attrs)) return
+    if (node.attrs.contenteditable === 'false') positions.push(pos)
+    else if (node.textContent || node.type.name === 'table') hasUnlockedBlock = true
+  })
+  if (!positions.length || hasUnlockedBlock || !confirmRepair()) return
+  const tr = state.tr
+  for (const pos of positions) tr.setNodeAttribute(pos, 'contenteditable', null)
+  view.dispatch(tr)
 }

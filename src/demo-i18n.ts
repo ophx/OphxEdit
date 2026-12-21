@@ -42,6 +42,7 @@ export interface DemoStrings {
   openFailed: string
   documentName: string
   languageLabel: string
+  confirmUnlock: string
   confirmReplace: (title: string) => string
   words: (n: number) => string
   fieldProgress: (filled: number, total: number, missing: number) => string
@@ -98,6 +99,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     openFailed: 'Could not open .ophx file',
     documentName: 'Document',
     languageLabel: 'Language',
+    confirmUnlock: 'The main document blocks are locked. An older editor may have added these locks. Unlock them for editing? You can undo this change.',
     confirmReplace: (title) => `Open "${title}"? The current document will be replaced.`,
     words: (n) => `${n} word${n === 1 ? '' : 's'}`,
     fieldProgress: (filled, total, missing) => missing
@@ -146,6 +148,7 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     openFailed: 'Не удалось открыть файл .ophx',
     documentName: 'Документ',
     languageLabel: 'Язык',
+    confirmUnlock: 'Основные блоки документа заблокированы. Это могло произойти при загрузке в старой версии редактора. Разрешить их редактирование? Изменение можно отменить.',
     confirmReplace: (title) => `Открыть «${title}»? Текущий документ будет заменён.`,
     words: ruWords,
     fieldProgress: (filled, total, missing) => missing
