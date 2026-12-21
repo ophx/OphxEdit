@@ -1,3 +1,4 @@
+import { codeLanguage } from './code-language.js'
 // Word frequently exports list items as paragraphs with a separate marker
 // inside a conditional comment. Read the raw style before CSSOM drops mso-*.
 function wordLists(root: DocumentFragment) {
@@ -85,6 +86,7 @@ export function normalizeClipboardHTML(html: string, doc: Document) {
     for (const name of element.getAttributeNames()) {
       if (/^(on|xmlns|[ovw]:|data-)/i.test(name) || name === 'contenteditable') element.removeAttribute(name)
     }
+    if (element.localName === 'code' && codeLanguage(element)) continue
     const language = element.localName === 'code' && element.getAttribute('class')?.match(/\blanguage-[\w+#.-]+/)?.[0]
     if (language) element.setAttribute('class', language)
     else element.removeAttribute('class')

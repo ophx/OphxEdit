@@ -363,3 +363,23 @@ it.each(['\nabc', '\n\n  abc\n', '\n', '\n  ', '\n\n\n'])('preserves initial cod
     expect(editor.state.doc.child(1).attrs.language).toBe('js')
   }
 })
+
+it.each(['Visual Basic', 'трололо  тест'])('preserves the full language name "%s" in document.html', async language => {
+  const editor = create('<pre>example</pre>')
+  const root = editor.view.dom
+  root.querySelector<HTMLButtonElement>('.ophx-code-language button')!.click()
+  const input = root.querySelector<HTMLInputElement>('.ophx-code-language input')!
+  input.value = '  ' + language + '  '
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  const file = await instance.saveOphx(options)
+  expect(await readZipEntryText(file, 'document.html')).toContain(`<code class="language-${language}">example</code>`)
+  await instance.loadOphx(file)
+  expect(editor.state.doc.firstChild?.attrs.language).toBe(language)
+  expect(root.querySelector('.ophx-code-language button')?.textContent).toBe(language)
+  root.querySelector<HTMLButtonElement>('.ophx-code-language button')!.click()
+  const field = root.querySelector<HTMLInputElement>('.ophx-code-language input')!
+  expect(field.value).toBe(language)
+  field.value = '   '
+  field.blur()
+  expect(editor.state.doc.firstChild?.attrs.language).toBeNull()
+})

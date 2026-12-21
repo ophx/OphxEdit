@@ -62,3 +62,9 @@ it('preserves OPHX-only attributes on an internal clipboard round trip', () => {
   view.pasteHTML(dom.innerHTML)
   expect(instance.getHTML()).toContain('<p data-indent="2"><mark data-label="note">Note</mark></p>')
 })
+
+it('preserves multiword language names when pasting technical text', () => {
+  const view = create()
+  view.pasteHTML('<pre><code class="language-Visual Basic">Example</code></pre>')
+  expect(instance.getHTML()).toContain('class="language-Visual Basic"')
+})

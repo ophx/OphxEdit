@@ -1,3 +1,4 @@
+import { codeLanguage } from './code-language.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { Extension, Mark, type Editor } from '@tiptap/core'
 import { Code } from '@tiptap/extension-code'
@@ -100,17 +101,7 @@ export const OphxCodeBlock = CodeBlock.extend<CodeBlockOptions & { languageLabel
       function finish(commit: boolean, focus: boolean) {
         if (input.hidden) return
         const value = input.value.trim() || null
-        // OPHX stores the language as a single CSS class token.
-        if (commit && value && /\s/.test(value)) {
-          if (focus) {
-            input.setAttribute('aria-invalid', 'true')
-            input.select()
-            return
-          }
-          commit = false
-        }
         input.hidden = true
-        input.removeAttribute('aria-invalid')
         button.hidden = false
         const pos = getPos()
         if (commit && value !== language && typeof pos === 'number' && canEditStructure(editor)) {
@@ -139,7 +130,11 @@ export const OphxCodeBlock = CodeBlock.extend<CodeBlockOptions & { languageLabel
   },
   addAttributes() {
     return {
-      ...this.parent?.(),
+      language: {
+        default: this.options.defaultLanguage,
+        rendered: false,
+        parseHTML: element => codeLanguage(element.firstElementChild),
+      },
       wrapped: {
         default: false,
         rendered: false,

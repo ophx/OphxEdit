@@ -950,7 +950,6 @@
   }
   .ophx-code-language button:hover { border-color: #1e88c4; color: #0e5680; }
   .ophx-code-language input { width: 110px; }
-  .ophx-code-language input[aria-invalid] { outline: 2px solid #c33; }
 }
 .ophx-editor-surface :not(pre) > code { background: #edf1f5; padding: .08em .25em; border-radius: 3px; }
 .ophx-editor-surface abbr[title] { text-decoration: underline dotted; text-underline-offset: .18em; cursor: help; }

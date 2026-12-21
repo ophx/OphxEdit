@@ -1,3 +1,4 @@
+import { codeLanguage } from './code-language.js'
 import { parseOphxHtml } from './glossary-markup.js'
 /**
  * Capability manifest for the OPHX editor schema.
@@ -82,7 +83,7 @@ export function validateTextMarkup(document: Document, strict: boolean): void {
     }
   }
   for (const code of Array.from(document.body.querySelectorAll('code[class]'))) {
-    if (!/^language-\S+$/.test(code.className)) throw new Error('OPHX: для <code> требуется класс language-<имя>')
+    if (!codeLanguage(code)) throw new Error('OPHX: для <code> требуется класс language-<имя>')
   }
 }
 
