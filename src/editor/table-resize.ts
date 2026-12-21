@@ -5,6 +5,20 @@ import { closeHistory } from '@tiptap/pm/history'
 import { TableMap } from '@tiptap/pm/tables'
 import { canEditStructure } from './extensions.js'
 
+export function columnHint(node: Node, map: TableMap, i: number, portable = false): string {
+  for (let row = 0; row < map.height; row++) {
+    const offset = map.map[row * map.width + i]
+    const attrs = node.nodeAt(offset)?.attrs
+    if (!attrs) continue
+    const index = attrs.colspan === 1 ? 0 : i - map.colCount(offset)
+    const precise = !portable && attrs.layoutWidths?.length === attrs.colspan && attrs.layoutWidths[index]
+    const width = attrs.colwidth?.[index] || precise || attrs.splitWidths?.[index] ||
+      (attrs.colspan === 1 && attrs.width)
+    if (width) return String(width)
+  }
+  return ''
+}
+
 // Fixed table layout normally ignores widths below the first row. Use the
 // logical grid so a spanning header doesn't hide the sizes of columns below.
 export function renderColumns(table: HTMLTableElement, node: Node) {
@@ -17,20 +31,8 @@ export function renderColumns(table: HTMLTableElement, node: Node) {
   table.style.minWidth = ''
   cols.forEach((col, i) => {
     col.style.minWidth = ''
-    col.style.width = ''
-    for (let row = 0; row < map.height; row++) {
-      const offset = map.map[row * map.width + i]
-      const attrs = node.nodeAt(offset)?.attrs
-      if (!attrs) continue
-      const index = attrs.colspan === 1 ? 0 : i - map.colCount(offset)
-      const precise = attrs.layoutWidths?.length === attrs.colspan && attrs.layoutWidths[index]
-      const width = attrs.colwidth?.[index] || precise || attrs.splitWidths?.[index] ||
-        (attrs.colspan === 1 && attrs.width)
-      if (width) {
-        col.style.width = String(width).endsWith('%') ? width : width + 'px'
-        break
-      }
-    }
+    const width = columnHint(node, map, i)
+    col.style.width = width && !width.endsWith('%') ? width + 'px' : width
   })
   table.classList.toggle('ophx-sized-grid', Array.from(cols).every(col => !!col.style.width))
 }

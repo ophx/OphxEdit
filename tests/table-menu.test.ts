@@ -826,3 +826,57 @@ it('targets the right-clicked row inside a multi-row selection', () => {
   button('toggleHeaderRow').click()
   expect(editor.view.dom.querySelectorAll('th')).toHaveLength(0)
 })
+
+const sizedTable = '<table width="75%"><caption>Test</caption><thead><tr>' +
+  '<th colspan="2" width="50%">AB</th><th width="50%">C</th></tr></thead>' +
+  '<tbody><tr><td width="20%">D</td><td width="30%">E</td><td width="50%">F</td></tr></tbody></table>'
+
+it.each([
+  ['addColumnBefore', ['15%', '25%', '23%', '37%'], 3, '63%'],
+  ['addColumnAfter', ['15%', '23%', '25%', '37%'], 2, '38%'],
+] as const)('redistributes widths including spanning headers on %s', async (action, widths, span, total) => {
+  const editor = create({ content: sizedTable })
+  const before = instance.getHTML()
+  open(3)
+  button(action).click()
+  function check() {
+    const table = new DOMParser().parseFromString(instance.getHTML(), 'text/html').querySelector('table')!
+    expect(table.width).toBe('75%')
+    expect(table.caption!.textContent).toBe('Test')
+    expect(table.rows[0].cells[0].colSpan).toBe(span)
+    expect(table.rows[0].cells[0].width).toBe(total)
+    expect(Array.from(table.rows[1].cells, cell => cell.width)).toEqual(widths)
+    expect(TableMap.get(editor.state.doc.firstChild!).problems).toBeNull()
+  }
+  check()
+  instance.undo()
+  expect(instance.getHTML()).toBe(before)
+  instance.redo()
+  await instance.loadOphx(await instance.saveOphx())
+  check()
+})
+
+it('extends the head above its first row and keeps the row below it in tbody', async () => {
+  create({ content: sizedTable })
+  open(0)
+  button('addRowBefore').click()
+  open(3)
+  button('addRowAfter').click()
+  await instance.loadOphx(await instance.saveOphx())
+  const table = new DOMParser().parseFromString(instance.getHTML(), 'text/html').querySelector('table')!
+  expect(table.tHead!.rows).toHaveLength(2)
+  expect(table.tBodies[0].rows).toHaveLength(2)
+  expect(table.rows[0].querySelectorAll('th')).toHaveLength(3)
+  expect(table.rows[2].querySelectorAll('td')).toHaveLength(3)
+  for (const i of [0, 2]) expect(Array.from(table.rows[i].cells, c => c.width)).toEqual(['20%', '30%', '50%'])
+})
+
+it('retains the inferred header and rounded percentages of a table from the picker', () => {
+  const form = openPicker()
+  form.requestSubmit()
+  open(0)
+  button('addRowBefore').click()
+  const table = new DOMParser().parseFromString(instance.getHTML(), 'text/html').querySelector('table')!
+  expect(table.tHead!.rows).toHaveLength(2)
+  expect(Array.from(table.rows[0].cells, c => c.width)).toEqual(['33%', '34%', '33%'])
+})
