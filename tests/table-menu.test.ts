@@ -1011,7 +1011,10 @@ it('converts an inline icon to a figure between formatted paragraphs and back', 
   expect(imageMenu(editor)).toBe(true)
   button('convertToIcon').click()
   expect(editor.state.selection.$from.nodeBefore?.type.name).toBe('inlineImage')
-  expect(editor.getHTML()).toContain('<p>' + picture + '</p>')
+  const icon = editor.view.dom.querySelector('p img[src]')!
+  expect(icon.hasAttribute('width')).toBe(false)
+  expect(icon.getAttribute('height')).toBe('16')
+  expect(icon.getAttribute('alt')).toBe('Map')
   instance.undo()
   expect(editor.getHTML()).toContain('<figure>')
   instance.undo()
@@ -1058,4 +1061,22 @@ it.each(['left', 'center', 'right'])('keeps OPHX figure alignment %s on the figu
   expect(editor.view.dom.querySelector('figure#map')?.getAttribute('data-align')).toBe(alignment)
   imageMenu(editor)
   expect(button('align-' + alignment).getAttribute('aria-checked')).toBe('true')
+})
+
+it('drops illustration dimensions when converting to an icon with fallback CSS', async () => {
+  const editor = create({ content: '<figure><img src="https://example.org/a.png" width="280" height="280"></figure>' })
+  imageMenu(editor)
+  button('convertToIcon').click()
+  const file = await instance.saveOphx({ activeStylesheet: null })
+  const html = await readZipEntryText(file, 'document.html')
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  expect(doc.querySelector('link[rel=stylesheet]')?.getAttribute('href')).toBe('default.css')
+  const icon = doc.querySelector('p > img')!
+  expect(icon.getAttribute('height')).toBe('16')
+  expect(icon.hasAttribute('width')).toBe(false)
+  await instance.loadOphx(file)
+  imageMenu(editor)
+  button('convertToFigure').click()
+  const image = editor.view.dom.querySelector('figure img')!
+  expect(image.hasAttribute('height')).toBe(false)
 })

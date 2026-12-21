@@ -1,3 +1,4 @@
+import { withIconFallback, withoutIconFallback } from './document-styles.js'
 import type { Node } from '@tiptap/pm/model'
 import type { OphxExportOptions } from './ophx-archive.js'
 import { captionInfo, numberedCaption } from './caption-numbering.js'
@@ -7,17 +8,7 @@ import { sectionSettings } from './section-attributes.js'
 import { isTocSection } from './toc.js'
 
 // Match the destination, not the list index: excluded sections still affect numbering.
-function tocLabels(doc: Node, lang: string) {
-  const links = new Set<string>()
-  doc.descendants(node => {
-    if (!isTocSection(node)) return !node.isTextblock
-    node.descendants(child => {
-      if (child.type.name === 'ophxTocLink' && child.attrs.href?.startsWith('#')) {
-        links.add(child.attrs.href)
-      }
-    })
-    return false
-  })
+function tocLabels(doc: Node, lang: string, links: Set<string>) {
   if (!links.size) return []
 
   const prefixes = new Map<string, string>()
@@ -57,22 +48,36 @@ function cssString(value: string) {
 }
 
 export function sourceStyles(styles: Record<string, string>) {
-  return Object.fromEntries(Object.entries(styles).map(([name, css]) => [name, withoutTocNumbers(css)]))
+  return Object.fromEntries(Object.entries(styles).map(([name, css]) => [name, withoutIconFallback(withoutTocNumbers(css))]))
 }
 
-export function withTocNumbers(options: OphxExportOptions, doc: Node, lang: string, preview?: (rules: string[]) => void) {
+export function withDocumentRules(options: OphxExportOptions, doc: Node, lang: string, preview?: (rules: string[]) => void) {
   const styles = options.styles ?? {}
   const name = options.activeStylesheet === undefined ? Object.keys(styles)[0] : options.activeStylesheet
   if (!name || !Object.hasOwn(styles, name)) {
     preview?.([])
     return options
   }
+  const links = new Set<string>()
+  let hasIcon = false
+  doc.descendants(node => {
+    if (node.type.name === 'inlineImage') hasIcon = true
+    if (!isTocSection(node)) return !hasIcon || !node.isTextblock
+    node.descendants(child => {
+      if (child.type.name === 'inlineImage') hasIcon = true
+      if (child.type.name === 'ophxTocLink' && child.attrs.href?.startsWith('#')) {
+        links.add(child.attrs.href)
+      }
+    })
+    return false
+  })
   const rules: string[] = []
-  for (const { href, prefix } of tocLabels(doc, lang)) {
+  for (const { href, prefix } of tocLabels(doc, lang, links)) {
     rules.push(`section[data-type="toc"] a[href=${cssString(href)}]::before { content: ${cssString(prefix + ' ')}; }`)
   }
   preview?.(rules)
-  if (!rules.length) return options
-  const suffix = start + rules.join('\n') + '\n' + end
-  return { ...options, styles: { ...styles, [name]: styles[name] + suffix } }
+  const css = hasIcon ? withIconFallback(styles[name]) : styles[name]
+  if (!rules.length && css === styles[name]) return options
+  const suffix = rules.length ? start + rules.join('\n') + '\n' + end : ''
+  return { ...options, styles: { ...styles, [name]: css + suffix } }
 }

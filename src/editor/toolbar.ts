@@ -258,10 +258,10 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (!properties) return
     const { styles, activeStylesheet } = properties.read()
     stylesheet.replaceChildren()
-    for (const name of ['', ...Object.keys(styles ?? {})]) {
+    for (const name of Object.keys(styles ?? {})) {
       const option = ownerDocument.createElement('option')
       option.value = name
-      option.textContent = name || locale.toolbar.noStyle || '—'
+      option.textContent = name
       stylesheet.append(option)
     }
     stylesheet.value = activeStylesheet ?? ''
@@ -270,8 +270,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   if (properties) {
     refreshStyles()
     stylesheet.addEventListener('change', () => {
-      const activeStylesheet = stylesheet.value || null
-      if (canEditStructure(editor) && activeStylesheet !== properties.read().activeStylesheet) {
+      const activeStylesheet = stylesheet.value
+      if (activeStylesheet && canEditStructure(editor) && activeStylesheet !== properties.read().activeStylesheet) {
         properties.write({ activeStylesheet })
       }
     })

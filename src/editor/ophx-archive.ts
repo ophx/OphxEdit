@@ -68,7 +68,7 @@ export interface OphxExportOptions {
   /** Flat stylesheet filenames mapped to CSS source. */
   styles?: Record<string, string>
   /**
-   * Filename of the single stylesheet to link in document.html, or `null` to link none.
+   * Filename to link in document.html. With null, exportOphx links none and editor.saveOphx uses default.css.
    * Omitted (undefined) picks the first stylesheet for backward compatibility.
    */
   activeStylesheet?: string | null

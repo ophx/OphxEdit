@@ -52,7 +52,7 @@ describe('OphxEditor saveOphx option merging', () => {
     expect(state.cssNames.sort()).toEqual(['dark.css', 'main.css', 'print.css'])
   })
 
-  it('saveOphx({ activeStylesheet: null }) keeps CSS but links nothing', async () => {
+  it('saveOphx({ activeStylesheet: null }) links a fallback and keeps alternatives', async () => {
     const editor = createEditor()
     await editor.loadOphx(toOphxFile(
       await ophx20WithStyles({ 'main.css': 'main', 'print.css': 'print', 'dark.css': 'dark' }, 'print.css'),
@@ -60,8 +60,8 @@ describe('OphxEditor saveOphx option merging', () => {
     ))
 
     const state = await cssState(await editor.saveOphx({ activeStylesheet: null }))
-    expect(state.links).toEqual([])
-    expect(state.cssNames.sort()).toEqual(['dark.css', 'main.css', 'print.css'])
+    expect(state.links).toEqual(['default.css'])
+    expect(state.cssNames.sort()).toEqual(['dark.css', 'default.css', 'main.css', 'print.css'])
   })
 
   it('saveOphx({ activeStylesheet }) switches the active style', async () => {
@@ -88,7 +88,7 @@ describe('OphxEditor saveOphx option merging', () => {
     expect(state.cssNames.sort()).toEqual(['a.css', 'b.css'])
   })
 
-  it('saveOphx({ styles: {} }) clears styles and links nothing', async () => {
+  it('saveOphx({ styles: {} }) falls back to the built-in stylesheet', async () => {
     const editor = createEditor()
     await editor.loadOphx(toOphxFile(
       await ophx20WithStyles({ 'main.css': 'main', 'print.css': 'print', 'dark.css': 'dark' }, 'print.css'),
@@ -96,8 +96,8 @@ describe('OphxEditor saveOphx option merging', () => {
     ))
 
     const state = await cssState(await editor.saveOphx({ styles: {} }))
-    expect(state.links).toEqual([])
-    expect(state.cssNames).toEqual([])
+    expect(state.links).toEqual(['default.css'])
+    expect(state.cssNames).toEqual(['default.css'])
   })
 
   it('saveOphx({ styles, activeStylesheet: null }) keeps new CSS as alternatives', async () => {
@@ -108,8 +108,8 @@ describe('OphxEditor saveOphx option merging', () => {
     ))
 
     const state = await cssState(await editor.saveOphx({ styles: { 'a.css': 'a', 'b.css': 'b' }, activeStylesheet: null }))
-    expect(state.links).toEqual([])
-    expect(state.cssNames.sort()).toEqual(['a.css', 'b.css'])
+    expect(state.links).toEqual(['default.css'])
+    expect(state.cssNames.sort()).toEqual(['a.css', 'b.css', 'default.css'])
   })
 })
 
@@ -132,7 +132,7 @@ describe('OphxEditor stylesheet round-trip', () => {
     expect(state.cssNames.length).toBe(3)
   })
 
-  it('round-trips a document without an active stylesheet', async () => {
+  it('links default.css when the loaded document has only alternatives', async () => {
     const editor = createEditor()
     const first = await editor.loadOphx(toOphxFile(
       await ophx20WithStyles({ 'main.css': 'main', 'print.css': 'print' }, null),
@@ -142,12 +142,12 @@ describe('OphxEditor stylesheet round-trip', () => {
 
     const blob = await editor.saveOphx()
     const second = await importOphx(toOphxFile(blob, 'a.ophx'))
-    expect(second.activeStylesheet).toBeNull()
+    expect(second.activeStylesheet).toBe('default.css')
     expect(second.styles).toHaveProperty('main.css')
     expect(second.styles).toHaveProperty('print.css')
 
     const state = await cssState(blob)
-    expect(state.links).toEqual([])
+    expect(state.links).toEqual(['default.css'])
   })
 })
 describe('document default style', () => {
@@ -176,4 +176,18 @@ describe('document default style', () => {
     expect((await importOphx(await editor.saveOphx())).styles).toEqual(reopened.styles)
     expect(original.styles).toEqual({})
   })
+})
+
+it('reuses an unlinked default.css in archives and restored drafts without overwriting it', async () => {
+  const editor = createEditor()
+  const styles = { 'print.css': 'body { color: red }', 'default.css': 'h1 { text-align: center }' }
+  await editor.loadOphx(await ophx20WithStyles(styles, null))
+  const check = async () => {
+    const saved = await importOphx(await editor.saveOphx())
+    expect(saved.activeStylesheet).toBe('default.css')
+    expect(saved.styles).toEqual(styles)
+  }
+  await check()
+  editor.setContent('<p>Draft</p>', { styles, activeStylesheet: null })
+  await check()
 })

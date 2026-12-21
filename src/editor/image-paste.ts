@@ -24,6 +24,12 @@ function readImage(file: File): Promise<string> {
   })
 }
 
+// A standalone HTML file may have no stylesheet. Give icons a proportional
+// fallback size without carrying over the illustration's resized width.
+export function iconAttributes(attrs: Record<string, unknown>) {
+  return { ...attrs, width: null, height: 16 }
+}
+
 // A new file has no document context. Existing HTML keeps its explicit image role.
 async function imageContent(file: File, limit: number): Promise<JSONContent> {
   const src = await readImage(file)
@@ -35,7 +41,7 @@ async function imageContent(file: File, limit: number): Promise<JSONContent> {
       await image.decode()
       const { naturalWidth: width, naturalHeight: height } = image
       if (width > 0 && height > 0 && width <= limit && height <= limit) {
-        return { type: 'inlineImage', attrs }
+        return { type: 'inlineImage', attrs: iconAttributes(attrs) }
       }
       if (width && height) return { type: 'ophxFigure', content: [{ type: 'image', attrs }] }
     } catch {

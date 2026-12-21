@@ -1,7 +1,7 @@
 import { Fragment, type Node } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
 import { NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state'
-import { parseImageWidth } from './extensions.js'
+import { iconAttributes } from './image-paste.js'
 import { updateContents } from './toc-command.js'
 import type { OphxLocale } from './i18n.js'
 
@@ -14,7 +14,7 @@ export function imageConversion(state: EditorState, locale: OphxLocale) {
 
   if (node.type === inlineImage) {
     if (parent.type !== paragraph && parent.type !== schema.nodes.heading) return null
-    const media = image.create({ ...node.attrs, width: parseImageWidth(node.attrs.width) })
+    const media = image.create({ ...node.attrs, width: null, height: null })
     const figure = ophxFigure.createChecked(null, media)
     const before = parent.content.cut(0, $from.parentOffset)
     const after = parent.content.cut($from.parentOffset + node.nodeSize)
@@ -39,7 +39,7 @@ export function imageConversion(state: EditorState, locale: OphxLocale) {
     const wrapped = parent.type === ophxFigure
     const start = wrapped ? $from.before() : from
     const end = wrapped ? $from.after() : to
-    const icon = inlineImage.create(node.attrs)
+    const icon = inlineImage.create(iconAttributes(node.attrs))
     const line = paragraph.create(null, icon)
     const blocks: Node[] = []
     let caret = start + 2

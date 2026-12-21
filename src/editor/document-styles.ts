@@ -6,6 +6,29 @@ export function defaultDocumentStyles() {
   return { 'default.css': defaultCss + headingCss }
 }
 
+// A linked stylesheet may predate inline icons. A low-priority layer overrides
+// HTML width/height hints while leaving the author's unlayered rules in control.
+const iconFallback = `
+@layer ophx-inline-icons {
+  :where(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img:not(figure > img) {
+    display: inline;
+    width: auto;
+    height: 1em;
+    object-fit: contain;
+    vertical-align: middle;
+  }
+}
+`
+
+export function withoutIconFallback(css: string) {
+  return css.endsWith(iconFallback) ? css.slice(0, -iconFallback.length) : css
+}
+
+export function withIconFallback(css: string) {
+  return css.startsWith(defaultCss) || css.endsWith(iconFallback)
+    ? css : css + iconFallback
+}
+
 let nextPreview = 0
 
 // Keep positioning, generated content and external resources out of the preview.

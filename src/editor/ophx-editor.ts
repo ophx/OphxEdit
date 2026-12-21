@@ -3,7 +3,7 @@ import { normalizeClipboardHTML } from './clipboard-html.js'
 import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
 import { pickerImageHandlers, imageFiles, mountImageDrop, pasteImages } from './image-paste.js'
 import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
-import { sourceStyles, withTocNumbers } from './toc-numbering.js'
+import { sourceStyles, withDocumentRules } from './toc-numbering.js'
 import { focusSection } from './section-focus.js'
 import { navigateToId } from './navigation.js'
 import { anchorId } from './link-caption.js'
@@ -182,11 +182,12 @@ export class OphxEditor {
   private syncNumbering() {
     const doc = this.editor.state.doc
     const lang = this.editor.view.dom.lang
-    this.liveStyles = withTocNumbers(this.archiveDefaults, doc, lang, this.preview.updateToc).styles
+    this.liveStyles = withDocumentRules(this.archiveDefaults, doc, lang, this.preview.updateToc).styles
   }
 
-  private selectStylesheet(name: string | null) {
-    const css = name ? this.archiveDefaults.styles?.[name] ?? '' : ''
+  private selectStylesheet(name: string) {
+    if (!Object.hasOwn(this.archiveDefaults.styles ?? {}, name)) return
+    const css = this.archiveDefaults.styles![name]
     const { format, counters } = readHeadingStyle(css)
     const tr = closeHistory(this.editor.state.tr)
       .setDocAttribute('stylesheet', name)
@@ -231,7 +232,7 @@ export class OphxEditor {
       const doc = this.editor.state.doc
       const old = transaction.before.attrs
       const name = doc.attrs.stylesheet
-      if (name !== old.stylesheet && (name === null || Object.hasOwn(this.archiveDefaults.styles ?? {}, name))) {
+      if (name !== old.stylesheet && name && Object.hasOwn(this.archiveDefaults.styles ?? {}, name)) {
         this.archiveDefaults = { ...this.archiveDefaults, activeStylesheet: name }
         this.refreshStyles()
       } else if (old.headingNumbering !== doc.attrs.headingNumbering || old.captionStyle !== doc.attrs.captionStyle ||
@@ -433,7 +434,7 @@ export class OphxEditor {
       read: () => ({ ...this.archiveDefaults, styles: this.liveStyles }),
       write: patch => {
         if ('activeStylesheet' in patch) {
-          this.selectStylesheet(patch.activeStylesheet ?? null)
+          if (patch.activeStylesheet) this.selectStylesheet(patch.activeStylesheet)
           return
         }
         this.archiveDefaults = { ...this.archiveDefaults, ...patch }
@@ -644,7 +645,7 @@ export class OphxEditor {
     if (active != null && !names.includes(active)) throw new Error('Unknown document stylesheet')
     this.loadSequence++
     this.archiveDefaults = {
-      ...(names.length ? { styles, activeStylesheet: active } : this.initialStyles),
+      ...(names.length ? editorStyles(styles!, active) : this.initialStyles),
       title: options.title,
       filename: options.filename,
       specVersion: options.specVersion,
@@ -801,8 +802,8 @@ export class OphxEditor {
       if (this.destroyed || sequence !== this.loadSequence) {
         throw new DOMException('Document load superseded', 'AbortError')
       }
-      const styles = sourceStyles(document.styles)
-      const css = document.activeStylesheet ? styles[document.activeStylesheet] : ''
+      const linked = editorStyles(sourceStyles(document.styles), document.activeStylesheet)
+      const css = linked.styles[linked.activeStylesheet]
       if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
       this.archiveDefaults = {
         specVersion: document.specVersion,
@@ -810,14 +811,11 @@ export class OphxEditor {
         metaXml: document.metaXml,
         filename: document.filename,
         title: document.title,
-        ...(Object.keys(document.styles).length
-          ? { styles, activeStylesheet: document.activeStylesheet }
-          : { styles: defaultDocumentStyles(), activeStylesheet: 'default.css' }),
+        ...linked,
         bodyContentEditable: document.bodyContentEditable,
         assets: document.assets,
       }
-      this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css), undefined,
-        Object.keys(document.styles).length ? css : this.archiveDefaults.styles!['default.css'])
+      this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css), undefined, css)
       this.refreshStyles()
       // Reset only the history plugin. Other extension state belongs to this editor.
       const state = this.editor.state
@@ -854,7 +852,7 @@ export class OphxEditor {
     const name = options.activeStylesheet === undefined ? Object.keys(styles)[0] : options.activeStylesheet
     const { format, counters } = readHeadingStyle(name ? styles[name] ?? '' : '')
     const target = doc.type.create({ ...doc.attrs, headingNumbering: format, headingCounters: counters }, doc.content)
-    return withTocNumbers(withCaptionStyle({ ...options, styles }, target, lang, false), target, lang)
+    return withDocumentRules(withCaptionStyle({ ...options, styles }, target, lang, false), target, lang)
   }
 
   /** Create an .ophx archive Blob; callers can persist it or pass it to downloadBlob(). */
@@ -936,19 +934,19 @@ export class OphxEditor {
   }
 }
 
-/**
- * Merges archive defaults (captured by loadOphx) with save options without relying on the
- * spread operator's accidental behavior for `activeStylesheet`.
- */
-function mergeArchiveDefaults(
-  defaults: OphxExportOptions | null,
-  options: OphxExportOptions,
-): OphxExportOptions {
-  // Only inherit a disabled stylesheet when the archive actually contained alternatives.
-  const inheritStyles = options.styles === undefined && defaults?.styles && Object.keys(defaults.styles).length > 0
-  const styles = inheritStyles ? defaults.styles : options.styles ?? defaultDocumentStyles()
-  const activeStylesheet = options.activeStylesheet === undefined && inheritStyles
-    ? defaults.activeStylesheet
+// Keep the archive's own default.css when it exists but was not linked.
+function editorStyles(styles: Record<string, string>, activeStylesheet?: string | null) {
+  if (activeStylesheet != null) return { styles, activeStylesheet }
+  return {
+    styles: Object.hasOwn(styles, 'default.css') ? styles : { ...defaultDocumentStyles(), ...styles },
+    activeStylesheet: 'default.css',
+  }
+}
+
+function mergeArchiveDefaults(defaults: OphxExportOptions, options: OphxExportOptions): OphxExportOptions {
+  const styles = options.styles ?? defaults.styles ?? {}
+  const activeStylesheet = options.activeStylesheet === undefined
+    ? options.styles === undefined ? defaults.activeStylesheet : Object.keys(styles)[0]
     : options.activeStylesheet
 
   let bodyContentEditable: 'true' | 'false' | undefined
@@ -967,8 +965,7 @@ function mergeArchiveDefaults(
     metaXml: options.metaXml ?? defaults?.metaXml,
     filename: options.filename ?? defaults?.filename,
     title: options.title ?? defaults?.title,
-    styles,
-    activeStylesheet,
+    ...editorStyles(styles, activeStylesheet),
     assets: options.assets ?? defaults?.assets,
     bodyContentEditable,
   }

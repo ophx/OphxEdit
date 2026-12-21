@@ -76,3 +76,20 @@ it('keeps a leading icon and its label in a single paragraph across OPHX reloads
   await instance.loadOphx(archive)
   check()
 })
+
+it('sizes existing inline icons when the linked default.css has no image styles', async () => {
+  create()
+  const styles = { 'default.css': 'body { font-size: 14px }', 'print.css': 'p { color: black }' }
+  const html = '<p>Text <img src="mark.png" width="280"> after</p>' +
+    '<p>Game <img src="mark.png" width="50"></p>'
+  await instance.loadOphx(await exportOphx(html, { styles, assets: { 'mark.png': bytes } }))
+  const saved = await instance.loadOphx(await instance.saveOphx())
+  expect(saved.activeStylesheet).toBe('default.css')
+  expect(saved.styles['print.css']).toBe(styles['print.css'])
+  const css = saved.styles['default.css']
+  expect(css).toContain(styles['default.css'])
+  expect(css).toContain('img:not(figure > img)')
+  expect(css).toContain('width: auto')
+  expect(css).toContain('height: 1em')
+  expect((await importOphx(await instance.saveOphx())).styles).toEqual(saved.styles)
+})

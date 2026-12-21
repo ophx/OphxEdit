@@ -11,7 +11,7 @@ Editor 0.6.0 reads and writes OPHX 0.2.0, 0.3.0, 0.4.6 and 0.4.7 for the support
 
 ## Styles and assets
 
-The editor keeps active and alternative stylesheets and previews fonts, colors, alignment, spacing, dimensions, borders and list markers. CSS variables and selectors are scoped to the document. The preview skips external resources, pseudo-elements, `@media` rules and custom CSS counters from the file. If there are no stylesheets, `saveOphx()` adds `default.css`. Pass `activeStylesheet: null` to leave stylesheets unlinked.
+The editor keeps active and alternative stylesheets and previews fonts, colors, alignment, spacing, dimensions, borders and list markers. CSS variables and selectors are scoped to the document. The preview skips external resources, pseudo-elements, `@media` rules and custom CSS counters from the file. The editor creates and links `default.css` for new documents. It keeps the linked stylesheet on open. If no stylesheet is linked, it uses the existing `default.css` or creates one from the built-in style. Alternative files are preserved. In `editor.saveOphx()`, `activeStylesheet: null` selects `default.css`. To export without a stylesheet link, use `exportOphx()` with `activeStylesheet: null`.
 
 The active stylesheet controls H2–H6 numbering. Without recognized rules, numbers are hidden by default. Choosing a format in the side panel updates only the active file. Switching styles recalculates labels in the document, table of contents and outline.
 

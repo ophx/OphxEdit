@@ -109,12 +109,12 @@ it('supports undo and respects fill and view modes', () => {
   expect(select.disabled).toBe(true)
 })
 
-it('retains the style in JSON, resets it for plain HTML and honors disabled CSS', async () => {
+it('retains the style in JSON, resets it for plain HTML and uses fallback CSS', async () => {
   const select = create()
   style(select, 'decimal')
   const json = instance.getJSON()
   const file = await instance.saveOphx({ specVersion: '0.4.7', activeStylesheet: null })
-  expect((await importOphx(file)).activeStylesheet).toBeNull()
+  expect((await importOphx(file)).activeStylesheet).toBe('default.css')
   instance.setContent(table)
   expect(select.value).toBe('')
   instance.setContent(json)

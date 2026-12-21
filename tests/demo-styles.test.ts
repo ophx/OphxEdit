@@ -3,7 +3,7 @@ import { exportOphx, importOphx } from '../src/editor/ophx-archive.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { toOphxFile } from './helpers/zip.js'
 
-it('previews archive alternatives and saves the selected style or no style', async () => {
+it('previews archive alternatives and saves the selected style', async () => {
   document.body.innerHTML = '<div id="app"></div>'
   const styles = { 'modern.css': 'body { color: red }', 'Печать.css': 'body { color: blue }' }
   const title = 'Обновлённый отчёт'
@@ -19,7 +19,7 @@ it('previews archive alternatives and saves the selected style or no style', asy
     input.dispatchEvent(new Event('change'))
     const picker = () => document.querySelector<HTMLSelectElement>('#toolbar .ophx-toolbar__stylesheet')!
     let select = picker()
-    await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual(['', ...Object.keys(styles)]))
+    await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual(Object.keys(styles)))
     const titleField = () => document.querySelector<HTMLInputElement>('#panel input[name=title]')!
     expect(titleField().value).toBe('Отчёт за год')
     titleField().value = title
@@ -29,7 +29,7 @@ it('previews archive alternatives and saves the selected style or no style', asy
     expect(select.value).toBe('modern.css')
     let preview = document.querySelector('[data-ophx-preview-style]')!
     expect(preview.textContent).toContain('red')
-    for (const name of ['Печать.css', '']) {
+    for (const name of ['Печать.css', 'modern.css']) {
       select.value = name
       select.dispatchEvent(new Event('change'))
       const draft = JSON.parse(localStorage.getItem('ophx-editor-content')!)
@@ -41,10 +41,9 @@ it('previews archive alternatives and saves the selected style or no style', asy
       expect(document.querySelector('#document-title')!.textContent).toBe(title)
       select = picker()
       preview = document.querySelector('[data-ophx-preview-style]')!
-      expect(Array.from(select.options, o => o.value)).toEqual(['', ...Object.keys(styles)])
+      expect(Array.from(select.options, o => o.value)).toEqual(Object.keys(styles))
       expect(select.value).toBe(name)
-      if (name) expect(preview.textContent).toContain('blue')
-      else expect(preview.textContent).toBe('')
+      expect(preview.textContent).toContain(name === 'modern.css' ? 'red' : 'blue')
       document.querySelector<HTMLButtonElement>('#save-document')!.click()
       const doc = await importOphx(await downloads.shift()!)
       expect(doc.title).toBe(title)
@@ -69,7 +68,7 @@ it('isolates toolbar styles, tracks changes and resets the selection on replacem
     expect(select.value).toBe('default.css')
     const styles = { 'a.css': '', 'b.css': 'body, p { color: red }' }
     await first.loadOphx(await exportOphx('<p>First</p>', { styles, activeStylesheet: null }))
-    expect(select.value).toBe('')
+    expect(select.value).toBe('default.css')
     expect(first.isDirty).toBe(false)
     select.value = 'b.css'
     select.dispatchEvent(new Event('change'))
@@ -80,7 +79,7 @@ it('isolates toolbar styles, tracks changes and resets the selection on replacem
     expect(color('body > p')).not.toBe(color('#first p'))
     expect((await importOphx(await first.saveOphx())).activeStylesheet).toBe('b.css')
     first.setContent('<p>New</p>')
-    expect(Array.from(select.options, o => o.value)).toEqual(['', 'default.css'])
+    expect(Array.from(select.options, o => o.value)).toEqual(['default.css'])
     expect(select.value).toBe('default.css')
     first.setMode('view')
     expect(select.disabled).toBe(true)
