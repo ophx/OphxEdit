@@ -11,7 +11,7 @@ Editor 0.6.0 reads and writes OPHX 0.2.0, 0.3.0, 0.4.6 and 0.4.7 for the support
 
 ## Styles and assets
 
-The editor keeps active and alternative stylesheets and previews a subset of CSS rules. If there are no stylesheets, `saveOphx()` adds `default.css`. Pass `activeStylesheet: null` to leave stylesheets unlinked.
+The editor keeps active and alternative stylesheets and previews fonts, colors, alignment, spacing, dimensions, borders and list markers. CSS variables and selectors are scoped to the document. The preview skips external resources, pseudo-elements, `@media` rules and custom CSS counters from the file. If there are no stylesheets, `saveOphx()` adds `default.css`. Pass `activeStylesheet: null` to leave stylesheets unlinked.
 
 Referenced local images, videos and posters retain their filenames and bytes. Video playback depends on browser codecs. Export to 0.4.7 requires a direct `video[src]`. Remote links remain URLs. Extra unreferenced files may be lost on export.
 
