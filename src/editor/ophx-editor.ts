@@ -1,7 +1,7 @@
 import { defaultPopoverContainer } from './dom-scope.js'
 import { normalizeClipboardHTML } from './clipboard-html.js'
 import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
-import { imageFiles, mountImageDrop, pasteImages } from './image-paste.js'
+import { pickerImageHandlers, imageFiles, mountImageDrop, pasteImages } from './image-paste.js'
 import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
 import { sourceStyles, withTocNumbers } from './toc-numbering.js'
 import { focusSection } from './section-focus.js'
@@ -82,6 +82,8 @@ export interface OphxEditorOptions {
   contextMenu?: boolean
   /** Options for the built-in toolbar, e.g. a custom image upload handler. */
   toolbarOptions?: ToolbarOptions
+  /** Maximum intrinsic width and height in pixels for a new inline icon. Defaults to 64. */
+  inlineImageMaxSize?: number
   /**
    * Built-in side panel container (element or CSS selector). When set, the panel (document
    * structure, properties, glossary, keys reference) is mounted automatically and removed by
@@ -288,7 +290,7 @@ export class OphxEditor {
     const paste = (files: File[], html: string, dropPos?: number) => pasteImages(
       this.editor, files, html, this.imagePaste.signal, options.toolbarOptions?.onInsertImage,
       error => this.emitError('image', dropPos == null ? 'IMAGE_PASTE_FAILED' : 'IMAGE_DROP_FAILED',
-        error instanceof Error ? error.message : String(error)), dropPos)
+        error instanceof Error ? error.message : String(error)), dropPos, options.inlineImageMaxSize)
     this.editor = new Editor({
       element: editorElement,
       injectCSS: false,
@@ -418,6 +420,7 @@ export class OphxEditor {
     this.unmountTablePrinting = mountTablePrinting(this.editor)
     this.applyMode(initialMode)
     const popoverContainer = options.popoverContainer ?? defaultPopoverContainer(editorElement)
+    pickerImageHandlers.set(this.editor, file => paste([file], ''))
     this.unmountImageDrop = mountImageDrop(this.editor, popoverContainer, paste)
     this.unmountGlossarySuggestions = mountGlossarySuggestions(this.editor, popoverContainer, this.locale.panel)
     if (options.contextMenu !== false) {
@@ -915,6 +918,7 @@ export class OphxEditor {
     this.imagePaste.abort()
     this.unmountGlossarySuggestions()
     this.unmountTableMenu?.()
+    pickerImageHandlers.delete(this.editor)
     this.unmountImageDrop()
     this.unmountTableResize()
     this.unmountTablePrinting()

@@ -1,4 +1,4 @@
-import type { Editor } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Transaction } from '@tiptap/pm/state'
 import { canEditStructure } from './extensions.js'
@@ -24,12 +24,35 @@ function readImage(file: File): Promise<string> {
   })
 }
 
+// A new file has no document context. Existing HTML keeps its explicit image role.
+async function imageContent(file: File, limit: number): Promise<JSONContent> {
+  const src = await readImage(file)
+  const attrs = { src, alt: file.name }
+  const image = new Image()
+  if (typeof image.decode === 'function') {
+    image.src = src
+    try {
+      await image.decode()
+      const { naturalWidth: width, naturalHeight: height } = image
+      if (width > 0 && height > 0 && width <= limit && height <= limit) {
+        return { type: 'inlineImage', attrs }
+      }
+      if (width && height) return { type: 'ophxFigure', content: [{ type: 'image', attrs }] }
+    } catch {
+      // Preserve the existing block insertion fallback for undecodable files.
+    }
+  }
+  return { type: 'image', attrs }
+}
+
+export const pickerImageHandlers = new WeakMap<Editor, (file: File) => void>()
+
 export type PasteImages = (files: File[], html: string) => boolean
 
 // Browsers may offer both a bitmap and HTML for the same clipboard item.
 // Keep structured HTML (especially tables) on ProseMirror's normal paste path.
 export function pasteImages(editor: Editor, files: File[], html: string, signal: AbortSignal,
-  onInsertImage: ((file: File) => void) | undefined, onError: (error: unknown) => void, dropPos?: number) {
+  onInsertImage: ((file: File) => void) | undefined, onError: (error: unknown) => void, dropPos?: number, inlineImageMaxSize = 64) {
   if (!files.length || !canEditStructure(editor)) return false
   if (dropPos == null ? editor.isActive('codeBlock') : editor.state.doc.resolve(dropPos).parent.type.spec.code) return false
   if (html) {
@@ -59,9 +82,7 @@ export function pasteImages(editor: Editor, files: File[], html: string, signal:
     }
     editor.on('transaction', mapRange)
     try {
-      const images = await Promise.all(files.map(async file => ({
-        type: 'image', attrs: { src: await readImage(file), alt: file.name },
-      })))
+      const images = await Promise.all(files.map(file => imageContent(file, inlineImageMaxSize)))
       if (signal.aborted || editor.isDestroyed || !canEditStructure(editor)) return
       editor.chain().command(({ tr }) => {
         closeHistory(tr)

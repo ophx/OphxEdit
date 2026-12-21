@@ -26,6 +26,7 @@ afterEach(() => {
   document.body.replaceChildren()
   Reflect.deleteProperty(navigator, 'clipboard')
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 it('inserts files once at the original caret, packs distinct resources and undoes the batch', async () => {
@@ -199,4 +200,49 @@ it('shows a prohibition sign over code and clears it on drop', () => {
   expect(document.querySelector('.ophx-image-drop.is-blocked')).toBeTruthy()
   drop([png], 2)
   expect(document.querySelector('.ophx-image-drop')).toBeNull()
+})
+
+function mockDimensions(...sizes: [number, number][]) {
+  const decode = vi.fn(async function (this: HTMLImageElement) {
+    const [naturalWidth, naturalHeight] = sizes.shift()!
+    Object.defineProperties(this, { naturalWidth: { value: naturalWidth }, naturalHeight: { value: naturalHeight } })
+  })
+  vi.stubGlobal('Image', class extends Image { decode = decode })
+}
+
+it.each(['paste', 'drop', 'picker'])('inserts a 64px icon in place via %s and keeps typing after it', async method => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar })
+  mockDimensions([64, 64])
+  editor.commands.setTextSelection(7)
+  if (method === 'paste') paste([png])
+  else if (method === 'drop') drop([png], 7)
+  else {
+    const input = toolbar.querySelector<HTMLInputElement>('input[type=file]')!
+    Object.defineProperty(input, 'files', { value: [png] })
+    input.dispatchEvent(new Event('change'))
+  }
+  await vi.waitFor(() => expect(editor.state.doc.firstChild?.child(1).type.name).toBe('inlineImage'))
+  editor.commands.insertContent('!')
+  expect(editor.getHTML()).toMatch(/^<p>Before<img [^>]+>!After<\/p>$/)
+})
+
+it.each([[65, 16], [20, 65], [1024, 800]])('splits a paragraph for a %i by %i illustration', async (width, height) => {
+  const editor = create()
+  mockDimensions([width, height])
+  editor.commands.setTextSelection(7)
+  paste([png])
+  await vi.waitFor(() => expect(editor.getHTML()).toMatch(/^<p>Before<\/p><figure><img [^>]+><\/figure><p>After<\/p>$/))
+  instance.undo()
+  expect(editor.getHTML()).toBe('<p>BeforeAfter</p>')
+})
+
+it('uses the configured icon limit and preserves mixed file order', async () => {
+  const editor = create({ inlineImageMaxSize: 32 })
+  mockDimensions([32, 32], [48, 48], [16, 16])
+  editor.commands.setTextSelection(7)
+  paste([png, png, png])
+  await vi.waitFor(() => expect(editor.getHTML()).toMatch(/^<p>Before<img [^>]+><\/p><figure><img [^>]+><\/figure><p><img [^>]+>After<\/p>$/))
+  instance.undo()
+  expect(editor.getHTML()).toBe('<p>BeforeAfter</p>')
 })

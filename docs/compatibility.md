@@ -30,6 +30,8 @@ section[data-type="toc"] > ul[data-type="list-of-tables"] {
 
 Referenced local images, videos and posters retain their filenames and bytes. Video playback depends on browser codecs. Export to 0.4.7 requires a direct `video[src]`. Remote links remain URLs. Extra unreferenced files may be lost on export.
 
+When inserting a file from the toolbar, clipboard or drag and drop, the editor checks both intrinsic dimensions. Images up to 64 pixels on each side are inserted inline. Larger images become a `figure`. Set `inlineImageMaxSize` in the `OphxEditor` constructor to change the threshold. Existing documents retain image roles from their markup. A custom `onInsertImage` callback handles insertion independently.
+
 ## Supported HTML subset
 
 - Headings `h1`–`h6` with IDs and anchor links, `hgroup`, paragraphs, quotes, lists and checkboxes. Section attributes `autonumbers` and `include-toc` control numbering and inclusion in the table of contents. The navigation panel lists all section headings, including those excluded from the document table of contents.

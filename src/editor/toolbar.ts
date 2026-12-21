@@ -1,7 +1,7 @@
 import { mountTablePicker } from './table-picker.js'
 import { isParagraphEdit } from './paragraph-edit.js'
 import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
-import { toolbarImageHandlers } from './image-paste.js'
+import { pickerImageHandlers, toolbarImageHandlers } from './image-paste.js'
 import { editTitleGroup } from './title-group.js'
 import { isTocSection } from './toc.js'
 import { insertOrUpdateToc, updateContents } from './toc-command.js'
@@ -81,8 +81,12 @@ function createImageInput(editor: Editor, onInsertImage?: ToolbarOptions['onInse
   imageInput.addEventListener('change', () => {
     const file = imageInput.files?.[0]
     if (file && !editor.isDestroyed && canEditStructure(editor)) {
+      const insert = pickerImageHandlers.get(editor)
       if (onInsertImage) onInsertImage(file)
-      else {
+      else if (insert) {
+        editor.commands.focus()
+        insert(file)
+      } else {
         const reader = new FileReader()
         reader.addEventListener('load', () => {
           if (!editor.isDestroyed && canEditStructure(editor) && typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
