@@ -860,7 +860,7 @@ function joinCodeLines(editor: Editor) {
 }
 
 function runAction(action: string, editor: Editor, locale: OphxLocale): void {
-  if ((action === 'pre' || action === 'code') && joinCodeLines(editor)) return
+  if (action === 'pre' && joinCodeLines(editor)) return
   const chain = editor.chain().focus()
   switch (action) {
     case 'glossary': insertGlossary(editor); break

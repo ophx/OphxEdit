@@ -172,7 +172,7 @@ it('edits the code language independently of the text and restores it from OPHX'
   const editor = create('<pre>  SELECT  1</pre>')
   const badge = editor.view.dom.querySelector<HTMLButtonElement>('.ophx-code-language button')!
   const input = editor.view.dom.querySelector<HTMLInputElement>('.ophx-code-language input')!
-  expect(badge.textContent).toBe('Язык')
+  expect(badge.textContent).toBe('Атрибут не задан')
   const edit = (value: string, key: string) => {
     badge.click()
     input.value = value
@@ -218,12 +218,23 @@ it('continues a block quote with Enter and exits on a blank paragraph', () => {
   expect(editor.getHTML()).toBe('<blockquote><p>Quote</p></blockquote><p></p><p>After</p>')
 })
 
-it.each(['code', 'pre'])('joins selected HTML lines into one literal block with %s', async action => {
+it('toggles inline code across paragraphs without merging them', () => {
+  const before = '<p>Before A</p><p>B</p><p>C After</p>'
+  const editor = create(before)
+  editor.commands.setTextSelection({ from: 8, to: 15 })
+  const button = toolbar.querySelector<HTMLButtonElement>('[data-action="code"]')!
+  button.click()
+  expect(editor.getHTML()).toBe('<p>Before <code>A</code></p><p><code>B</code></p><p><code>C</code> After</p>')
+  button.click()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it('joins selected HTML lines into one literal block with the block button', async () => {
   const editor = create('<p><code>&lt;div&gt;</code></p><p>&lt;input/&gt;</p><p>&lt;/div&gt;</p><p>After</p>')
   editor.view.setProps({ handleScrollToSelection: () => true })
   const before = editor.getHTML()
   editor.commands.setTextSelection({ from: 1, to: 24 })
-  toolbar.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click()
+  toolbar.querySelector<HTMLButtonElement>('[data-action="pre"]')!.click()
   const expected = '<pre>&lt;div&gt;\n&lt;input/&gt;\n&lt;/div&gt;</pre><p>After</p>'
   expect(editor.getHTML()).toBe(expected)
   editor.commands.undo()
@@ -238,7 +249,7 @@ it('preserves surrounding prose, indentation, line breaks and blank lines', () =
   editor.view.setProps({ handleScrollToSelection: () => true })
   editor.commands.insertContentAt(10, '  ')
   editor.commands.setTextSelection({ from: 8, to: 18 })
-  toolbar.querySelector<HTMLButtonElement>('[data-action="code"]')!.click()
+  toolbar.querySelector<HTMLButtonElement>('[data-action="pre"]')!.click()
   expect(editor.getHTML()).toBe('<p>Before </p><pre>A\n  B\n\nC</pre><p> After</p>')
 })
 

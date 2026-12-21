@@ -455,7 +455,7 @@ export const ophxRuLocale: OphxLocale = {
     styleParagraph: 'Текст',
     codeBlock: 'Блок технического текста',
     codeLanguage: 'Язык',
-    codeLanguageUnset: 'Язык',
+    codeLanguageUnset: 'Атрибут не задан',
     technicalText: 'Технический текст',
     inlineCode: 'Технический текст (⌘/Ctrl+E)',
     subscript: 'Нижний индекс',
