@@ -200,13 +200,39 @@ export const OphxTable = Table.extend({
     const head = count ? table.createTHead() : null
     node.forEach((row, _, index) => {
       const group = head && index < count ? head : body
-      group.append(serializer.serializeNode(row))
+      const element = serializer.serializeNode(row) as HTMLTableRowElement
+      row.forEach((cell, _, column) => {
+        const { splitWidths, width, colspan } = cell.attrs
+        if (!validWidths(splitWidths, width, colspan)) return
+        element.cells[column].prepend(document.createComment(widthMarker + splitWidths.join(',')))
+      })
+      group.append(element)
     })
     return table
   },
 })
 
-const splitWidths = { default: null, rendered: false, parseHTML: () => null }
+// OPHX stores only the total width of a colspan. A non-rendering hint
+// preserves the original grid even when no other row exposes its columns.
+const widthMarker = 'ophx-columns:'
+function validWidths(parts: unknown, width: string | null, span: number): parts is string[] {
+  if (span < 2 || !width || !Array.isArray(parts) || parts.length !== span) return false
+  const percent = width.endsWith('%')
+  return parts.every(value => typeof value === 'string' && /^[1-9]\d{0,8}%?$/.test(value) &&
+    value.endsWith('%') === percent) &&
+    parts.reduce((sum, value) => sum + parseInt(value, 10), 0) === parseInt(width, 10)
+}
+
+const splitWidths = {
+  default: null,
+  rendered: false,
+  parseHTML: (cell: HTMLTableCellElement) => {
+    const hint = cell.firstChild
+    if (hint?.nodeType !== 8 || !hint.nodeValue?.startsWith(widthMarker)) return null
+    const parts = hint.nodeValue.slice(widthMarker.length).split(',')
+    return validWidths(parts, cell.getAttribute('width'), cell.colSpan) ? parts : null
+  },
+}
 
 const width = {
   default: null,

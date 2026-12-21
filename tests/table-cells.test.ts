@@ -140,19 +140,56 @@ it('rejects a selection that cuts through an existing span', () => {
   expect(cells()[1].rowSpan).toBe(2)
 })
 
-it('round-trips a full-table merge and splits all covered rows', async () => {
+it('rejects a merge that would leave a row with no cells', () => {
   const editor = create()
   select(0, 8)
-  expect(editor.commands.mergeCells()).toBe(true)
-  expect(cells()).toHaveLength(1)
-  await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
-  expect(cells()[0].rowSpan).toBe(3)
-  expect(cells()[0].colSpan).toBe(3)
+  const before = instance.getHTML()
+  expect(button('mergeCells').disabled).toBe(true)
+  expect(editor.commands.mergeCells()).toBe(false)
+  expect(instance.getHTML()).toBe(before)
+})
+
+it('counts cells originating in a row, not slots occupied by earlier rowspans', () => {
+  const editor = create('<table><tbody><tr><td rowspan="2">A</td><td>B</td></tr><tr><td>C</td></tr></tbody></table>')
+  select(1, 3)
+  expect(editor.can().mergeCells()).toBe(false)
+  expect(editor.commands.mergeCells()).toBe(false)
+})
+
+it.each([[0, 2], [2, 3], [2, 4]])('rejects mixed body headers and data at %i–%i', (a, b) => {
+  const editor = create('<table><tbody><tr><td>A</td><td>B</td></tr>' +
+    '<tr><th>C</th><td>D</td></tr><tr><td>E</td><td>F</td></tr></tbody></table>')
+  select(a, b)
+  expect(button('mergeCells').disabled).toBe(true)
+  expect(editor.commands.mergeCells()).toBe(false)
+  expect(cells()[2].localName).toBe('th')
+})
+
+it('keeps unequal widths when every row is merged horizontally and reopened', async () => {
+  const editor = create()
+  for (const index of [0, 3, 6]) {
+    select(index, index + 2)
+    expect(editor.commands.mergeCells()).toBe(true)
+  }
+  expect(cells()).toHaveLength(3)
+  const file = await instance.saveOphx({ specVersion: '0.4.7' })
+  const html = await readZipEntryText(file, 'document.html')
+  expect(html).not.toContain('<tr></tr>')
+  await instance.loadOphx(file)
+  for (const index of [0, 3, 6]) {
+    select(index, index)
+    expect(editor.commands.splitCell()).toBe(true)
+  }
+  expect(cells().map(cell => cell.width)).toEqual(Array(3).fill(['20%', '30%', '50%']).flat())
+  expect(cells().map(cell => cell.textContent)).toEqual(['ABC', '', '', 'DEF', '', '', 'GHI', '', ''])
+  expect(instance.getHTML()).not.toContain('ophx-columns:')
+})
+
+it('ignores a stale width hint that disagrees with the merged total', () => {
+  const editor = create('<table><tbody><tr><td colspan="2" width="100%"><!--ophx-columns:20%,30%-->A</td></tr></tbody></table>')
   select(0, 0)
   expect(editor.commands.splitCell()).toBe(true)
-  expect(cells()).toHaveLength(9)
-  expect(cells()[0].textContent).toBe('ABCDEFGHI')
-  expect(cells().slice(1).every(cell => !cell.textContent)).toBe(true)
+  expect(cells().map(cell => cell.width)).toEqual(['50%', '50%'])
 })
 
 it('retains pixel widths from a resized row on split and exports the merged total', async () => {
@@ -164,6 +201,10 @@ it('retains pixel widths from a resized row on split and exports the merged tota
   expect(new DOMParser().parseFromString(html, 'text/html').querySelector('td')?.width).toBe('320')
   expect(editor.commands.splitCell()).toBe(true)
   expect(cells().map(cell => cell.getAttribute('colwidth'))).toEqual(['120', '200'])
+  await instance.loadOphx(blob)
+  select(0, 0)
+  expect(editor.commands.splitCell()).toBe(true)
+  expect(cells().map(cell => cell.width)).toEqual(['120', '200'])
 })
 
 it('clears marks in a selected column without touching intervening cells', () => {

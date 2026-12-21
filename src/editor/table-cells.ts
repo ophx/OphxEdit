@@ -46,14 +46,33 @@ function columnWidths(rect: SelectionRect) {
   return { widths, resized }
 }
 
+function canMergeRectangle(rect: SelectionRect) {
+  const { table, map, left, right, top, bottom } = rect
+  const boundary = headerRowCount(table)
+  if (top < boundary && bottom > boundary) return false
+  const type = table.nodeAt(map.map[top * map.width + left])!.type
+  for (let row = top; row < bottom; row++) {
+    // A rowspan from above occupies grid slots but does not add a cell to this tr.
+    let remaining = table.child(row).childCount
+    for (let col = left; col < right;) {
+      const offset = map.map[row * map.width + col]
+      const cell = table.nodeAt(offset)!
+      if (cell.type !== type) return false
+      if (row > top && map.map[(row - 1) * map.width + col] !== offset) remaining--
+      col += cell.attrs.colspan
+    }
+    if (remaining === 0) return false
+  }
+  return true
+}
+
 export function changeTableCells(action: 'merge' | 'split'): Command {
   return ({ state, editor, dispatch }) => {
     const command = action === 'merge' ? mergeCells : splitCell
     if (!canEditStructure(editor) || !command(state)) return false
     const rect = selectedRect(state)
-    const { table, tableStart, top, bottom, left, right } = rect
-    const boundary = headerRowCount(table)
-    if (action === 'merge' && top < boundary && bottom > boundary) return false
+    const { tableStart, top, bottom, left, right } = rect
+    if (action === 'merge' && !canMergeRectangle(rect)) return false
     if (!dispatch) return true
     const { widths, resized } = columnWidths(rect)
     return command(state, tr => {
@@ -69,6 +88,7 @@ export function changeTableCells(action: 'merge' | 'split'): Command {
         const first = pos(top, left)
         tr.setNodeAttribute(first, 'width', compatible ? String(total) + unit : null)
         tr.setNodeAttribute(first, 'splitWidths', widths)
+        if (tr.doc.nodeAt(first)!.attrs.layoutWidths) tr.setNodeAttribute(first, 'layoutWidths', null)
         // The default merge fills additional pixel widths with zero. Keep the actual sizes.
         if (resized) tr.setNodeAttribute(first, 'colwidth', compatible && !unit ? widths.map(Number) : null)
       } else if (action === 'split') {
@@ -77,6 +97,7 @@ export function changeTableCells(action: 'merge' | 'split'): Command {
             const at = pos(row, col)
             const attrs = tr.doc.nodeAt(at)!.attrs
             if (attrs.width !== widths[col - left]) tr.setNodeAttribute(at, 'width', widths[col - left])
+            if (attrs.layoutWidths) tr.setNodeAttribute(at, 'layoutWidths', null)
             if (attrs.splitWidths) tr.setNodeAttribute(at, 'splitWidths', null)
           }
         }
