@@ -95,7 +95,7 @@ export function glossaryActions(editor: Editor) {
       const tr = editor.state.tr
       const at = listPos + 1
       if (first) return move(editor, tr, at + list.firstChild!.nodeSize - 1)
-      const seed = tableCaptionSeed(tr.doc, listPos, editor.view.dom.lang, 'glossary')
+      const seed = tableCaptionSeed(tr.doc, listPos, editor.view.dom.lang)
       const caption = nodes.ophxGlossaryCaption.create(null, seed ? schema.text(seed) : null)
       return move(editor, closeHistory(tr).insert(at, caption), at + caption.nodeSize - 1)
     },

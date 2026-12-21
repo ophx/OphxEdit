@@ -31,13 +31,13 @@ figure > figcaption::before { content: "${ru ? 'Рисунок' : 'Figure'} " co
 
 const styles = ['ru-decimal', 'ru-upper-roman', 'en-decimal', 'en-upper-roman']
 
-export type CaptionKind = 'table' | 'figure' | 'glossary'
+export type CaptionKind = 'table' | 'figure'
 export function captionInfo(node: Node): { kind: CaptionKind; title: string } | null {
   if (node.type.name === 'table' && node.attrs.caption != null) {
     return { kind: 'table', title: node.attrs.caption.trim() }
   }
   if (node.type.name === 'ophxGlossary' && node.firstChild?.type.name === 'ophxGlossaryCaption') {
-    return { kind: 'glossary', title: node.firstChild.textContent.trim() }
+    return { kind: 'table', title: node.firstChild.textContent.trim() }
   }
   if (node.type.name === 'ophxFigure') {
     const caption = node.content.content.find(child => child.type.name === 'ophxFigcaption')
@@ -46,10 +46,9 @@ export function captionInfo(node: Node): { kind: CaptionKind; title: string } | 
   return null
 }
 
-export function tableCaptionSeed(doc: Node, pos: number, lang: string, kind: 'table' | 'glossary' = 'table') {
+export function tableCaptionSeed(doc: Node, pos: number, lang: string) {
   const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!doc.attrs.captionStyle
   if (numbered) return ''
-  if (kind === 'glossary') return lang === 'ru' ? 'Глоссарий.' : 'Glossary.'
   return lang === 'ru' ? 'Таблица.' : 'Table.'
 }
 
@@ -100,17 +99,18 @@ export function updateTableCaptionSeeds(tr: Transaction) {
 
 export function numberedCaption(kind: CaptionKind, title: string, index: number, style: string) {
   const ru = style.startsWith('ru-')
-  const prefix = kind === 'glossary' ? (ru ? 'Глоссарий' : 'Glossary')
-    : kind === 'table' ? (ru ? 'Таблица' : 'Table') : (ru ? 'Рисунок' : 'Figure')
+  const prefix = kind !== 'figure' ? (ru ? 'Таблица' : 'Table') : (ru ? 'Рисунок' : 'Figure')
   return prefix + ' ' + (style.endsWith('-roman') ? roman(index) : index) + '. ' + title
 }
 
-function rules(style: string, sectionsOnly: boolean, variant: 'separate' | 'named' | 'shared' | 'none' = 'separate') {
-  const separate = variant === 'separate'
+function rules(style: string, sectionsOnly: boolean, variant: 'separate' | 'named' | 'shared' | 'none' | 'tableLabel' = 'shared') {
+  const separate = variant === 'separate' || variant === 'tableLabel'
   const table = 'table > caption::before'
   const both = variant === 'none' ? table : table + ', dl > caption::before'
+  const label = variant === 'tableLabel' ? (style.startsWith('ru-') ? 'Таблица' : 'Table')
+    : (style.startsWith('ru-') ? 'Глоссарий' : 'Glossary')
   const glossary = separate || variant === 'named'
-    ? `\ndl > caption::before { ${separate ? 'counter-increment: ophx-glossary; ' : ''}content: "${style.startsWith('ru-') ? 'Глоссарий' : 'Glossary'} " counter(${separate ? 'ophx-glossary' : 'ophx-table'}, ${style.slice(3)}) ". "; }` : ''
+    ? `\ndl > caption::before { ${separate ? 'counter-increment: ophx-glossary; ' : ''}content: "${label} " counter(${separate ? 'ophx-glossary' : 'ophx-table'}, ${style.slice(3)}) ". "; }` : ''
   const format = style.slice(3)
   const ru = style.startsWith('ru-')
   return `\n/* ophx-captions ${style} */
@@ -129,7 +129,7 @@ function managedRules(css: string) {
     const legacy = legacyRules(style)
     if (css.endsWith(legacy)) return { style, suffix: legacy }
     for (const sectionsOnly of [false, true]) {
-      for (const variant of ['separate', 'named', 'shared', 'none'] as const) {
+      for (const variant of ['tableLabel', 'separate', 'named', 'shared', 'none'] as const) {
         const suffix = rules(style, sectionsOnly, variant)
         if (css.endsWith(suffix)) return { style: sectionsOnly ? null : style, suffix }
       }

@@ -218,13 +218,13 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       }, checked)
     menu.append(doc.createElement('hr'))
     action('toggleGlossaryRowHeader', t.headerRow, actions.toggleHeader, actions.canToggle, actions.header)
-    action('glossaryCaption', t.glossaryCaption!, actions.caption)
+    action('glossaryCaption', t.tableCaption!, actions.caption)
     submenu(t.insertGroup!,
       action('insertGlossaryRowBefore', t.addRowBefore!, actions.before),
       action('insertGlossaryRowAfter', t.addRow, actions.after))
     submenu(t.deleteGroup!,
       action('deleteGlossaryRow', t.deleteRow, actions.deleteRow, actions.canDelete),
-      action('deleteGlossaryList', t.deleteGlossary!, actions.deleteList))
+      action('deleteGlossaryList', t.deleteTable!, actions.deleteList))
   }
 
   function appendImageActions(selection: NodeSelection) {

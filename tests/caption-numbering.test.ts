@@ -187,6 +187,6 @@ it('numbers glossary captions once and preserves the following table and inline 
   expect(instance.getHTML()).toContain('<caption>Глоссарий. <strong>Термины</strong></caption>')
   expect(instance.getHTML()).toContain('<caption>Таблица. Цены</caption>')
   const loaded = await instance.loadOphx(file)
-  expect(loaded.styles[loaded.activeStylesheet!]).toContain('dl > caption::before { counter-increment: ophx-glossary; content: "Глоссарий " counter(ophx-glossary, upper-roman)')
+  expect(loaded.styles[loaded.activeStylesheet!]).toContain('table > caption::before, dl > caption::before { counter-increment: ophx-table; content: "Таблица " counter(ophx-table, upper-roman)')
   expect(select.value).toBe('upper-roman')
 })

@@ -279,7 +279,6 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     const fallback = editor.view.dom.lang === 'ru' ? 'ru-decimal' : 'en-decimal'
     doc.descendants((node, pos) => {
       const caption = captionInfo(node)
-      if (caption?.kind === 'glossary') return false
       if (caption) {
         const { kind, title } = caption
         const { includeToc, autonumbers } = sectionSettings(doc.resolve(pos))

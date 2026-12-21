@@ -198,17 +198,20 @@ it('converts whole glossary rows without losing marks or creating orphan headers
 it('creates one editable caption and returns to its end after reload', async () => {
   const editor = create(glossary)
   const menu = openRow('dd', 1)
-  expect(menu('glossaryCaption').textContent).toBe('Подпись глоссария')
-  expect(menu('deleteGlossaryList').textContent).toBe('Удалить глоссарий')
+  expect(menu('glossaryCaption').textContent).toBe('Подпись таблицы')
+  expect(menu('deleteGlossaryList').textContent).toBe('Удалить таблицу')
+  for (const name of ['mergeCells', 'splitCell', 'addColumnBefore', 'addColumnAfter', 'deleteColumn']) {
+    expect(menu(name)).toBeNull()
+  }
   menu('glossaryCaption').click()
-  expect(editor.state.selection.$from.parent.textContent).toBe('Глоссарий.')
+  expect(editor.state.selection.$from.parent.textContent).toBe('Таблица.')
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
-  expect(editor.state.selection.$from.parentOffset).toBe('Глоссарий.'.length)
+  expect(editor.state.selection.$from.parentOffset).toBe('Таблица.'.length)
   editor.commands.insertContent(' Словарь')
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   openRow('dt')('glossaryCaption').click()
   expect(editor.view.dom.querySelectorAll('dl > caption')).toHaveLength(1)
-  expect(editor.state.selection.$from.parentOffset).toBe('Глоссарий. Словарь'.length)
+  expect(editor.state.selection.$from.parentOffset).toBe('Таблица. Словарь'.length)
 })
 
 it('inserts and removes paired cells above and below the clicked row', () => {
