@@ -1,9 +1,9 @@
 import { headingCss } from './heading-numbering.js'
-import css from './default-document.css?raw'
+import defaultCss from './default-document.css?raw'
 
 /** A fresh map for each document. Keep application and toolbar CSS out of the archive. */
 export function defaultDocumentStyles() {
-  return { 'default.css': css + headingCss }
+  return { 'default.css': defaultCss + headingCss }
 }
 
 let nextPreview = 0
@@ -13,6 +13,12 @@ const appearance = /^(?:color|background-color|font(?:-family|-size|-style|-weig
 const spacing = /^(?:margin|padding)(?:-(?:top|right|bottom|left|(?:block|inline)(?:-start|-end)?))?$/
 const border = /^border(?:-(?:top|right|bottom|left|(?:block|inline)(?:-start|-end)?))?(?:-width|-style|-color|-radius)?$/
 const size = /^(?:min-|max-)?(?:width|height)$/
+
+// A document may hide outline lists, but must not hide arbitrary editable blocks.
+// Keep specificity unchanged so more specific rules can restore a list.
+const tocList = 'ul:is([data-type="table-of-contents"],[data-type="list-of-tables"],[data-type="list-of-figures"])'
+const tocParent = ':is(section,nav)[data-type="toc"]'
+const tocTarget = `:where(${tocParent} > ${tocList},${tocParent} > :is(h2,h3,h4,h5,h6):has(+ ${tocList}))`
 
 // Split only top-level commas. A comma inside :is() must never introduce
 // an unscoped selector when the document is embedded in another page.
@@ -81,14 +87,32 @@ export function mountDocumentPreview(surface: HTMLElement) {
       const sheet = new Sheet()
       sheet.replaceSync(css)
       const rules: string[] = []
+      let hasBodyFont = false
       const target = doc.createElement('span').style
       for (const rule of Array.from(sheet.cssRules)) {
         if (rule.type !== 1) continue
         const { selectorText, style: declarations } = rule as CSSStyleRule
         const selectors = scopedSelectors(selectorText, scope)
         if (!selectors.length) continue
+        if (selectors.includes(scope) && (declarations.fontSize || declarations.fontFamily)) hasBodyFont = true
         const values = previewDeclarations(declarations, target, `--doc-${id}-`)
         if (values) rules.push(selectors.join(',') + '{' + values + '}')
+        const display = declarations.getPropertyValue('display').trim().toLowerCase()
+        if (['none', 'block', 'revert', 'initial', 'unset'].includes(display)) {
+          const priority = declarations.getPropertyPriority('display') ? ' !important' : ''
+          const targets = selectors.map(selector => selector + tocTarget)
+          rules.push(targets.join(',') + '{display:' + display + priority + '}')
+        }
+      }
+      // A standalone sheet with its own body typography expects browser defaults
+      // for unspecified heading sizes and paragraph spacing, not the editor theme.
+      if (hasBodyFont && !css.startsWith(defaultCss)) {
+        rules.unshift(
+          scope + '{line-height:normal}',
+          scope + ' :is(h1,h2,h3,h4,h5,h6){font:revert;color:inherit;letter-spacing:inherit;margin:revert}',
+          scope + ' p{margin:revert}',
+          scope + ' :is(ul,ol){padding-inline-start:revert}',
+        )
       }
       style.textContent = rules.join('\n')
     },

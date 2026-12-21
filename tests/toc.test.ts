@@ -184,3 +184,35 @@ it('keeps contents links stable on hover before a mouse press', async () => {
   link.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
   expect(instance.editor.state.selection.$from.parent.textContent).toBe('Детали')
 })
+
+it('applies display rules only to outline groups and preserves hidden links across export', async () => {
+  const root = create()
+  const styles = {
+    'minimal.css': `
+      section[data-type="toc"] > ul[data-type="list-of-tables"],
+      section[data-type="toc"] > h3:has(+ ul[data-type="list-of-tables"]) { display: none }
+      ul[data-type="list-of-figures"] { display: none }
+      p, ul:not([data-type]) { display: none }
+    `,
+    'full.css': 'body { color: black }',
+  }
+  instance.setContent(contents + '<p>Visible</p><ul><li><p>Item</p></li></ul>', { styles })
+  const display = (selector: string) => getComputedStyle(root.querySelector(selector)!).display
+  const tables = '[data-type="list-of-tables"]'
+  const figures = '[data-type="list-of-figures"]'
+  expect(display(tables)).toBe('none')
+  expect(display(figures)).toBe('none')
+  expect(display('h3:has(+ ' + tables + ')')).toBe('none')
+  expect(display('[data-type="table-of-contents"]')).not.toBe('none')
+  expect(display('p')).not.toBe('none')
+  expect(display('ul:not([data-type])')).not.toBe('none')
+  const saved = await instance.saveOphx()
+  const select = document.querySelector<HTMLSelectElement>('.ophx-toolbar__stylesheet')!
+  select.value = 'full.css'
+  select.dispatchEvent(new Event('change'))
+  expect(display(tables)).not.toBe('none')
+  expect(display(figures)).not.toBe('none')
+  await instance.loadOphx(saved)
+  expect(display(tables)).toBe('none')
+  expect(root.querySelector(tables + ' a')?.getAttribute('href')).toBe('#data')
+})

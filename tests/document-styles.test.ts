@@ -75,3 +75,12 @@ it('keeps editor controls usable and drops stale rules when switching styles', (
   expect(getComputedStyle(heading).marginLeft).not.toBe('35px')
   expect(getComputedStyle(heading).color).toBe('rgb(0, 0, 255)')
 })
+
+it('restores browser typography for full document styles without resetting the editor for partial styles', () => {
+  const a = preview()
+  a.update('body { font-size: 14px } h2 { font-size: 21px }')
+  expect(a.css()).toContain('font:revert')
+  expect(getComputedStyle(a.surface.querySelector('h2')!).fontSize).toBe('21px')
+  a.update('h2 { color: red }')
+  expect(a.css()).not.toContain('font:revert')
+})

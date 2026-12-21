@@ -13,6 +13,15 @@ Editor 0.6.0 reads and writes OPHX 0.2.0, 0.3.0, 0.4.6 and 0.4.7 for the support
 
 The editor keeps active and alternative stylesheets and previews fonts, colors, alignment, spacing, dimensions, borders and list markers. CSS variables and selectors are scoped to the document. The preview skips external resources, pseudo-elements, `@media` rules and custom CSS counters from the file. If there are no stylesheets, `saveOphx()` adds `default.css`. Pass `activeStylesheet: null` to leave stylesheets unlinked.
 
+The active stylesheet can hide a contents list and its heading with two selectors. The links remain in the archive. This example hides the list of tables.
+
+```css
+section[data-type="toc"] > h3:has(+ ul[data-type="list-of-tables"]),
+section[data-type="toc"] > ul[data-type="list-of-tables"] {
+  display: none;
+}
+```
+
 Referenced local images, videos and posters retain their filenames and bytes. Video playback depends on browser codecs. Export to 0.4.7 requires a direct `video[src]`. Remote links remain URLs. Extra unreferenced files may be lost on export.
 
 ## Supported HTML subset

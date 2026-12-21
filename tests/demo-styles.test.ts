@@ -90,3 +90,15 @@ it('isolates toolbar styles, tracks changes and resets the selection on replacem
   }
   expect(document.querySelector('[data-ophx-preview-style]')).toBeNull()
 })
+
+it('leaves numbering to the selected heading style in all demo contracts', async () => {
+  const { getDemoTemplates } = await import('../src/demo-templates.js')
+  for (const lang of ['ru', 'en'] as const) {
+    for (const template of getDemoTemplates(lang)) {
+      const doc = new DOMParser().parseFromString(template.html, 'text/html')
+      for (const heading of doc.querySelectorAll('h2')) {
+        expect(heading.textContent).not.toMatch(/^\s*\d+\./)
+      }
+    }
+  }
+})
