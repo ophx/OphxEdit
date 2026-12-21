@@ -452,7 +452,9 @@ with `on` / `once`, unsubscribe with `off` or the returned function. Key events:
 
 ## Heading numbering and hierarchy
 
-Select **Title H1** to add the document title at the beginning. Press Enter in the title to create or focus the subtitle. Press Enter in the subtitle to start a paragraph after `hgroup`. The table of contents excludes both title and subtitle.
+Select **Title H1** in the style menu. Press Enter in the title to create or focus the first subtitle after it. Enter on an empty subtitle removes it. Enter in the last subtitle moves the caret to the start of a body paragraph outside `hgroup`.
+
+New subtitles always follow the title. To add another subtitle, select **Subtitle** from an existing subtitle. The table of contents excludes the title and all subtitles.
 
 Headings H2–H6 are numbered automatically. H1 is the document title. In the **Style** tab, choose Arabic numerals (4.3.1), Roman numerals (IV.III.I) or **No numbering**. Heading numbering is independent of table and figure numbering. Explicit section settings take precedence. Numbers appear in the document and outline without becoming part of the heading text. Built-in OPHX styles display numbers through CSS. Saving the setting requires an active stylesheet.
 

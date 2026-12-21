@@ -36,26 +36,42 @@ export function editTitleGroup(editor: Editor, action: 'title' | 'subtitle' | 'e
     return focusAt(editor, tr, 2)
   }
   if (!group) return false
-  if (action === 'enter') {
-    const { $from, empty } = selection
-    if (!empty || $from.node(1) !== group) return false
-    if ($from.parent.type !== schema.nodes.documentTitle) {
-      tr.insert(group.nodeSize, schema.nodes.paragraph.create())
-      return focusAt(editor, tr, group.nodeSize + 1)
-    }
+  const { $from, empty } = selection
+  const inside = $from.node(1) === group
+  const title = schema.nodes.documentTitle
+  const paragraph = schema.nodes.paragraph
+  if (action === 'subtitle') {
+    // Imported documents may have introductory paragraphs before H1.
+    let at = inside ? $from.after() : group.nodeSize - 1
+    group.forEach((child, offset) => {
+      if (child.type === title) at = Math.max(at, 1 + offset + child.nodeSize)
+    })
+    tr.insert(at, paragraph.create())
+    return focusAt(editor, tr, at + 1)
   }
-  const end = group.nodeSize - 1
-  const last = group.lastChild!
-  if (last.type === schema.nodes.paragraph) {
-    return action === 'enter' && focusAt(editor, tr, end - last.nodeSize + 1)
+
+  if (!empty || !inside) return false
+  const after = $from.after()
+  const next = group.maybeChild($from.index(1) + 1)
+  if ($from.parent.type === title) {
+    if (!next) tr.insert(after, paragraph.create())
+    return focusAt(editor, tr, after + 1)
   }
-  tr.insert(end, schema.nodes.paragraph.create())
+
+  const blank = !$from.parent.content.size
+  if (blank) tr.delete($from.before(), after)
+  if (next) return focusAt(editor, tr, tr.mapping.map(after) + 1)
+
+  // Reuse an empty body paragraph, leaving any existing body text intact.
+  const end = tr.doc.firstChild!.nodeSize
+  const body = tr.doc.maybeChild(1)
+  if (body?.type !== paragraph || body.content.size) tr.insert(end, paragraph.create())
   return focusAt(editor, tr, end + 1)
 }
 
 export const OphxHgroup = Node.create({
   name: 'ophxHgroup',
-  content: 'paragraph* documentTitle paragraph?',
+  content: 'paragraph* documentTitle paragraph*',
   defining: true,
   isolating: true,
   parseHTML: () => [{ tag: 'hgroup' }],

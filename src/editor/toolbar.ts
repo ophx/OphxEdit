@@ -791,7 +791,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     for (const option of formatMenu.querySelectorAll<HTMLButtonElement>('.ophx-toolbar__style-option')) {
       const value = option.dataset.value
       const selected = value === styleValue
-      option.disabled = !editable || (inGroup ? !selected :
+      option.disabled = !editable || (inGroup ? !selected && value !== 'subtitle' :
         (value === 'title' && !!group) || (value === 'subtitle' && (!group || group.lastChild?.type.name === 'paragraph')))
       option.setAttribute('aria-selected', String(selected))
       option.classList.toggle('is-selected', selected)
