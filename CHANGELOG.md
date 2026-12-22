@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 (Unreleased)
+
+### Changed
+
+- Prevent repeated spaces and blank lines during normal typing and paste. Preserve whitespace in code blocks.
+- Omit redundant empty paragraphs from OPHX exports while keeping required structural paragraphs and empty fields.
+- Temporarily switch to view mode while loading a document. Restore the previous mode if loading fails.
+- Save demo drafts after a 300 ms typing pause or every two seconds during continuous input.
+
+### Fixed
+
+- Keep undo and redo history separate when switching documents.
+- Move the caret into an existing empty paragraph on Enter.
+- Release the last editor's detached DOM after destruction.
+
+### Performance
+
+- Reuse heading numbers, folded ranges and attribute hints during paragraph edits.
+- Parse the archive HTML once for validation and import. Reuse image conversions for repeated references during import and export.
+
 ## 0.7.0 (2026-12-22)
 
 ### Added
