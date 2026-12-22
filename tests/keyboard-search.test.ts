@@ -456,3 +456,44 @@ it('does not replace selected text with pasted empty lines', () => {
   editor.view.pasteHTML('<p><br></p><p><br></p>')
   expect(editor.getHTML()).toBe('<p>Text</p>')
 })
+
+it.each(['Backspace', 'Delete'])('joins words with one space on %s and undoes in one step', key => {
+  const { editor, root } = create('<p>Привет красивый мир</p>')
+  editor.commands.setTextSelection({ from: 8, to: 16 })
+  press(root, key)
+  expect(editor.getText()).toBe('Привет мир')
+  expect(editor.state.selection.from).toBe(8)
+  expect(editor.commands.undo()).toBe(true)
+  expect(editor.getText()).toBe('Привет красивый мир')
+  expect(editor.commands.redo()).toBe(true)
+  expect(editor.getText()).toBe('Привет мир')
+})
+
+it('preserves a nonbreaking space and formatting on either side of a deletion', () => {
+  const { editor } = create('<p><strong>A</strong> x&nbsp;<em>B</em></p>')
+  editor.commands.setTextSelection({ from: 3, to: 4 })
+  editor.commands.deleteSelection()
+  expect(editor.getHTML()).toBe('<p><strong>A</strong>&nbsp;<em>B</em></p>')
+})
+
+it('replaces a selected word with a single space between words', () => {
+  const { editor } = create('<p>A x B</p>')
+  editor.commands.setTextSelection({ from: 3, to: 4 })
+  typeText(editor, ' ')
+  expect(editor.getText()).toBe('A B')
+})
+
+it.each(['<pre>A x B</pre>', '<p><code>A x B</code></p>'])('preserves spacing in %s after deletion', content => {
+  const { editor } = create(content)
+  editor.commands.setTextSelection({ from: 3, to: 4 })
+  editor.commands.deleteSelection()
+  expect(editor.state.doc.firstChild?.textContent).toBe('A  B')
+})
+
+it('only cleans deletion joins, including multiple steps in one transaction', () => {
+  const { editor } = create('<p>A x B y C</p><p>D&nbsp;&nbsp;E</p>')
+  editor.view.dispatch(editor.state.tr.delete(7, 8).delete(3, 4))
+  expect(editor.getHTML()).toBe('<p>A B C</p><p>D&nbsp;&nbsp;E</p>')
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe('<p>A x B y C</p><p>D&nbsp;&nbsp;E</p>')
+})

@@ -1,4 +1,4 @@
-import { cleanPastedProse, guardBlankLine, guardSpaces, skipBlankPaste } from './prose-spacing.js'
+import { cleanPastedProse, guardBlankLine, guardSpaces, joinProseSpaces, skipBlankPaste } from './prose-spacing.js'
 import { isTocSection } from './toc.js'
 import { navigationKey, preserveHeadingPosition } from './navigation.js'
 import { headingNumbers } from './heading-numbering.js'
@@ -1114,6 +1114,7 @@ export const WysiwymRules = Extension.create({
   addProseMirrorPlugins() {
     return [
       new Plugin({
+        appendTransaction: joinProseSpaces,
         props: {
           handleTextInput: guardSpaces,
           handleKeyDown(view, event) {

@@ -1,4 +1,7 @@
 import { Fragment, Slice, type Node, type ResolvedPos } from '@tiptap/pm/model'
+import { isHistoryTransaction } from '@tiptap/pm/history'
+import type { EditorState, Transaction } from '@tiptap/pm/state'
+import { Mapping } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 
 function inCode(pos: ResolvedPos) {
@@ -22,8 +25,37 @@ export function guardSpaces(view: EditorView, from: number, to: number, text: st
   if (endsSpace(start.nodeBefore)) value = value.replace(/^[ \u00a0]/, '')
   if (startsSpace(doc.resolve(to).nodeAfter)) value = value.replace(/[ \u00a0]$/, '')
   if (value === text) return false
-  if (value) view.dispatch(view.state.tr.insertText(value, from, to).scrollIntoView())
+  if (value || from !== to) view.dispatch(view.state.tr.insertText(value, from, to).scrollIntoView())
   return true
+}
+
+// Only inspect joins created by deletions. Imported spacing elsewhere must survive.
+export function joinProseSpaces(transactions: readonly Transaction[], _old: EditorState, state: EditorState) {
+  if (!transactions.some(tr => tr.docChanged)) return null
+  const mapping = new Mapping()
+  for (const tr of transactions) {
+    if (tr.getMeta('ophxReplaceDocument') || isHistoryTransaction(tr)) return null
+    mapping.appendMapping(tr.mapping)
+  }
+
+  let fix: Transaction | undefined
+  mapping.maps.forEach((map, index) => {
+    map.forEach((from, to, start, end) => {
+      if (from === to || start !== end) return
+      const join = mapping.slice(index + 1).map(start)
+      const pos = fix ? fix.mapping.map(join) : join
+      const $pos = (fix ?? state).doc.resolve(pos)
+      const left = $pos.nodeBefore
+      const right = $pos.nodeAfter
+      if (!endsSpace(left) || !startsSpace(right) || $pos.parent.type.spec.code ||
+          left?.marks.some(m => m.type.spec.code) || right?.marks.some(m => m.type.spec.code)) return
+      // Prefer the nonbreaking space when only one side has one.
+      const remove = right?.text?.startsWith('\u00a0') ? pos - 1 : pos
+      fix ??= state.tr
+      fix.delete(remove, remove + 1)
+    })
+  })
+  return fix ?? null
 }
 
 function blank(node: Node) {
