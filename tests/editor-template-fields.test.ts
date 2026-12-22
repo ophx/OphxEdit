@@ -134,3 +134,15 @@ describe('OphxEditor template fields integration', () => {
     expect(reimported.bodyContentEditable).toBeUndefined()
   })
 })
+it('switches from a template to a normal document without reporting temporary view mode', async () => {
+  const editor = createEditor()
+  const events: string[] = []
+  editor.on('modeChange', ({ previousMode, mode }) => events.push(previousMode + '/' + mode))
+  await editor.loadOphx(await ophx20(fieldHtml('<p>Template</p>', ' contenteditable="false"')))
+  expect(editor.mode).toBe('fill')
+  const pending = editor.loadOphx(await ophx20(fieldHtml('<p>Text</p>')))
+  expect(editor.mode).toBe('view')
+  await pending
+  expect(editor.mode).toBe('edit')
+  expect(events).toEqual(['edit/fill', 'fill/edit'])
+})

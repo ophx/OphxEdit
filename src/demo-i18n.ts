@@ -40,6 +40,8 @@ export interface DemoStrings {
   opened: string
   exported: string
   openFailed: string
+  loading: string
+  openCancelled: string
   documentName: string
   languageLabel: string
   confirmUnlock: string
@@ -94,7 +96,9 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     statusEdit: 'Edit mode: the whole document is editable',
     statusFill: 'Fill mode: only fields change, Tab — next field',
     statusView: 'View mode enabled',
+    loading: 'Loading document…',
     opened: '.ophx archive opened',
+    openCancelled: 'You edited the document while the file was loading. Your edits are still here. Save them before opening the file again.',
     exported: '.ophx archive exported',
     openFailed: 'Could not open .ophx file',
     documentName: 'Document',
@@ -143,7 +147,9 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     statusEdit: 'Режим редактирования: правится весь документ',
     statusFill: 'Режим заполнения: меняются только поля, Tab — следующее поле',
     statusView: 'Режим просмотра включён',
+    loading: 'Загрузка документа…',
     opened: 'Архив .ophx открыт',
+    openCancelled: 'Открытие файла отменено. Вы изменили документ во время загрузки. Правки остались в редакторе. Сохраните их и откройте файл ещё раз.',
     exported: 'Архив .ophx экспортирован',
     openFailed: 'Не удалось открыть файл .ophx',
     documentName: 'Документ',

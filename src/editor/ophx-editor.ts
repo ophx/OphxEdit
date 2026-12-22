@@ -216,6 +216,8 @@ export class OphxEditor {
   private readonly locale: OphxLocale
   private readonly handlers = new Map<string, Set<(payload: any) => void>>()
   private loadSequence = 0
+  private automaticFill = false
+  private loading?: { previous: OphxEditorMode; requested?: OphxEditorMode; origin?: OphxModeOrigin }
   private revision = 0
   private savedRevision = 0
   private dirty = false
@@ -381,6 +383,7 @@ export class OphxEditor {
         attributes: state => ({
           'data-caption-style': state.doc.attrs.captionStyle ?? 'none',
           class: 'ophx-editor-surface',
+          ...(this.loading ? { 'aria-busy': 'true', inert: '' } : {}),
           spellcheck: 'true',
           lang: options.locale ?? 'en',
           'aria-label': this.locale.editor.ariaLabel,
@@ -670,6 +673,7 @@ export class OphxEditor {
     const active = options.activeStylesheet === undefined ? names[0] : options.activeStylesheet
     if (active != null && !names.includes(active)) throw new Error('Unknown document stylesheet')
     this.loadSequence++
+    this.finishLoading()
     this.archiveDefaults = {
       ...(names.length ? editorStyles(styles!, active) : this.initialStyles),
       title: options.title,
@@ -736,6 +740,12 @@ export class OphxEditor {
 
   /** Switch between full editing, template filling and read-only view. */
   setMode(mode: OphxEditorMode, origin: OphxModeOrigin = 'api'): this {
+    if (this.loading) {
+      this.loading.requested = mode
+      this.loading.origin = origin
+      return this
+    }
+    this.automaticFill = false
     const previousMode = this.mode
     this.applyMode(mode)
     if (mode !== previousMode) {
@@ -813,6 +823,31 @@ export class OphxEditor {
     this.editor.view.dom.dispatchEvent(new Event('ophx:editablechange'))
   }
 
+  /** Temporary read-only state is not a user preference. Only the latest load releases it. */
+  get isLoading(): boolean {
+    return !!this.loading
+  }
+
+  private finishLoading(document?: OphxDocument): void {
+    const pending = this.loading
+    if (!pending) return
+    this.loading = undefined
+    const previousMode = pending.previous
+    let mode = previousMode
+    if (pending.requested) {
+      mode = pending.requested
+      this.automaticFill = false
+    } else if (document && (previousMode === 'edit' || this.automaticFill)) {
+      // Only relax fill mode if it came from a template, never a host restriction.
+      this.automaticFill = document.bodyContentEditable === 'false'
+      mode = this.automaticFill ? 'fill' : 'edit'
+    }
+    this.applyMode(mode)
+    if (mode !== previousMode) {
+      this.emit('modeChange', { mode, previousMode, origin: pending.origin ?? 'document' })
+    }
+  }
+
   /** Open a binary payload from a WebView bridge or HTTP response. */
   loadOphxBytes(bytes: Uint8Array | ArrayBuffer, filename?: string): Promise<OphxDocument> {
     const data = ArrayBuffer.isView(bytes) ? new Uint8Array(bytes) : bytes
@@ -825,14 +860,24 @@ export class OphxEditor {
    */
   async loadOphx(file: Blob): Promise<OphxDocument> {
     const sequence = ++this.loadSequence
+    const revision = this.revision
     try {
+      if (!this.loading) {
+        this.loading = { previous: this.mode }
+        this.applyMode('view')
+      }
       const document = await importOphx(file)
       if (this.destroyed || sequence !== this.loadSequence) {
         throw new DOMException('Document load superseded', 'AbortError')
       }
+      // Check before changing mode, metadata or history. Autosave can clear dirty during import.
+      if (revision !== this.revision) {
+        throw Object.assign(new DOMException('Document changed during import', 'AbortError'), {
+          reason: 'documentChanged',
+        })
+      }
       const linked = editorStyles(sourceStyles(document.styles), document.activeStylesheet)
       const css = linked.styles[linked.activeStylesheet]
-      if (document.bodyContentEditable === 'false' && this.mode === 'edit') this.setMode('fill', 'document')
       this.archiveDefaults = {
         specVersion: document.specVersion,
         language: document.language,
@@ -847,6 +892,7 @@ export class OphxEditor {
       this.refreshStyles()
       this.revision++
       this.savedRevision = this.revision
+      this.finishLoading(document)
       this.updateDirty()
       this.refreshHistory()
       this.initFieldTracking()
@@ -859,7 +905,10 @@ export class OphxEditor {
       return document
     } catch (error) {
       if (sequence === this.loadSequence && !this.destroyed) {
-        this.emitError('load', 'LOAD_FAILED', error instanceof Error ? error.message : String(error))
+        this.finishLoading()
+        if (!(error instanceof DOMException && error.name === 'AbortError')) {
+          this.emitError('load', 'LOAD_FAILED', error instanceof Error ? error.message : String(error))
+        }
       }
       throw error
     }
@@ -934,6 +983,7 @@ export class OphxEditor {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    this.loading = undefined
     this.imagePaste.abort()
     this.unmountGlossarySuggestions()
     this.unmountTableMenu?.()

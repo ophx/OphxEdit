@@ -56,6 +56,7 @@ function renderShell(s: DemoStrings): string {
           </div>
           <div id="panel"></div>
         </div>
+        <div class="load-overlay" role="status" hidden><span>${s.loading}</span></div>
         <div class="hint-row"><span>${s.hint}</span><span>${s.autosave}</span></div>
       </section>
       <aside class="right-rail">
@@ -238,22 +239,38 @@ function initDemo(): void {
 
   const fileInput = document.querySelector<HTMLInputElement>('#file-input')!
 
+  const overlay = document.querySelector<HTMLElement>('.load-overlay')!
+  const lockedAreas = document.querySelectorAll<HTMLElement>('.top-actions, .editor-shell, .right-rail')
+  function showLoading(busy: boolean) {
+    overlay.hidden = !busy
+    lockedAreas.forEach(area => { area.inert = busy })
+    syncModeSwitch()
+  }
+
   document.querySelector('#open-document')!.addEventListener('click', () => fileInput.click())
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0]
-    if (!file) return
+    if (!file || editor.isLoading) return
+    fileInput.value = ''
     try {
-      const loaded = await editor.loadOphx(file)
-      if (editor.mode === 'fill' && loaded.bodyContentEditable !== 'false') editor.setMode('edit')
+      const pending = editor.loadOphx(file)
+      showLoading(true)
+      const loaded = await pending
+      const target = loaded.bodyContentEditable === 'false' ? 'fill' : 'edit'
+      if (editor.mode !== target) editor.setMode(target, 'document')
+      showLoading(false)
       isUntouched = false
       activeTemplateId = null
       checkLocks()
-      syncModeSwitch()
       saveDraft(s.opened)
     } catch (error) {
+      showLoading(false)
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        if ('reason' in error && error.reason === 'documentChanged') window.alert(s.openCancelled)
+        return
+      }
       window.alert(error instanceof Error ? error.message : s.openFailed)
     }
-    fileInput.value = ''
   })
 
   document.querySelector('#save-document')!.addEventListener('click', async () => {

@@ -92,6 +92,8 @@ Payload: `{ dirty: boolean }`. `dirty = revision !== savedRevision`.
 
 ### `modeChange`
 
+During import, `isLoading` is true and `mode` temporarily reads `view` without emitting `modeChange`. A failed import restores the previous mode. From edit mode, a template selects `fill` and the next ordinary file restores `edit`. Explicit host restrictions (`view` or `fill`) persist. A `setMode()` request during import takes effect when the load finishes.
+
 Fired when the mode actually changes.
 
 ```ts
@@ -202,6 +204,8 @@ editor.on('destroyed', () => console.log('destroyed'))
 - `currentRevision` is local to the editor instance. Replacing the document also advances it.
 - `markSaved(revision?)` clears `isDirty` only if the revision is still current. Without an argument it acknowledges the current revision. Exporting alone does not persist data.
 - `requestSave(origin = 'api'): void` — emits `saveRequest`.
+
+If the document revision changes while reading an archive, `loadOphx()` and `loadOphxBytes()` reject with `name === "AbortError"` and `reason === "documentChanged"`. The editor keeps the current content, metadata and history and emits neither `documentLoaded` nor `error`. Offer to save edits before retrying. The host remains responsible for checking unsaved changes before starting a load.
 
 Calling `loadOphx()`, `loadOphxBytes()`, `setContent()` or `destroy()` supersedes a pending load. When parsing succeeds, the superseded promise rejects with `AbortError`. Serialize writes to the same file in the host. Revision checks protect the dirty indicator while the host controls write order.
 

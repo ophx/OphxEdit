@@ -93,3 +93,36 @@ kbd { padding: 2px 5px; border: 1px solid #e5e6eb; border-radius: 4px; backgroun
   .workspace, .main-layout, .document-panel, .editor-shell { height: auto; display: block; padding: 0; min-height: 0; overflow: visible; }
   .editor-card { border: 0; box-shadow: none; }
 }
+
+.document-panel { position: relative; }
+.load-overlay:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #f5f8fc99;
+  cursor: progress;
+}
+.load-overlay span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: white;
+  color: #23354a;
+  border: 1px solid #dce2ec;
+  box-shadow: 0 6px 24px #172a4614;
+  font-size: 14px;
+}
+.load-overlay span::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #d6ebfb;
+  border-top-color: #1687c6;
+  animation: demo-loading 800ms linear infinite;
+}
+@keyframes demo-loading { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .load-overlay span::before { animation: none; } }
