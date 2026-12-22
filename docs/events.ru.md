@@ -165,6 +165,8 @@ Payload: `{ valid: boolean, missingRequired: Array<{ id, label? }> }`. Повт�
 
 ### `historyChange`
 
+При полной замене документа через `setContent()`, `clearContent()`, `loadOphx()` или `loadOphxBytes()` история отмены и повтора очищается независимо от `emitUpdate`.
+
 Срабатывает при изменении доступности отмены/повтора.
 
 ```ts

@@ -162,6 +162,8 @@ emitted again when nothing changes.
 
 ### `historyChange`
 
+Replacing the document with `setContent()`, `clearContent()`, `loadOphx()` or `loadOphxBytes()` clears undo and redo history regardless of `emitUpdate`.
+
 Fired when undo/redo availability changes.
 
 ```ts

@@ -417,6 +417,17 @@ export class OphxEditor {
           },
         },
       },
+      // Reset before update callbacks can query history or undo the replacement.
+      onTransaction: ({ editor, transaction }) => {
+        if (!transaction.getMeta('ophxReplaceDocument')) return
+        // Reset only the history plugin. Other extension state belongs to this editor.
+        const state = editor.state
+        const undoPlugin = history().spec.key?.get(state)
+        if (undoPlugin) {
+          const withoutHistory = state.reconfigure({ plugins: state.plugins.filter(plugin => plugin !== undoPlugin) })
+          editor.view.updateState(withoutHistory.reconfigure({ plugins: state.plugins }))
+        }
+      },
       // Passing `onUpdate: undefined` would replace Tiptap's default handler and crash on the first edit.
       ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     })
@@ -683,6 +694,7 @@ export class OphxEditor {
       if (!this.dirty) this.savedRevision = this.revision
     }
     this.refreshStyles()
+    this.refreshHistory()
   }
 
   /** Remove inline formatting from selected text or cells in a single undo step. */
@@ -754,6 +766,7 @@ export class OphxEditor {
       this.videoPreview.replace(assets, () => this.editor.chain()
         .setContent(typeof content === 'string' ? prepareContent(content) : content, { emitUpdate })
         .command(({ tr }) => {
+          tr.setMeta('ophxReplaceDocument', true).setMeta('addToHistory', false)
           tr.setDocAttribute('stylesheet', this.archiveDefaults.activeStylesheet ?? null)
           if (css !== undefined) {
             const heading = readHeadingStyle(css)
@@ -832,13 +845,6 @@ export class OphxEditor {
       }
       this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css), undefined, css)
       this.refreshStyles()
-      // Reset only the history plugin. Other extension state belongs to this editor.
-      const state = this.editor.state
-      const undoPlugin = history().spec.key?.get(state)
-      if (undoPlugin) {
-        const withoutHistory = state.reconfigure({ plugins: state.plugins.filter(plugin => plugin !== undoPlugin) })
-        this.editor.view.updateState(withoutHistory.reconfigure({ plugins: state.plugins }))
-      }
       this.revision++
       this.savedRevision = this.revision
       this.updateDirty()
