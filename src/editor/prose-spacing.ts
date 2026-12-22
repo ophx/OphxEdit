@@ -78,39 +78,73 @@ export function guardBlankLine(view: EditorView, softBreak: boolean) {
   return (!before || !after) && !!sibling && blank(sibling)
 }
 
-// A clipboard containing only empty lines must not replace selected prose.
-export function skipBlankPaste(view: EditorView, _event: ClipboardEvent, slice: Slice) {
-  return !inCode(view.state.selection.$from) && slice.content.childCount > 0 &&
-    slice.content.content.every(node => blank(node) && !node.textContent)
+function blankProse(node: Node): boolean {
+  return node.type.name === 'blockquote' ? node.content.content.every(blankProse) : blank(node)
 }
 
-// Clean clipboard prose only. Never remove structural paragraphs from cells or list items.
+// A clipboard containing only empty lines must not replace selected prose.
+export function skipBlankPaste(view: EditorView, _event: ClipboardEvent, slice: Slice) {
+  const selection = view.state.selection
+  if (inCode(selection.$from) || !slice.content.size) return false
+  return slice.content.content.every(node => {
+    if (node.isText) return !selection.empty && !node.text?.trim() && !node.marks.some(mark => mark.type.spec.code)
+    return blankProse(node) && (!selection.empty || node.type.name === 'blockquote' || !node.textContent)
+  })
+}
+
+function cleanInline(content: Fragment, spaceBefore: boolean, spaceAfter: boolean) {
+  const children: Node[] = []
+  let space = spaceBefore
+  content.forEach((child, _, index) => {
+    if (child.type.name === 'hardBreak' && (!children.length || children.at(-1)?.type === child.type)) return
+    if (child.isText && !child.marks.some(mark => mark.type.spec.code)) {
+      // Browsers can mix nonbreaking and typographic spaces in a single run.
+      let text = child.text!.replace(/\p{Zs}+/gu, run =>
+        run === '\u00a0' || run === '\u202f' || run === '\u2009' ? run : ' ')
+      if (space) text = text.replace(/^\p{Zs}/u, '')
+      if (spaceAfter && index === content.childCount - 1) {
+        text = text.replace(/\p{Zs}$/u, '')
+      }
+      if (!text) return
+      child = child.type.schema.text(text, child.marks)
+    }
+    children.push(child)
+    space = /\p{Zs}$/u.test(child.text ?? '')
+  })
+  return Fragment.fromArray(children)
+}
+
+// Only descend into quotes. Other containers can require structural paragraphs.
+function cleanBlocks(content: Fragment, spaceBefore: boolean, spaceAfter: boolean): Fragment {
+  const blocks = content.content
+  const kept = blocks.filter(node => !blankProse(node))
+  if (!kept.length) {
+    const first = blocks[0]
+    return first?.type.name === 'paragraph'
+      ? Fragment.from(first.copy(cleanInline(first.content, spaceBefore, spaceAfter)))
+      : content
+  }
+  return Fragment.fromArray(kept.map((node, i) => {
+    const before = spaceBefore && i === 0
+    const after = spaceAfter && i === kept.length - 1
+    if (node.type.name === 'blockquote') return node.copy(cleanBlocks(node.content, before, after))
+    if (node.type.name === 'paragraph') return node.copy(cleanInline(node.content, before, after))
+    return node
+  }))
+}
+
 export function cleanPastedProse(slice: Slice, view: EditorView) {
   const { $from, $to } = view.state.selection
   if (inCode($from) || !slice.content.size) return slice
-  const blocks = slice.content.content
-  if (!blocks.some(node => node.type.name === 'paragraph')) return slice
-  const kept = blocks.filter(node => !blank(node))
-  const paragraphs = kept.length ? kept : blocks.slice(0, 1)
-  const result = paragraphs.map((node, i) => {
-    if (node.type.name !== 'paragraph') return node
-    const children: Node[] = []
-    let space = i === 0 && slice.openStart > 0 && endsSpace($from.nodeBefore)
-    node.forEach((child, _, index) => {
-      if (child.type.name === 'hardBreak' && (!children.length || children.at(-1)?.type === child.type)) return
-      if (child.isText && !child.marks.some(mark => mark.type.spec.code)) {
-        let text = child.text!.replace(/[ \u00a0]{2,}/g, ' ')
-        if (space) text = text.replace(/^[ \u00a0]/, '')
-        if (i === paragraphs.length - 1 && index === node.childCount - 1 && slice.openEnd && startsSpace($to.nodeAfter)) {
-          text = text.replace(/[ \u00a0]$/, '')
-        }
-        if (!text) return
-        child = node.type.schema.text(text, child.marks)
-      }
-      children.push(child)
-      space = endsSpace(child)
-    })
-    return node.copy(Fragment.fromArray(children))
-  })
-  return new Slice(Fragment.fromArray(result), slice.openStart, slice.openEnd)
+  // Partial HTML selections can arrive as bare text and marks, without a paragraph.
+  if (slice.content.content.every(node => node.isInline)) {
+    const content = cleanInline(slice.content, endsSpace($from.nodeBefore), startsSpace($to.nodeAfter))
+    return content.size ? new Slice(content, slice.openStart, slice.openEnd) : slice
+  }
+  const content = cleanBlocks(slice.content,
+    slice.openStart > 0 && endsSpace($from.nodeBefore),
+    slice.openEnd > 0 && startsSpace($to.nodeAfter))
+  // Removing an empty quote can expose a shallower paragraph at either edge.
+  const limit = Slice.maxOpen(content)
+  return new Slice(content, Math.min(slice.openStart, limit.openStart), Math.min(slice.openEnd, limit.openEnd))
 }

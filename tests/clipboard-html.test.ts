@@ -68,3 +68,76 @@ it('preserves multiword language names when pasting technical text', () => {
   view.pasteHTML('<pre><code class="language-Visual Basic">Example</code></pre>')
   expect(instance.getHTML()).toContain('class="language-Visual Basic"')
 })
+
+it('cleans pasted quotes across marks and undoes the paste in one step', () => {
+  const view = create()
+  view.pasteHTML('<blockquote cite="https://example.org"><p>Первый&nbsp;&nbsp;абзац</p>' +
+    '<p><br></p><p>&nbsp;</p><p>Второй&nbsp;<strong>&nbsp;абзац</strong></p></blockquote>')
+  const quote = view.dom.querySelector('blockquote')!
+  expect(quote.getAttribute('cite')).toBe('https://example.org')
+  expect(quote.querySelectorAll('p')).toHaveLength(2)
+  expect(quote.textContent?.replaceAll('\u00a0', ' ')).toBe('Первый абзацВторой абзац')
+  expect(quote.querySelector('strong')?.textContent).toBe('абзац')
+  expect(instance.undo()).toBe(true)
+  expect(instance.getHTML()).toBe('<p></p>')
+})
+
+it('cleans nested quotes without changing code or the structure of lists and tables', () => {
+  const view = create()
+  view.pasteHTML('<blockquote><p></p><blockquote><p>A&nbsp;&nbsp;B</p><p></p><p>C</p></blockquote>' +
+    '<pre>x\n\n  y</pre><ul><li><p>Item</p></li></ul>' +
+    '<table><tbody><tr><td><p></p></td></tr></tbody></table><p></p></blockquote>')
+  const quote = view.dom.querySelector('blockquote')!
+  expect(quote.querySelectorAll(':scope > p')).toHaveLength(0)
+  expect(quote.querySelector('blockquote')?.innerHTML).toBe('<p>A B</p><p>C</p>')
+  expect(instance.getHTML()).toContain('<pre>x\n\n  y</pre>')
+  expect(quote.querySelector('li p')?.textContent).toBe('Item')
+  expect(quote.querySelector('td p')).not.toBeNull()
+})
+
+it('does not overwrite a selection with an empty quotation', () => {
+  const view = create()
+  instance.setContent('<p>Keep</p>')
+  instance.editor.commands.setTextSelection({ from: 1, to: 5 })
+  view.pasteHTML('<blockquote><p><br></p><p>&nbsp;</p></blockquote>')
+  expect(instance.getHTML()).toBe('<p>Keep</p>')
+})
+
+it('keeps prose between two empty quotes', () => {
+  const view = create()
+  view.pasteHTML('<blockquote><p><br></p></blockquote><p>Keep</p><blockquote><p></p></blockquote>')
+  expect(instance.getHTML()).toBe('<p>Keep</p>')
+})
+
+it.each([
+  '<span>Это&nbsp;&nbsp;пример  оформленной&nbsp; цитаты</span>',
+  'Это&nbsp;&nbsp;пример <strong>&nbsp;оформленной</strong>  цитаты',
+  '<p>Это&#8239; пример&#8201;&#8201;оформленной&#8195;цитаты</p>',
+  '<span>Это&#8194;пример&#8194;оформленной&#8194;цитаты</span>',
+])('normalizes browser spacing in pasted prose: %s', html => {
+  const view = create()
+  view.pasteHTML(html)
+  expect(instance.getText().replaceAll('\u00a0', ' ')).toBe('Это пример оформленной цитаты')
+})
+
+it('normalizes plain text pasted into an existing paragraph', () => {
+  const view = create()
+  instance.setContent('<p>До после</p>')
+  instance.editor.commands.setTextSelection(4)
+  view.pasteText('Это  пример\u2002оформленной  цитаты ')
+  expect(instance.getText()).toBe('До Это пример оформленной цитаты после')
+})
+
+it.each(['<span>&nbsp;&nbsp;</span>', '<p>&nbsp;&nbsp;</p>'])('does not replace selected text with %s', html => {
+  const view = create()
+  instance.setContent('<p>A x B</p>')
+  instance.editor.commands.setTextSelection({ from: 3, to: 4 })
+  view.pasteHTML(html)
+  expect(instance.getText()).toBe('A x B')
+})
+
+it('preserves formatting when normalizing a fragment without a paragraph', () => {
+  const view = create()
+  view.pasteHTML('<span>Это&nbsp;&nbsp;<strong>пример</strong> <code>x&nbsp;&nbsp;y</code></span>')
+  expect(instance.getHTML()).toBe('<p>Это <strong>пример</strong> <code>x&nbsp;&nbsp;y</code></p>')
+})
