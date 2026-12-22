@@ -43,3 +43,39 @@ describe('exportOphx (OPHX 0.4.7)', () => {
   })
 })
 
+
+describe('empty paragraphs in exported document.html', () => {
+  async function body(html: string, specVersion = OPHX_SPEC_VERSION) {
+    const file = await exportOphx(html, { specVersion })
+    const saved = await readZipEntryText(file, 'document.html')
+    return new DOMParser().parseFromString(saved, 'text/html').body
+  }
+
+  it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'] as const)('omits blank lines in %s', async version => {
+    const saved = await body('<p></p><p>A</p><p> \t&nbsp;</p><p><br></p><p>B</p><p></p>', version)
+    expect(saved.innerHTML).toBe('<p>A</p><p>B</p>')
+  })
+
+  it('retains the last body block, empty cells, list structure and empty sections', async () => {
+    expect((await body('<p></p><p></p>')).innerHTML).toBe('<p></p>')
+    const title = '<hgroup><h1>Title</h1></hgroup>'
+    expect((await body('<hgroup><h1>Title</h1><p></p></hgroup><p></p>')).innerHTML).toBe(title + '<p></p>')
+    const saved = await body('<section><p></p></section><section><p>A</p><p></p></section>' +
+      '<table><tbody><tr><td><p></p></td><td><p></p><p>B</p></td></tr></tbody></table>' +
+      '<ul><li><p></p><ul><li><p>C</p></li></ul></li></ul><blockquote><p>D</p><p></p></blockquote>')
+    expect(saved.querySelector('section')!.innerHTML).toBe('<p></p>')
+    expect(saved.querySelectorAll('section p')).toHaveLength(2)
+    expect(saved.querySelector('td')!.innerHTML).toBe('<p></p>')
+    expect(saved.querySelectorAll('td p')).toHaveLength(2)
+    expect(saved.querySelector('li')!.firstElementChild?.localName).toBe('p')
+    expect(saved.querySelector('blockquote')!.innerHTML).toBe('<p>D</p>')
+  })
+
+  it('preserves fields, anchors, protected blocks, code and paragraphs with inline media', async () => {
+    const html = '<p id="anchor"></p><p contenteditable="false"></p>' +
+      '<p class="ophx-field" contenteditable="true" data-ophx-field="name"></p>' +
+      '<p><span class="ophx-field" contenteditable="true" data-ophx-field="address"></span></p>' +
+      '<p><img src="https://example.org/icon.png" alt="icon"></p><pre>A\n\n  B</pre>'
+    expect((await body(html + '<p></p>')).innerHTML).toBe(html)
+  })
+})

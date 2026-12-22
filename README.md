@@ -126,6 +126,8 @@ input.addEventListener('change', async () => {
 })
 ```
 
+Export omits optional empty paragraphs without attributes, including lines containing only whitespace or `<br>` elements. This also applies to imported documents. Template fields, anchors, images, code and required paragraphs are preserved. Saving leaves the open document and caret unchanged.
+
 After `loadOphx()` the archive's name, title and styles are remembered. The next `saveOphx()` or `downloadOphx()` without parameters saves with the same metadata. Explicitly passed parameters take priority.
 
 ### Custom actions on top of Tiptap

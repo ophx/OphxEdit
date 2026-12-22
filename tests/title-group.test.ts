@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
+import { readZipEntryText } from './helpers/zip.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 
 let instance: OphxEditor
@@ -54,8 +55,18 @@ it('creates a subtitle on Enter, refocuses it and exits to a new paragraph', asy
   expect(editor.state.selection.$from.depth).toBe(1)
   const html = '<hgroup><h1>Title</h1><p>Subtitle</p></hgroup><p></p><h2>Part</h2><p></p>'
   expect(editor.getHTML()).toBe(html)
-  await instance.loadOphx(await instance.saveOphx())
+  const selection = editor.state.selection
+  const revision = instance.currentRevision
+  const archive = await instance.saveOphx()
   expect(editor.getHTML()).toBe(html)
+  expect(editor.state.selection.eq(selection)).toBe(true)
+  expect(instance.currentRevision).toBe(revision)
+  const saved = '<hgroup><h1>Title</h1><p>Subtitle</p></hgroup><h2>Part</h2>'
+  expect(await readZipEntryText(archive, 'document.html')).toContain('<body>' + saved + '</body>')
+  await instance.loadOphx(archive)
+  // Tiptap adds a trailing editing paragraph after the heading when reopening.
+  expect(editor.getHTML()).toBe(saved + '<p></p>')
+  expect(await readZipEntryText(await instance.saveOphx(), 'document.html')).toContain('<body>' + saved + '</body>')
   expect(editor.view.dom.querySelector('hgroup button')).toBeNull()
   expect(editor.view.dom.querySelector('h2')?.dataset.headingNumber).toBe('1.')
   expect(document.querySelectorAll('#panel .ophx-panel__heading')).toHaveLength(1)

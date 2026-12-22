@@ -100,6 +100,27 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   webp: 'image/webp',
 }
 
+// Work on the export DOM only. An empty field, anchor or inline image can have
+// no visible text and still carry document data.
+function omitBlankParagraphs(body: HTMLElement) {
+  for (const container of [body, ...body.querySelectorAll('section, blockquote, li, td, th, hgroup')]) {
+    const children = Array.from(container.children)
+    const blanks = children.filter(child => child.localName === 'p' && !child.hasAttributes() &&
+      Array.from(child.childNodes).every(node => node.nodeType === 3
+        ? !node.textContent?.trim()
+        : node instanceof HTMLBRElement && !node.hasAttributes()))
+    if (!blanks.length || container.closest('[contenteditable="false"], [data-ophx-field]')) continue
+
+    // A title group is optional and cannot replace the required body block.
+    // List items must start with a paragraph, including parents of nested lists.
+    const blocks = container === body ? children.filter(child => child.localName !== 'hgroup') : children
+    const keep = container.localName === 'li' || blocks.length === blanks.length ? blocks[0] : null
+    for (const paragraph of blanks) {
+      if (paragraph !== keep) paragraph.remove()
+    }
+  }
+}
+
 /** Creates a versioned archive, defaulting to 0.4.7. */
 export async function exportOphx(html: string, options: OphxExportOptions = {}): Promise<Blob> {
   const version = options.specVersion ?? OPHX_SPEC_VERSION
@@ -239,6 +260,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const bodyEditable = options.bodyContentEditable
     ? ` contenteditable="${options.bodyContentEditable}"`
     : ''
+  omitBlankParagraphs(document.body)
   const serializedHtml = `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${styleLinks}</head><body${bodyEditable}>${document.body.innerHTML}</body></html>`
 
   // The Rust writer places metadata before document.html.
