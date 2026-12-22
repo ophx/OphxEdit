@@ -153,6 +153,17 @@
   --ophx-marker-gap: 0.65em;
   padding-inline-start: 1.6em;
 }
+/* Restore native markers after host resets, including nested bullet shapes.
+   Document styles can still set the list type on the list or individual items. */
+.ophx-editor-surface ol,
+.ophx-editor-surface ul:not([data-type]) {
+  list-style: revert;
+}
+.ophx-editor-surface ol > li,
+.ophx-editor-surface ul:not([data-type]) > li {
+  display: list-item;
+  list-style: inherit;
+}
 /* Native markers already include a trailing space. */
 .ophx-editor-surface :is(ol, ul:not([data-type]), ul[data-type="checklist"]) > li:where(:not(section[data-type="toc"] li)) {
   padding-inline-start: calc(var(--ophx-marker-gap) - 0.25em);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, it } from 'vitest'
 import { mountDocumentPreview } from '../src/editor/document-styles.js'
 
@@ -83,4 +84,19 @@ it('restores browser typography for full document styles without resetting the e
   expect(getComputedStyle(a.surface.querySelector('h2')!).fontSize).toBe('21px')
   a.update('h2 { color: red }')
   expect(a.css()).not.toContain('font:revert')
+})
+
+it('restores list items after a host reset and respects the document numbering style', () => {
+  const style = document.createElement('style')
+  style.textContent = 'ol, ul, li { list-style: none } li { display: block }\n' +
+    readFileSync('src/editor/ophx.css', 'utf8')
+  document.body.append(style)
+  const a = preview()
+  a.surface.insertAdjacentHTML('beforeend', '<ul data-type="checklist"><li>Task</li></ul>')
+  const item = a.surface.querySelector('ol > li')!
+  expect(getComputedStyle(item).display).toBe('list-item')
+  expect(getComputedStyle(item).listStyle).not.toBe('none')
+  expect(getComputedStyle(a.surface.querySelector('ul > li')!).listStyle).toBe('none')
+  a.update('ol { list-style-type: lower-roman }')
+  expect(getComputedStyle(item.parentElement!).listStyleType).toBe('lower-roman')
 })
