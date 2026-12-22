@@ -1,3 +1,4 @@
+import { blockDecorations } from './block-decorations.js'
 import { isParagraphEdit } from './paragraph-edit.js'
 import { cleanPastedProse, guardBlankLine, guardSpaces, joinProseSpaces, skipBlankPaste } from './prose-spacing.js'
 import { isTocSection } from './toc.js'
@@ -976,7 +977,7 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
             // Paragraph text cannot change numbering or fold boundaries.
             if (cached?.doc === tr.before && cached.target == null && target == null &&
                 !cached.folds?.size && !folds?.size && isParagraphEdit(tr)) {
-              cached = { doc: tr.doc, folds, target, decorations: cached.decorations.map(tr.mapping, tr.doc) }
+              cached = { doc: tr.doc, folds, target, decorations: blockDecorations(cached.decorations.map(tr.mapping, tr.doc)) }
             }
             return target
           },
@@ -995,7 +996,8 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
               hidden.push(Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { 'data-heading-number': number }))
             }
             foldedBlocks(state, target, hidden)
-            const decorations = DecorationSet.create(state.doc, hidden)
+            const set = DecorationSet.create(state.doc, hidden)
+            const decorations = target == null ? blockDecorations(set) : set
             cached = { doc: state.doc, folds, target, decorations }
             return decorations
           },

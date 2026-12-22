@@ -1,3 +1,4 @@
+import { blockDecorations } from './block-decorations.js'
 import { isParagraphEdit } from './paragraph-edit.js'
 import { isTocSection } from './toc.js'
 import { updateContents } from './toc-command.js'
@@ -107,7 +108,7 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
       }
       result.push(Decoration.node(pos, pos + node.nodeSize, { title: lines.join('\n') }))
     })
-    return DecorationSet.create(documentNode, result)
+    return blockDecorations(DecorationSet.create(documentNode, result))
   }
 
   const key = new PluginKey<DecorationSet>('ophxAttributeHints')
@@ -117,7 +118,7 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
       init: (_, state) => buildHints(state.doc),
       apply(tr, previous) {
         if (!tr.docChanged) return previous
-        return isParagraphEdit(tr) ? previous.map(tr.mapping, tr.doc) : buildHints(tr.doc)
+        return isParagraphEdit(tr) ? blockDecorations(previous.map(tr.mapping, tr.doc)) : buildHints(tr.doc)
       },
     },
     props: { decorations: state => key.getState(state) },

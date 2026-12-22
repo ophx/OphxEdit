@@ -349,3 +349,16 @@ it('keeps numbers, hints and folded blocks aligned after paragraph edits', () =>
   editor.view.dispatch(editor.state.tr.setNodeAttribute(editor.state.doc.firstChild!.nodeSize, 'id', 'updated'))
   expect(editor.view.dom.querySelector('h2')?.title).toContain('updated')
 })
+
+it('preserves nested block attributes and inline search highlights during typing', () => {
+  const editor = create('<section><p>Intro</p><section><h2 id="deep">Heading</h2><p>Needle</p></section></section>')
+  editor.view.dispatch(editor.state.tr.setDocAttribute('headingNumbering', 'decimal'))
+  editor.commands.setSearchQuery('Needle')
+  editor.view.dispatch(editor.state.tr.insertText('New ', 2))
+  const root = editor.view.dom
+  expect(root.querySelector('section section h2')?.getAttribute('title')).toContain('deep')
+  expect(numbers()).toEqual(['1.'])
+  expect(root.querySelector('p .ophx-search-match')?.textContent).toBe('Needle')
+  editor.commands.stepSearch(1)
+  expect(root.querySelector('p .ophx-search-current')?.textContent).toBe('Needle')
+})
