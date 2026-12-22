@@ -8,7 +8,8 @@ import { focusSection } from './section-focus.js'
 import { navigateToId } from './navigation.js'
 import { anchorId } from './link-caption.js'
 import { normalizeContents, tocNodes } from './toc.js'
-import type { Transaction } from '@tiptap/pm/state'
+import { EditorState, type Transaction } from '@tiptap/pm/state'
+import { Schema } from '@tiptap/pm/model'
 import { closeHistory, history } from '@tiptap/pm/history'
 import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
@@ -152,6 +153,15 @@ export interface OphxEventMap {
 export type OphxEventName = keyof OphxEventMap
 export type OphxEventHandler<K extends OphxEventName> = (payload: OphxEventMap[K]) => void
 export type Unsubscribe = () => void
+
+// prosemirror-history caches the last plugin array in mustPreserveItems.
+// Tiptap plugins close over their editor, including its detached DOM. Move
+// that cache to a standalone state without dispatching to any live editor.
+function releaseHistoryCache() {
+  const schema = new Schema({ nodes: { doc: { content: 'text*' }, text: {} } })
+  const state = EditorState.create({ schema, plugins: [history()] })
+  state.apply(state.tr.insertText(' '))
+}
 
 function prepareContent(html: string) {
   // Tiptap removes standalone LF whitespace nodes before parsing. Use CR
@@ -999,6 +1009,7 @@ export class OphxEditor {
     this.preview.destroy()
     documentProperties.delete(this.editor)
     this.editor.destroy()
+    releaseHistoryCache()
     this.videoPreview.clear()
     this.emit('destroyed', undefined)
     this.handlers.clear()

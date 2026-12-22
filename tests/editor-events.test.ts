@@ -486,3 +486,16 @@ it('does not grant editing when the host explicitly restricts the editor to fill
   await editor.loadOphx(await ophx20('<p>Text</p>'))
   expect(editor.mode).toBe('fill')
 })
+
+it('preserves undo and redo in a live editor when another editor is destroyed', () => {
+  const active = createEditor()
+  const other = createEditor()
+  active.setContent('<p>Start</p>')
+  active.editor.view.dispatch(active.editor.state.tr.insertText('!', 6))
+  other.editor.commands.insertContent('Other')
+  other.destroy()
+  expect(active.undo()).toBe(true)
+  expect(active.getText()).toBe('Start')
+  expect(active.redo()).toBe(true)
+  expect(active.getText()).toBe('Start!')
+})
