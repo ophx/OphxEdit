@@ -497,3 +497,22 @@ it('only cleans deletion joins, including multiple steps in one transaction', ()
   editor.commands.undo()
   expect(editor.getHTML()).toBe('<p>A x B y C</p><p>D&nbsp;&nbsp;E</p>')
 })
+
+it.each(['keyboard', 'beforeinput'])('reuses a trailing empty paragraph on Enter via %s', input => {
+  const { root, editor } = create('<p>Text</p><p></p>')
+  editor.commands.setTextSelection(5)
+  if (input === 'keyboard') press(root, 'Enter')
+  else root.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertParagraph' }))
+  expect(editor.state.selection.from).toBe(7)
+  typeText(editor, 'Next')
+  expect(editor.getHTML()).toBe('<p>Text</p><p>Next</p>')
+})
+
+it('keeps the caret inside the section when reusing its last paragraph', () => {
+  const { root, editor } = create('<section><p>Text</p><p></p></section>')
+  editor.commands.setTextSelection(6)
+  press(root, 'Enter')
+  press(root, 'Enter')
+  typeText(editor, 'Next')
+  expect(Array.from(root.querySelectorAll('section p'), p => p.textContent)).toEqual(['Text', 'Next'])
+})
