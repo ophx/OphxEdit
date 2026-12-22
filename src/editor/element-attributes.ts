@@ -1,3 +1,4 @@
+import { isParagraphEdit } from './paragraph-edit.js'
 import { isTocSection } from './toc.js'
 import { updateContents } from './toc-command.js'
 import type { Editor } from '@tiptap/core'
@@ -94,30 +95,32 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
   const t = locale.panel
   const groups = fields(locale)
   // Decorations expose the attributes on hover without serializing UI hints to OPHX.
-  let previousDoc: ModelNode | undefined
-  let decorations = DecorationSet.empty
-  const key = new PluginKey('ophxAttributeHints')
-  const hints = new Plugin({
+  function buildHints(documentNode: ModelNode) {
+    const result: Decoration[] = []
+    documentNode.descendants((node, pos) => {
+      const group = groups[node.type.name]
+      if (!group) return
+      const lines = [group.label]
+      for (const field of group.fields) {
+        const value = valueOf(node, field)
+        if (value) lines.push(field.label + ' · ' + (field.options?.find(([key]) => key === value)?.[1] ?? value))
+      }
+      result.push(Decoration.node(pos, pos + node.nodeSize, { title: lines.join('\n') }))
+    })
+    return DecorationSet.create(documentNode, result)
+  }
+
+  const key = new PluginKey<DecorationSet>('ophxAttributeHints')
+  const hints = new Plugin<DecorationSet>({
     key,
-    props: {
-      decorations(state) {
-        if (previousDoc === state.doc) return decorations
-        const result: Decoration[] = []
-        state.doc.descendants((node, pos) => {
-          const group = groups[node.type.name]
-          if (!group) return
-          const lines = [group.label]
-          for (const field of group.fields) {
-            const value = valueOf(node, field)
-            if (value) lines.push(field.label + ' · ' + (field.options?.find(([key]) => key === value)?.[1] ?? value))
-          }
-          result.push(Decoration.node(pos, pos + node.nodeSize, { title: lines.join('\n') }))
-        })
-        previousDoc = state.doc
-        decorations = DecorationSet.create(state.doc, result)
-        return decorations
+    state: {
+      init: (_, state) => buildHints(state.doc),
+      apply(tr, previous) {
+        if (!tr.docChanged) return previous
+        return isParagraphEdit(tr) ? previous.map(tr.mapping, tr.doc) : buildHints(tr.doc)
       },
     },
+    props: { decorations: state => key.getState(state) },
   })
   editor.registerPlugin(hints)
 

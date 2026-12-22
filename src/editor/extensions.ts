@@ -1,3 +1,4 @@
+import { isParagraphEdit } from './paragraph-edit.js'
 import { cleanPastedProse, guardBlankLine, guardSpaces, joinProseSpaces, skipBlankPaste } from './prose-spacing.js'
 import { isTocSection } from './toc.js'
 import { navigationKey, preserveHeadingPosition } from './navigation.js'
@@ -969,8 +970,15 @@ export const CollapsibleHeading = Heading.extend<HeadingOptions & { labels: Ophx
         key: navigationKey,
         state: {
           init: () => null,
-          apply(tr, previous) {
-            return tr.getMeta(navigationKey) ?? (tr.docChanged || tr.selectionSet ? null : previous)
+          apply(tr, previous, _old, state) {
+            const target = tr.getMeta(navigationKey) ?? (tr.docChanged || tr.selectionSet ? null : previous)
+            const folds = viewFolds.getState(state)
+            // Paragraph text cannot change numbering or fold boundaries.
+            if (cached?.doc === tr.before && cached.target == null && target == null &&
+                !cached.folds?.size && !folds?.size && isParagraphEdit(tr)) {
+              cached = { doc: tr.doc, folds, target, decorations: cached.decorations.map(tr.mapping, tr.doc) }
+            }
+            return target
           },
         },
         props: {

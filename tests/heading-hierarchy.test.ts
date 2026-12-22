@@ -332,3 +332,20 @@ it('removes generated CSS immediately when deleting the TOC and restores it on u
   expect(css()).toBe(numbered)
   expect((await importOphx(await instance.saveOphx())).styles['default.css']).toBe(numbered)
 })
+
+it('keeps numbers, hints and folded blocks aligned after paragraph edits', () => {
+  const editor = create('<p>Intro</p><h2 id="first" data-collapsed="true">A</h2><p>Hidden</p><h2>B</h2>')
+  editor.view.dispatch(editor.state.tr.setDocAttribute('headingNumbering', 'decimal'))
+  const check = () => {
+    expect(numbers()).toEqual(['1.', '2.'])
+    expect(editor.view.dom.querySelector('h2')?.title).toContain('first')
+    expect(Array.from(editor.view.dom.querySelectorAll('.ophx-collapsed-content'), el => el.textContent))
+      .toEqual(['Hidden'])
+  }
+  editor.view.dispatch(editor.state.tr.insertText('Longer ', 1))
+  check()
+  editor.view.dispatch(editor.state.tr.delete(1, 8))
+  check()
+  editor.view.dispatch(editor.state.tr.setNodeAttribute(editor.state.doc.firstChild!.nodeSize, 'id', 'updated'))
+  expect(editor.view.dom.querySelector('h2')?.title).toContain('updated')
+})
