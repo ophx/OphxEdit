@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 (2026-12-22)
+
+### Fixed
+
+- Restore numbers and bullets when the host application resets list styles. Preserve custom list markers from the document stylesheet.
+
 ## 0.8.0 (2026-12-22)
 
 ### Changed
