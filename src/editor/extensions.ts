@@ -1,3 +1,4 @@
+import { cleanPastedProse, guardBlankLine, guardSpaces, skipBlankPaste } from './prose-spacing.js'
 import { isTocSection } from './toc.js'
 import { navigationKey, preserveHeadingPosition } from './navigation.js'
 import { headingNumbers } from './heading-numbering.js'
@@ -1114,21 +1115,27 @@ export const WysiwymRules = Extension.create({
     return [
       new Plugin({
         props: {
-          handleTextInput(view, from, _to, text) {
-            if (text !== ' ') return false
-            return /\s/.test(view.state.doc.textBetween(Math.max(0, from - 1), from))
-          },
+          handleTextInput: guardSpaces,
           handleKeyDown(view, event) {
-            if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return false
-            const { $from } = view.state.selection
-            if (!$from.parent.isTextblock || $from.parent.content.size !== 0 || $from.depth === 0) return false
-            const index = $from.index($from.depth - 1)
-            const parent = $from.node($from.depth - 1)
-            if (parent.type.name === 'ophxGlossary') return false
-            const adjacent = [parent.maybeChild(index - 1), parent.maybeChild(index + 1)]
-            const hasNeighboringBlank = adjacent.some((node) => node?.isTextblock && node.content.size === 0)
-            return hasNeighboringBlank
+            return event.key === 'Enter' && !event.isComposing && !event.ctrlKey && !event.metaKey &&
+              !event.altKey && guardBlankLine(view, event.shiftKey)
           },
+          handleDOMEvents: {
+            beforeinput(view, event) {
+              if (event.isComposing || !event.cancelable || !view.editable) return false
+              const { inputType, data } = event
+              const { from, to } = view.state.selection
+              // Virtual keyboards may send beforeinput without a keydown.
+              const blocked = inputType === 'insertText' && data
+                ? guardSpaces(view, from, to, data)
+                : (inputType === 'insertParagraph' || inputType === 'insertLineBreak') &&
+                  guardBlankLine(view, inputType === 'insertLineBreak')
+              if (blocked) event.preventDefault()
+              return blocked
+            },
+          },
+          transformPasted: cleanPastedProse,
+          handlePaste: skipBlankPaste,
         },
       }),
     ]

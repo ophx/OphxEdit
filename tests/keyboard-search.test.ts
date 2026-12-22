@@ -13,6 +13,7 @@ function create(content = '<p>Text</p>', toolbar = true) {
 }
 afterEach(() => {
   for (const instance of instances.splice(0)) instance.destroy()
+  vi.unstubAllGlobals()
   document.body.replaceChildren()
 })
 
@@ -377,4 +378,81 @@ it('keeps the completed task when deleting an empty one above it', () => {
   expect(root.querySelectorAll('li')).toHaveLength(1)
   expect(root.querySelector('input')?.checked).toBe(true)
   expect(editor.state.selection.$from.parentOffset).toBe(1)
+})
+
+it('allows a new paragraph but blocks repeated Enter and blank soft lines', () => {
+  const { editor, root } = create()
+  editor.commands.setTextSelection(5)
+  press(root, 'Enter')
+  press(root, 'Enter')
+  press(root, 'Enter', { shiftKey: true })
+  typeText(editor, 'Next')
+  expect(editor.getHTML()).toBe('<p>Text</p><p>Next</p>')
+  press(root, 'Enter', { shiftKey: true })
+  press(root, 'Enter', { shiftKey: true })
+  typeText(editor, 'Line')
+  expect(editor.getHTML()).toBe('<p>Text</p><p>Next<br>Line</p>')
+})
+
+it('rejects duplicate spaces before and after a formatted boundary', () => {
+  const { editor } = create('<p>A <strong>B</strong></p>')
+  editor.commands.setTextSelection(2)
+  typeText(editor, ' ')
+  editor.commands.setTextSelection(3)
+  typeText(editor, ' ')
+  expect(editor.getHTML()).toBe('<p>A <strong>B</strong></p>')
+})
+
+it('cleans blank clipboard paragraphs without losing marks or undo', () => {
+  const { editor } = create('<p></p>')
+  vi.stubGlobal('ClipboardEvent', Event)
+  editor.view.pasteHTML('<p>A&nbsp;&nbsp;B</p><p><br></p><p><strong>C</strong></p>')
+  expect(editor.getHTML()).toBe('<p>A B</p><p><strong>C</strong></p>')
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe('<p></p>')
+  editor.view.pasteText('One  two\n\n   \nThree')
+  expect(editor.getHTML()).toBe('<p>One two</p><p>Three</p>')
+})
+
+it('keeps pasted whitespace and typed indentation inside pre', () => {
+  const { editor } = create('<pre>x</pre>')
+  editor.commands.setTextSelection(2)
+  typeText(editor, '  ')
+  vi.stubGlobal('ClipboardEvent', Event)
+  editor.view.pasteText('y\n\n  z')
+  expect(editor.state.doc.firstChild?.textContent).toBe('x  y\n\n  z')
+})
+
+it('blocks stacking empty paragraphs above text inside a section', () => {
+  const { root, editor } = create('<section><p>Text</p></section>')
+  editor.commands.setTextSelection(2)
+  press(root, 'Enter')
+  press(root, 'Enter')
+  expect(root.querySelectorAll('section p')).toHaveLength(2)
+})
+
+it('handles virtual keyboard input without keydown', () => {
+  const { root, editor } = create('<p></p>')
+  const input = (inputType: string, data: string | null = null) =>
+    root.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, data }))
+  expect(input('insertParagraph')).toBe(false)
+  typeText(editor, 'A ')
+  expect(input('insertText', ' ')).toBe(false)
+  expect(input('insertText', 'B')).toBe(true)
+})
+
+it('removes blank paragraphs around pasted code but keeps blank code lines', () => {
+  vi.stubGlobal('ClipboardEvent', Event)
+  const { editor } = create('<p></p>')
+  editor.view.pasteHTML('<p>A</p><p><br></p><pre>x\n\n  y</pre><p></p><p>B</p>')
+  expect(editor.state.doc.childCount).toBe(3)
+  expect(editor.state.doc.child(1).textContent).toBe('x\n\n  y')
+})
+
+it('does not replace selected text with pasted empty lines', () => {
+  vi.stubGlobal('ClipboardEvent', Event)
+  const { editor } = create()
+  editor.commands.setTextSelection({ from: 1, to: 5 })
+  editor.view.pasteHTML('<p><br></p><p><br></p>')
+  expect(editor.getHTML()).toBe('<p>Text</p>')
 })
