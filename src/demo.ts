@@ -1,4 +1,4 @@
-import { readDraft, recoverLockedBlocks, storeDraft } from './demo-draft.js'
+import { draftScheduler, readDraft, recoverLockedBlocks, storeDraft } from './demo-draft.js'
 import { documentProperties } from './editor/document-properties.js'
 import './demo.css'
 import { mountToolbar, OphxEditor, type OphxEditorMode } from './index'
@@ -140,12 +140,11 @@ function initDemo(): void {
     })
   }
 
-  let draftTimer: number | undefined
+  const drafts = draftScheduler(() => saveDraft())
   let countedContent = editor.editor.state.doc.content
 
   function saveDraft(message = s.allChangesSaved) {
-    window.clearTimeout(draftTimer)
-    draftTimer = undefined
+    drafts.cancel()
     if (countedContent !== editor.editor.state.doc.content) updateCounts()
     const properties = documentProperties.get(editor.editor)!.read()
     title.textContent = properties.title ?? s.newDocument
@@ -163,16 +162,14 @@ function initDemo(): void {
     }
   }
 
-  function flushDraft() {
-    if (draftTimer !== undefined) saveDraft()
-  }
+  const flushDraft = drafts.flush
   function onVisibilityChange() {
     if (document.hidden) flushDraft()
   }
   window.addEventListener('pagehide', flushDraft)
   document.addEventListener('visibilitychange', onVisibilityChange)
   editor.on('destroyed', () => {
-    window.clearTimeout(draftTimer)
+    drafts.cancel()
     window.removeEventListener('pagehide', flushDraft)
     document.removeEventListener('visibilitychange', onVisibilityChange)
   })
@@ -182,10 +179,12 @@ function initDemo(): void {
     // without postponing the write indefinitely until the user stops.
     if (countedContent === editor.editor.state.doc.content) {
       saveDraft()
-    } else if (draftTimer === undefined) {
-      document.querySelector('#saved-label')!.textContent = s.saving
-      document.querySelector('#status-message')!.textContent = s.saving
-      draftTimer = window.setTimeout(flushDraft, 300)
+    } else {
+      if (!drafts.pending) {
+        document.querySelector('#saved-label')!.textContent = s.saving
+        document.querySelector('#status-message')!.textContent = s.saving
+      }
+      drafts.schedule()
     }
   })
 

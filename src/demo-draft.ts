@@ -2,6 +2,28 @@ import type { OphxEditor, OphxSetContentOptions } from './editor/ophx-editor.js'
 
 export const STORAGE_KEY = 'ophx-editor-content'
 
+// Prefer a pause in typing, but bound the amount of unsaved continuous input.
+export function draftScheduler(save: () => void) {
+  let pause: number | undefined
+  let deadline: number | undefined
+  function cancel() {
+    window.clearTimeout(pause)
+    window.clearTimeout(deadline)
+    pause = deadline = undefined
+  }
+  function flush() {
+    if (deadline === undefined) return
+    cancel()
+    save()
+  }
+  function schedule() {
+    deadline ??= window.setTimeout(flush, 2000)
+    window.clearTimeout(pause)
+    pause = window.setTimeout(flush, 300)
+  }
+  return { schedule, flush, cancel, get pending() { return deadline !== undefined } }
+}
+
 interface Draft extends OphxSetContentOptions {
   html?: string
   templateId?: string | null

@@ -73,8 +73,11 @@ describe('OPHX image asset round-trip', () => {
   it('deduplicates two img references to one file into a single ZIP entry', async () => {
     const zip = await ophx20('<p><img src="photo.png"><img src="photo.png"></p>', { 'photo.png': PNG_BYTES })
     const first = await importOphx(toOphxFile(zip, 'a.ophx'))
-    const blob = await exportOphx(first.html, { assets: first.assets })
-
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL')
+    const blob = await exportOphx(first.html, { assets: first.assets }).then(result => {
+      expect(read).toHaveBeenCalledOnce()
+      return result
+    }).finally(() => read.mockRestore())
     const names = (await listLocalEntries(blob)).map((entry) => entry.name)
     expect(names.filter((name) => name === 'photo.png')).toHaveLength(1)
 

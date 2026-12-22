@@ -160,6 +160,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const assets = normalizeAssets(options.assets ?? {})
   const reservedNames = new Set(Object.keys(assets))
   const packedNames = new Set<string>()
+  const originalUris = new Map<string, string>()
   let mediaIndex = 0
   const resources: Array<{ name: string; content: string | Blob | Uint8Array | ArrayBuffer }> = []
 
@@ -179,7 +180,11 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
       if (isFlatFilename(sourceName)) {
         const asset = assets[sourceName]
         if (asset) {
-          const expected = await imageToDataUri(sourceName, asset)
+          let expected = originalUris.get(sourceName)
+          if (expected === undefined) {
+            expected = await imageToDataUri(sourceName, asset)
+            originalUris.set(sourceName, expected)
+          }
           if (image.getAttribute('src')?.trim() === expected) {
             image.setAttribute('src', encodeURIComponent(sourceName))
             if (!packedNames.has(sourceName)) {

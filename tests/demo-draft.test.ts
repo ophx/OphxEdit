@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { readDraft, recoverLockedBlocks, STORAGE_KEY, storeDraft } from '../src/demo-draft.js'
+import { draftScheduler, readDraft, recoverLockedBlocks, STORAGE_KEY, storeDraft } from '../src/demo-draft.js'
 import { documentProperties } from '../src/editor/document-properties.js'
 import { exportOphx, importOphx } from '../src/editor/ophx-archive.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
@@ -139,5 +139,37 @@ it('leaves mixed locks intact and preserves nested restrictions during draft rec
     expect(instance.getHTML()).toContain('<p>Text <span contenteditable="false">Fixed</span></p>')
   } finally {
     instance.destroy()
+  }
+})
+
+it('saves after a typing pause or deadline and flushes pending changes only once', () => {
+  vi.useFakeTimers()
+  try {
+    const save = vi.fn()
+    const drafts = draftScheduler(save)
+    for (let i = 0; i < 10; i++) {
+      drafts.schedule()
+      expect(save).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(200)
+    }
+    expect(save).toHaveBeenCalledTimes(1)
+    drafts.schedule()
+    vi.advanceTimersByTime(250)
+    drafts.schedule()
+    vi.advanceTimersByTime(299)
+    expect(save).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    expect(save).toHaveBeenCalledTimes(2)
+    drafts.schedule()
+    drafts.flush()
+    drafts.flush()
+    expect(save).toHaveBeenCalledTimes(3)
+    drafts.schedule()
+    drafts.cancel()
+    vi.advanceTimersByTime(3000)
+    expect(save).toHaveBeenCalledTimes(3)
+    expect(drafts.pending).toBe(false)
+  } finally {
+    vi.useRealTimers()
   }
 })
