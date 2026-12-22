@@ -328,8 +328,7 @@ async function importVersionedArchive(zip: JSZip, file: Blob, entries: ZipEntryR
   if (metaXml !== undefined) readOphxMetadata(metaXml)
 
   const html = await zip.file('document.html')!.async('string')
-  validateSupportedMarkup(html, specVersion === OPHX_SPEC_VERSION_047)
-  const parsed = await parseDocument(html, zip, 'versioned')
+  const parsed = await parseDocument(html, zip, 'versioned', specVersion === OPHX_SPEC_VERSION_047)
   const filename = preferredFilename(file, parsed.title)
   return {
     html: parsed.html,
@@ -384,11 +383,12 @@ interface ParsedDocument {
   bodyContentEditable?: 'true' | 'false'
 }
 
-async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'legacy'): Promise<ParsedDocument> {
+async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'legacy', strict = false): Promise<ParsedDocument> {
+  const document = parseOphxHtml(source)
+  if (mode === 'versioned') validateSupportedMarkup(document, strict)
   if (!/^\s*<!doctype\s+html\b/i.test(source)) {
     throw new Error('Основной файл .ophx должен начинаться с <!doctype html>')
   }
-  const document = parseOphxHtml(source)
   checkSectionAttributes(document)
   normalizeTableMarkup(document, 'import')
   const charset = document.querySelector('head meta[charset]')?.getAttribute('charset')?.toLowerCase()
@@ -440,16 +440,22 @@ async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'le
   }
 
   const assets: Record<string, Blob | Uint8Array | ArrayBuffer> = {}
+  const imageUris = new Map<string, string>()
   for (const image of Array.from(document.querySelectorAll('img[src]'))) {
     const sourceRef = image.getAttribute('src')?.trim()
     if (!sourceRef || isExternalUrl(sourceRef)) continue
     const filename = decodeArchiveName(sourceRef)
     if (!isFlatFilename(filename)) throw new Error(`Ссылка на изображение должна быть простым именем файла: ${sourceRef}`)
-    const imageFile = zip.file(filename)
-    if (!imageFile) throw new Error(`Файл изображения «${filename}» отсутствует в архиве`)
-    const bytes = await imageFile.async('uint8array')
-    assets[filename] = bytes
-    image.setAttribute('src', await imageToDataUri(filename, bytes))
+    let uri = imageUris.get(filename)
+    if (uri === undefined) {
+      const imageFile = zip.file(filename)
+      if (!imageFile) throw new Error(`Файл изображения «${filename}» отсутствует в архиве`)
+      const bytes = await imageFile.async('uint8array')
+      assets[filename] = bytes
+      uri = await imageToDataUri(filename, bytes)
+      imageUris.set(filename, uri)
+    }
+    image.setAttribute('src', uri)
     image.setAttribute('data-ophx-source', filename)
   }
 
@@ -698,6 +704,7 @@ function extensionFor(mime: string, source: string): string {
 function sanitizeDocument(document: Document): void {
   document.querySelectorAll('script, iframe, object, embed, style, link').forEach((element) => element.remove())
   document.querySelectorAll('*').forEach((element) => {
+    if (!element.hasAttributes()) return
     for (const attribute of Array.from(element.attributes)) {
       if (/^on/i.test(attribute.name)) element.removeAttribute(attribute.name)
       if (/^(href|src|xlink:href)$/i.test(attribute.name) && /^\s*(javascript|vbscript):/i.test(attribute.value)) {

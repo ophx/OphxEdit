@@ -1,5 +1,4 @@
 import { codeLanguage } from './code-language.js'
-import { parseOphxHtml } from './glossary-markup.js'
 /**
  * Capability manifest for the OPHX editor schema.
  *
@@ -88,11 +87,10 @@ export function validateTextMarkup(document: Document, strict: boolean): void {
 }
 
 /** Rejects OPHX body markup that the editor schema would silently drop. */
-export function validateSupportedMarkup(html: string, strict: boolean): void {
-  const document = parseOphxHtml(html)
+export function validateSupportedMarkup(document: Document, strict: boolean): void {
   validateTextMarkup(document, strict)
   const problems: string[] = []
-  for (const child of Array.from(document.body.children)) checkElement(child, 'body', problems)
+  for (const child of document.body.children) checkElement(child, 'body', problems)
   if (problems.length > 0) {
     const list = problems.map((problem, index) => `${index + 1}. ${problem}`).join('\n')
     throw new Error(`Неподдерживаемая разметка OPHX (${problems.length} проблем(ы)):\n${list}`)
@@ -133,7 +131,7 @@ function checkElement(element: Element, path: string, problems: string[]): void 
   }
 
   const allowed = TAG_ATTRIBUTES[tag] ?? EMPTY_SET
-  for (const attribute of Array.from(element.attributes)) {
+  for (const attribute of element.attributes) {
     const name = attribute.name.toLowerCase()
     if (GLOBAL_ATTRIBUTES.has(name)) continue
     if (tag === 'a' && name === 'title' && element.closest('section[data-type="toc"] > ul[data-type]')) continue
@@ -143,5 +141,5 @@ function checkElement(element: Element, path: string, problems: string[]): void 
     }
   }
 
-  for (const child of Array.from(element.children)) checkElement(child, currentPath, problems)
+  for (const child of element.children) checkElement(child, currentPath, problems)
 }

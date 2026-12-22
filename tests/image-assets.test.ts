@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { exportOphx, importOphx } from '../src/editor/ophx-archive.js'
 import { createZip, listLocalEntries, readZipEntryText, toOphxFile } from './helpers/zip.js'
 
@@ -34,6 +34,24 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 describe('OPHX image asset round-trip', () => {
+  it('decodes shared images once per archive and keeps each occurrence independent', async () => {
+    const html = '<p><img src="icon.png" alt="A"><img src="icon.png" alt="B"></p>'
+    const first = await ophx20(html, { 'icon.png': PNG_BYTES })
+    const second = await ophx20(html, { 'icon.png': OTHER_BYTES })
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL')
+    try {
+      for (const [file, bytes] of [[first, PNG_BYTES], [second, OTHER_BYTES]] as const) {
+        const result = await importOphx(toOphxFile(file, 'icons.ophx'))
+        const images = new DOMParser().parseFromString(result.html, 'text/html').images
+        expect(Array.from(images, image => image.alt)).toEqual(['A', 'B'])
+        expect(Array.from(images, image => image.src)).toEqual(Array(2).fill('data:image/png;base64,' + toBase64(bytes)))
+      }
+      expect(read).toHaveBeenCalledTimes(2)
+    } finally {
+      read.mockRestore()
+    }
+  })
+
   it('preserves photo.png name and bytes through import/export/import', async () => {
     const zip = await ophx20('<p><img src="photo.png" alt="Photo"></p>', { 'photo.png': PNG_BYTES })
     const first = await importOphx(toOphxFile(zip, 'a.ophx'))
