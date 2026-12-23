@@ -1,6 +1,6 @@
 import { blockDecorations } from './block-decorations.js'
 import { isParagraphEdit } from './paragraph-edit.js'
-import { cleanPastedProse, guardBlankLine, guardSpaces, joinProseSpaces, skipBlankPaste } from './prose-spacing.js'
+import { cleanPastedProse, guardBlankLine, guardSpaces, joinProseSpaces, emptyParagraphCleanup, skipBlankPaste } from './prose-spacing.js'
 import { isTocSection } from './toc.js'
 import { navigationKey, preserveHeadingPosition } from './navigation.js'
 import { headingNumbers } from './heading-numbering.js'
@@ -1122,14 +1122,16 @@ export const WysiwymRules = Extension.create({
     ]
   },
   addProseMirrorPlugins() {
+    const canEdit = () => canEditStructure(this.editor)
     return [
+      emptyParagraphCleanup(canEdit),
       new Plugin({
         appendTransaction: joinProseSpaces,
         props: {
           handleTextInput: guardSpaces,
           handleKeyDown(view, event) {
             return event.key === 'Enter' && !event.isComposing && !event.ctrlKey && !event.metaKey &&
-              !event.altKey && guardBlankLine(view, event.shiftKey)
+              !event.altKey && guardBlankLine(view, event.shiftKey, canEdit())
           },
           handleDOMEvents: {
             beforeinput(view, event) {
@@ -1140,7 +1142,7 @@ export const WysiwymRules = Extension.create({
               const blocked = inputType === 'insertText' && data
                 ? guardSpaces(view, from, to, data)
                 : (inputType === 'insertParagraph' || inputType === 'insertLineBreak') &&
-                  guardBlankLine(view, inputType === 'insertLineBreak')
+                  guardBlankLine(view, inputType === 'insertLineBreak', canEdit())
               if (blocked) event.preventDefault()
               return blocked
             },

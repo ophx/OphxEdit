@@ -1,8 +1,9 @@
 import { Fragment, Slice, type Node, type ResolvedPos } from '@tiptap/pm/model'
 import { isHistoryTransaction } from '@tiptap/pm/history'
-import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
+import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
+import { navigationKey } from './navigation.js'
 
 function inCode(pos: ResolvedPos) {
   return pos.parent.type.spec.code || pos.marks().some(mark => mark.type.spec.code)
@@ -63,22 +64,62 @@ function blank(node: Node) {
     child.type.name === 'hardBreak' || (child.isText && !child.text?.trim()))
 }
 
-export function guardBlankLine(view: EditorView, softBreak: boolean) {
+const proseContainers = new Set(['doc', 'ophxSection', 'tableCell', 'tableHeader'])
+
+// Only inspect the paragraph being left. Other empty blocks may be intentional.
+export function emptyParagraphCleanup(canEdit: () => boolean) {
+  return new Plugin({
+    appendTransaction(transactions, previous, state) {
+      const { $head } = previous.selection
+      if ($head.parent.type.name !== 'paragraph' || !proseContainers.has($head.node(-1).type.name)) return null
+      const blur = transactions.some(tr => tr.getMeta('blur'))
+      if (!blur && !transactions.some(tr => tr.selectionSet)) return null
+      if (!canEdit() || transactions.some(tr => tr.getMeta('ophxReplaceDocument') || isHistoryTransaction(tr))) return null
+
+      let pos = $head.before()
+      for (const tr of transactions) {
+        const mapped = tr.mapping.mapResult(pos)
+        if (mapped.deleted) return null
+        pos = mapped.pos
+      }
+      const node = state.doc.nodeAt(pos)
+      if (!node || !blank(node) || Object.values(node.attrs).some(Boolean)) return null
+      const end = pos + node.nodeSize
+      if (!blur && state.selection.from < end && state.selection.to > pos) return null
+      const $pos = state.doc.resolve(pos)
+      if (!$pos.parent.canReplace($pos.index(), $pos.index() + 1)) return null
+      for (let depth = 0; depth <= $pos.depth; depth++) {
+        if ($pos.node(depth).attrs.contenteditable === 'false') return null
+      }
+      const tr = state.tr.delete(pos, end).setMeta('addToHistory', false)
+      const target = navigationKey.getState(state)
+      if (target != null) tr.setMeta(navigationKey, tr.mapping.map(target))
+      return tr
+    },
+  })
+}
+
+export function guardBlankLine(view: EditorView, softBreak: boolean, canEdit: boolean) {
   if (view.composing) return false
   const { empty, $from } = view.state.selection
   if (!empty || !$from.depth || $from.parent.type.name !== 'paragraph') return false
   // Lists, subtitles and quotes use Enter on an empty paragraph to exit the block.
-  if (!['doc', 'ophxSection', 'tableCell', 'tableHeader'].includes($from.node(-1).type.name)) return false
-  // Enter can reuse an existing empty line without inserting a second one.
-  if (!softBreak && $from.parentOffset === $from.parent.content.size) {
-    const next = $from.node(-1).maybeChild($from.index(-1) + 1)
-    if (next && blank(next)) {
-      if (view.editable && next.attrs.contenteditable !== 'false') {
-        const caret = TextSelection.create(view.state.doc, $from.after() + 1)
-        view.dispatch(view.state.tr.setSelection(caret).scrollIntoView())
-      }
-      return true
+  if (!proseContainers.has($from.node(-1).type.name)) return false
+  const atStart = $from.parentOffset === 0
+  if (!softBreak && canEdit && (atStart || $from.parentOffset === $from.parent.content.size) &&
+      !blank($from.parent) && $from.parent.attrs.contenteditable !== 'false') {
+    const sibling = $from.node(-1).maybeChild($from.index(-1) + (atStart ? -1 : 1))
+    const pos = atStart ? $from.before() : $from.after()
+    const tr = view.state.tr
+    let caret = pos + 1
+    if (sibling && blank(sibling)) {
+      if (sibling.attrs.contenteditable === 'false') return true
+      if (atStart) caret -= sibling.nodeSize
+    } else {
+      tr.insert(pos, view.state.schema.nodes.paragraph.create())
     }
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView())
+    return true
   }
   if (blank($from.parent)) return true
   const before = $from.nodeBefore

@@ -506,7 +506,10 @@ it('inserts standalone contents from a blank line without a toolbar or headings'
   const editor = create({ content: emptyLine })
   openEmptyLine()
   button('toc').click()
-  expect(editor.view.dom.querySelector('p + p + section[data-type="toc"] > h2')).toBeTruthy()
+  const toc = editor.view.dom.querySelector('section[data-type="toc"]')!
+  expect(toc.querySelector('h2')).toBeTruthy()
+  expect(toc.previousElementSibling?.textContent).toBe('Before')
+  expect(toc.nextElementSibling?.textContent).toBe('After')
   expect(editor.view.dom.querySelector('ul')).toBeNull()
 })
 

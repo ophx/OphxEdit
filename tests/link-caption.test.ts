@@ -109,14 +109,25 @@ it('leaves subsequent typing outside the link', () => {
 
 it('opens a local target inside the editor without opening a new tab', () => {
   const editor = create('<p></p><h2 id="цены">Цены</h2>')
-  const heading = editor.view.dom.querySelector('h2')!
-  heading.scrollIntoView = vi.fn()
+  // Removing the preceding empty paragraph can recreate the heading DOM.
+  const scroll = vi.fn()
+  const proto = HTMLHeadingElement.prototype
+  const original = Object.getOwnPropertyDescriptor(proto, 'scrollIntoView')
   const dialog = open()
   dialog.address.value = '#' + encodeURIComponent('цены')
   dialog.address.dispatchEvent(new Event('input'))
   expect(dialog.caption.placeholder).toBe('Цены')
-  dialog.form.querySelector<HTMLButtonElement>('.ophx-link-popover__go')!.click()
-  expect(heading.scrollIntoView).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' })
+  try {
+    proto.scrollIntoView = scroll
+    dialog.form.querySelector<HTMLButtonElement>('.ophx-link-popover__go')!.click()
+  } finally {
+    if (original) Object.defineProperty(proto, 'scrollIntoView', original)
+    else Reflect.deleteProperty(proto, 'scrollIntoView')
+  }
+  const heading = editor.view.dom.querySelector('h2')!
+  expect(heading.previousElementSibling).toBeNull()
+  expect(scroll.mock.contexts).toEqual([heading])
+  expect(scroll).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' })
   expect(heading.classList.contains('ophx-navigation-target')).toBe(true)
   expect(editor.state.selection.empty).toBe(true)
   expect(editor.state.selection.$from.parentOffset).toBe(0)

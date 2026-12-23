@@ -31,7 +31,7 @@ export function navigateTo(editor: Editor, pos: number) {
   else if (!state.selection.empty) tr.setSelection(Selection.near(state.selection.$from))
   view.dispatch(tr)
 
-  const target = view.nodeDOM(pos)
+  const target = view.nodeDOM(navigationKey.getState(view.state) ?? pos)
   if (!(target instanceof view.dom.ownerDocument.defaultView!.HTMLElement)) return
   if (editor.isEditable && inside) {
     view.focus()

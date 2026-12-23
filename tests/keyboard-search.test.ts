@@ -516,3 +516,56 @@ it('keeps the caret inside the section when reusing its last paragraph', () => {
   typeText(editor, 'Next')
   expect(Array.from(root.querySelectorAll('section p'), p => p.textContent)).toEqual(['Text', 'Next'])
 })
+
+it.each([1, 5])('drops only the empty paragraph created at position %i when the caret leaves', pos => {
+  const { root, editor } = create()
+  editor.commands.setTextSelection(pos)
+  press(root, 'Enter')
+  expect(editor.state.selection.from).toBe(pos === 1 ? 1 : 7)
+  expect(editor.state.selection.$from.parent.textContent).toBe('')
+  editor.commands.setTextSelection(pos === 1 ? 5 : 3)
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+  expect(editor.state.selection.from).toBe(3)
+})
+
+it('keeps text entered above a paragraph and removes an unused line on blur', () => {
+  const { root, editor } = create()
+  editor.commands.setTextSelection(1)
+  press(root, 'Enter')
+  typeText(editor, 'Above')
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+  press(root, 'Enter')
+  root.dispatchEvent(new FocusEvent('blur'))
+  expect(editor.getHTML()).toBe('<p>Above</p><p>Text</p>')
+})
+
+it.each([1, 5])('removes a new paragraph at %i after typing and erasing its text', pos => {
+  const { root, editor } = create()
+  editor.commands.setTextSelection(pos)
+  press(root, 'Enter')
+  typeText(editor, 'Temporary')
+  const { $from } = editor.state.selection
+  expect($from.parent.textContent).toBe('Temporary')
+  editor.view.dispatch(editor.state.tr.delete($from.start(), $from.end()))
+  expect(editor.state.doc.childCount).toBe(2)
+  if (pos === 1) editor.commands.setTextSelection(5)
+  else root.dispatchEvent(new FocusEvent('blur'))
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+})
+
+it('removes an existing empty paragraph on blur without touching other blank lines', () => {
+  const { root, editor } = create('<p>Text</p><p></p><p>More</p><p></p>')
+  editor.commands.setTextSelection(7)
+  root.dispatchEvent(new FocusEvent('blur'))
+  expect(editor.getHTML()).toBe('<p>Text</p><p>More</p><p></p>')
+})
+
+it('removes an original paragraph emptied by deleting its text when moving away', () => {
+  const { editor } = create('<p>Old</p><p>More</p>')
+  editor.commands.setTextSelection(4)
+  editor.view.dispatch(editor.state.tr.delete(1, 4))
+  expect(editor.getHTML()).toBe('<p></p><p>More</p>')
+  editor.commands.setTextSelection(4)
+  expect(editor.getHTML()).toBe('<p>More</p>')
+  expect(editor.state.selection.from).toBe(2)
+})
