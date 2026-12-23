@@ -564,7 +564,15 @@
 }
 .ophx-toolbar__button[data-action="bold"] { font-weight: 700; }
 .ophx-toolbar__button[data-action="italic"] { font-style: italic; }
-.ophx-toolbar__button[data-action="underline"] { text-decoration: underline; text-underline-offset: 3px; }
+.ophx-toolbar__button[data-action="underline"] { position: relative; padding-bottom: 2px; }
+.ophx-toolbar__button[data-action="underline"]::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 1px;
+  top: calc(50% + 5px);
+  background: currentColor;
+}
 .ophx-toolbar__button[data-action="strike"] { text-decoration: line-through; }
 .ophx-toolbar__button sub { font-size: 9px; align-self: flex-end; margin-bottom: 5px; }
 .ophx-toolbar__button svg, .ophx-table-menu[data-kind="insert"] svg {

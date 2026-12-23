@@ -243,3 +243,14 @@ it('shares one selection outline across a spanning header and two body cells', (
     'top right left', 'bottom left', 'right bottom',
   ])
 })
+
+it('clears only selected cells from the toolbar', () => {
+  create()
+  select(0, 3)
+  const button = document.querySelector<HTMLButtonElement>('[data-action="clearFormatting"]')!
+  expect(button.disabled).toBe(false)
+  button.click()
+  expect(cells()[0].querySelector('strong')).toBeNull()
+  expect(cells()[4].querySelector('em')?.textContent).toBe('E')
+  expect(button.disabled).toBe(true)
+})

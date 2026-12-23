@@ -5,6 +5,26 @@ import { Code } from '@tiptap/extension-code'
 import { canEditStructure } from './extensions.js'
 import { CodeBlock, type CodeBlockOptions } from '@tiptap/extension-code-block'
 
+export function canClearFormatting(editor: Editor): boolean {
+  const { selection, doc } = editor.state
+  if (selection.empty || !canEditStructure(editor)) return false
+  return selection.ranges.some(({ $from, $to }) => {
+    let found = false
+    doc.nodesBetween($from.pos, $to.pos, node => {
+      if (node.isInline && node.marks.length) found = true
+      return !found
+    })
+    return found
+  })
+}
+
+export function clearSelectedFormatting(editor: Editor): boolean {
+  if (!canClearFormatting(editor)) return false
+  return editor.chain()
+    .command(({ tr }) => { closeHistory(tr); return true })
+    .unsetAllMarks({ ignoreClearable: true }).setMeta('preventAutolink', true).run()
+}
+
 // Keep code inside surrounding emphasis, insertions and deletions.
 export const OphxCode = Code.extend({
   priority: 90,

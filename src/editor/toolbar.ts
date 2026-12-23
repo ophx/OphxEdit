@@ -1,3 +1,4 @@
+import { canClearFormatting, clearSelectedFormatting } from './text-formatting.js'
 import { mountTablePicker } from './table-picker.js'
 import { isParagraphEdit } from './paragraph-edit.js'
 import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
@@ -33,7 +34,9 @@ function getButtons(locale: OphxLocale): Array<{ action: string; label: string; 
   const t = locale.toolbar
   const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
   return [
-    { action: 'highlight', title: t.highlight!, label: icon('M4 16 15 5l4 4L8 20H4zM3 22h18M11 9l4 4') },
+    { action: 'highlight', title: t.highlight!, label: icon('M4 15 15 4l4 4L8 19H4zM3 20h18M11 8l4 4') },
+    { action: 'clearFormatting', title: t.clearFormatting ?? 'Clear formatting',
+      label: icon('M3 20h18M8 20l-4-4a2 2 0 0 1 0-3l8.5-8.5a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L13 20M8 9l8 8') },
     { action: 'checklist', title: t.checklist!, label: icon('M3 3h6v6H3zM3 15h6v6H3zM4 5l2 2 4-5M13 6h8m-8 12h8') },
     { action: 'blockquote', title: t.blockquote!, label: icon('M4 3v18M9 7h12M9 16h8') },
     { action: 'pre', title: t.codeBlock ?? t.technicalText!, label: icon('M3 4h18v16H3zM10 9l-3 3 3 3m4-6 3 3-3 3') },
@@ -693,6 +696,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
         button.setAttribute('aria-pressed', String(active))
       }
     }
+    buttons.get('clearFormatting')!.disabled = !editable || !canClearFormatting(editor)
     buttons.get('glossary')!.disabled = !editable || editor.isActive('ophxGlossary')
     buttons.get('outdent')!.disabled = !editable || !hierarchyAction(editor, -1)
     buttons.get('indent')!.disabled = !editable || !hierarchyAction(editor, 1)
@@ -864,6 +868,10 @@ function joinCodeLines(editor: Editor) {
 }
 
 function runAction(action: string, editor: Editor, locale: OphxLocale): void {
+  if (action === 'clearFormatting') {
+    if (clearSelectedFormatting(editor)) editor.view.focus()
+    return
+  }
   if (action === 'pre' && joinCodeLines(editor)) return
   const chain = editor.chain().focus()
   switch (action) {

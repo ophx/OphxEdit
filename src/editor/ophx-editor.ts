@@ -19,7 +19,7 @@ import { CaptionNumbering, readCaptionStyle, readHeadingStyle, updateTableCaptio
 import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
-import { OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
+import { clearSelectedFormatting, OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
 import { VideoPreview } from './video-preview.js'
 import { defaultDocumentStyles, mountDocumentPreview } from './document-styles.js'
 import { Editor, type Content, type EditorOptions } from '@tiptap/core'
@@ -713,20 +713,7 @@ export class OphxEditor {
 
   /** Remove inline formatting from selected text or cells in a single undo step. */
   clearFormatting(): boolean {
-    const { selection, doc } = this.editor.state
-    if (this.mode !== 'edit' || selection.empty) return false
-    const hasMarks = selection.ranges.some(({ $from, $to }) => {
-      let found = false
-      doc.nodesBetween($from.pos, $to.pos, node => {
-        if (node.isInline && node.marks.length) found = true
-        return !found
-      })
-      return found
-    })
-    if (!hasMarks) return false
-    return this.runWithOrigin('api', () => this.editor.chain()
-      .command(({ tr }) => { closeHistory(tr); return true })
-      .unsetAllMarks({ ignoreClearable: true }).setMeta('preventAutolink', true).run())
+    return this.runWithOrigin('api', () => clearSelectedFormatting(this.editor))
   }
 
   clearContent(options: OphxSetContentOptions = {}): void {

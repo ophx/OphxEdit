@@ -383,3 +383,21 @@ it.each(['Visual Basic', 'трололо  тест'])('preserves the full langua
   field.blur()
   expect(editor.state.doc.firstChild?.attrs.language).toBeNull()
 })
+
+it('enables the eraser for formatted selections in edit mode and preserves the heading', () => {
+  const editor = create('<h2><strong>ABC</strong></h2><p>After</p>')
+  editor.view.setProps({ handleScrollToSelection: () => true })
+  const button = toolbar.querySelector<HTMLButtonElement>('[data-action="clearFormatting"]')!
+  expect(button.title).toBe('Очистить форматирование')
+  expect(button.disabled).toBe(true)
+  editor.commands.setTextSelection({ from: 2, to: 3 })
+  expect(button.disabled).toBe(false)
+  instance.setMode('view')
+  expect(button.disabled).toBe(true)
+  instance.setMode('edit')
+  button.click()
+  expect(editor.getHTML()).toBe('<h2><strong>A</strong>B<strong>C</strong></h2><p>After</p>')
+  expect(button.disabled).toBe(true)
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe('<h2><strong>ABC</strong></h2><p>After</p>')
+})

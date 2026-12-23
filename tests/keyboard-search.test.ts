@@ -193,7 +193,7 @@ it('moves whole toolbar groups to More and restores the same controls on expansi
   const groups = Array.from(tools.querySelectorAll<HTMLElement>('.ophx-toolbar__group'))
   const actions = (group: HTMLElement) => Array.from(group.querySelectorAll('button'), b => b.dataset.action)
   expect(groups.map(actions)).toEqual([
-    ['bold', 'italic', 'underline', 'strike', 'highlight'],
+    ['bold', 'italic', 'underline', 'strike', 'highlight', 'clearFormatting'],
     ['code', 'sub', 'sup', 'small'], ['link'], ['ordered', 'bullet', 'checklist'],
     ['outdent', 'indent'], ['blockquote', 'pre'], ['glossary', 'table', 'image'], ['toc'],
   ])
@@ -205,7 +205,7 @@ it('moves whole toolbar groups to More and restores the same controls on expansi
   window.dispatchEvent(new Event('resize'))
   expect(more.hidden).toBe(false)
   expect(overflow.hidden).toBe(true)
-  for (const action of ['search', 'q', 'clearFormatting', 'undo', 'redo']) {
+  for (const action of ['search', 'q', 'undo', 'redo']) {
     expect(document.querySelector(`[data-action="${action}"]`)).toBeNull()
   }
   expect(overflow.firstElementChild).toBe(groups[1])

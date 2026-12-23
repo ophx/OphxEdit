@@ -3,7 +3,7 @@ import type { OphxLocale } from './i18n.js'
 import { searchProgress } from './extensions.js'
 
 const groups = [
-  ['bold', 'italic', 'underline', 'strike', 'highlight'],
+  ['bold', 'italic', 'underline', 'strike', 'highlight', 'clearFormatting'],
   ['code', 'sub', 'sup', 'small'],
   ['link'],
   ['ordered', 'bullet', 'checklist'],
