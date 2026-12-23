@@ -17,6 +17,7 @@ export const CaptionNumbering = Extension.create({
         headingCounters: { default: null, rendered: false },
         stylesheet: { default: null, rendered: false },
         captionStyle: { default: null, rendered: false },
+        figureStyle: { default: null, rendered: false },
       },
     }]
   },
@@ -60,18 +61,21 @@ export function tableCaptionSeed(doc: Node, pos: number, lang: string) {
 
 // Keep the editor's plain prefix out of numbered content. Remember it for
 // switching back in this session, without adding private markup to OPHX.
-export function updateTableCaptionSeeds(tr: Transaction) {
+export function updateCaptionSeeds(tr: Transaction) {
   const doc = tr.doc
   doc.descendants((node, pos) => {
     const glossary = node.type.name === 'ophxGlossaryCaption'
-    if (!glossary && (node.type.name !== 'table' || node.attrs.caption == null)) return
+    const figure = node.type.name === 'ophxFigcaption'
+    if (!figure && !glossary && (node.type.name !== 'table' || node.attrs.caption == null)) return
     const at = tr.mapping.map(pos)
     const { caption, captionContent, captionSeed } = node.attrs
-    const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!doc.attrs.captionStyle
+    const style = figure ? doc.attrs.figureStyle : doc.attrs.captionStyle
+    const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!style
     const schema = node.type.schema
-    if (glossary) {
+    if (glossary || figure) {
       if (numbered && !captionSeed) {
-        const prefix = /^(?:Глоссарий|Glossary|Таблица|Table)\.[ \u00a0]*/.exec(node.textContent)?.[0]
+        const pattern = figure ? /^(?:Рисунок|Figure)\.[ \u00a0]*/ : /^(?:Глоссарий|Glossary|Таблица|Table)\.[ \u00a0]*/
+        const prefix = pattern.exec(node.textContent)?.[0]
         if (!prefix) return
         const seed = node.content.cut(0, prefix.length)
         if (seed.textBetween(0, seed.size) !== prefix) return
@@ -129,15 +133,45 @@ figure > figcaption::before { counter-increment: ophx-figure; content: "${ru ? '
 /* end ophx-captions */\n`
 }
 
+// Keep writing the original shared rules when both formats match.
+function splitRules(table: string | null, figure: string | null, fallback: string) {
+  const block = (kind: CaptionKind, style: string | null, selector: string) => {
+    const value = style ?? fallback
+    const label = kind === 'figure' ? (value.startsWith('ru-') ? 'Рисунок' : 'Figure')
+      : (value.startsWith('ru-') ? 'Таблица' : 'Table')
+    return `${selector} { display: var(--ophx-caption-display, ${style ? 'inline' : 'none'}); counter-increment: ophx-${kind}; content: "${label} " counter(ophx-${kind}, ${value.slice(3)}) ". "; }`
+  }
+  return `
+/* ophx-captions ${table ?? 'none'} ${figure ?? 'none'} ${fallback} */
+body { counter-reset: ophx-table ophx-figure; }
+section:is([data-autonumbers="false"], [autonumbers="false"]) { --ophx-caption-display: none; }
+section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { --ophx-caption-display: inline; }
+${block('table', table, 'table > caption::before, dl > caption::before')}
+${block('figure', figure, 'figure > figcaption::before')}
+/* end ophx-captions */
+`
+}
+
 function managedRules(css: string) {
   if (!css.endsWith('/* end ophx-captions */\n')) return
+  const offset = css.lastIndexOf('\n/* ophx-captions ')
+  const header = /^\n\/\* ophx-captions ([a-z-]+) ([a-z-]+) ((?:ru|en)-decimal) \*\//.exec(css.slice(offset))
+  if (header) {
+    const [, table, figure, fallback] = header
+    const style = table === 'none' ? null : table
+    const figureStyle = figure === 'none' ? null : figure
+    if ((style && !styles.includes(style)) || (figureStyle && !styles.includes(figureStyle))) return
+    const suffix = splitRules(style, figureStyle, fallback)
+    if (css.endsWith(suffix)) return { style, figureStyle, suffix }
+    return
+  }
   for (const style of styles) {
     const legacy = legacyRules(style)
-    if (css.endsWith(legacy)) return { style, suffix: legacy }
+    if (css.endsWith(legacy)) return { style, figureStyle: style, suffix: legacy }
     for (const sectionsOnly of [false, true]) {
       for (const variant of ['tableLabel', 'separate', 'named', 'shared', 'none'] as const) {
         const suffix = rules(style, sectionsOnly, variant)
-        if (css.endsWith(suffix)) return { style: sectionsOnly ? null : style, suffix }
+        if (css.endsWith(suffix)) return { style: sectionsOnly ? null : style, figureStyle: sectionsOnly ? null : style, suffix }
       }
     }
   }
@@ -185,8 +219,9 @@ function withHeadingStyle(css: string, doc: Node) {
   return base + (format === 'upper-roman' ? romanHeadings : headingCss) + (format ? '' : headingsOff)
 }
 
-export function readCaptionStyle(css = '') {
-  return managedRules(css)?.style ?? null
+export function readCaptionStyles(css = '') {
+  const rules = managedRules(css)
+  return { captionStyle: rules?.style ?? null, figureStyle: rules?.figureStyle ?? null }
 }
 
 function hasForcedCaption(doc: Node) {
@@ -201,13 +236,15 @@ function hasForcedCaption(doc: Node) {
 }
 
 export function withCaptionStyle(options: OphxExportOptions, doc: Node, lang: string, useCurrentHeadings = true) {
-  const style = doc.attrs.captionStyle
+  const style = styles.includes(doc.attrs.captionStyle) ? doc.attrs.captionStyle : null
+  const figure = styles.includes(doc.attrs.figureStyle) ? doc.attrs.figureStyle : null
   const files = options.styles ?? {}
   const name = options.activeStylesheet === undefined ? Object.keys(files)[0] : options.activeStylesheet
   if (!name || !Object.hasOwn(files, name)) return options
   const css = withoutCaptions(files[name])
   const base = useCurrentHeadings ? withHeadingStyle(css, doc) : css
-  const effective = style || (hasForcedCaption(doc) && (lang === 'ru' ? 'ru-decimal' : 'en-decimal'))
-  const suffix = effective && styles.includes(effective) ? rules(effective, !style) : ''
+  const fallback = lang === 'ru' ? 'ru-decimal' : 'en-decimal'
+  const suffix = style !== figure ? splitRules(style, figure, fallback)
+    : style ? rules(style, false) : hasForcedCaption(doc) ? rules(fallback, true) : ''
   return { ...options, styles: { ...files, [name]: base + suffix } }
 }

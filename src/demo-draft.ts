@@ -77,7 +77,7 @@ export function readDraft(): Draft {
     if (!stored) return {}
     if (!stored.startsWith('{')) return { html: stored }
     const { html, title, language, filename, styles, activeStylesheet, specVersion, metaXml, bodyContentEditable,
-      assets, templateId, headingNumbering, captionStyle } = JSON.parse(stored)
+      assets, templateId, headingNumbering, captionStyle, figureStyle } = JSON.parse(stored)
     if (typeof html !== 'string') return {}
     const draft: Draft = {
       html,
@@ -91,6 +91,8 @@ export function readDraft(): Draft {
       headingNumbering: ['', 'decimal', 'upper-roman'].includes(headingNumbering) ? headingNumbering : undefined,
       captionStyle: [null, 'ru-decimal', 'ru-upper-roman', 'en-decimal', 'en-upper-roman'].includes(captionStyle)
         ? captionStyle : undefined,
+      figureStyle: [null, 'ru-decimal', 'ru-upper-roman', 'en-decimal', 'en-upper-roman'].includes(figureStyle)
+        ? figureStyle : undefined,
       assets: readAssets(html, assets),
     }
     if (!styles || typeof styles !== 'object' || Array.isArray(styles) ||

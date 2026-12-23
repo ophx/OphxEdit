@@ -151,8 +151,8 @@ function initDemo(): void {
     const label = document.querySelector('#saved-label')!
     const status = document.querySelector('#status-message')!
     try {
-      const { headingNumbering, captionStyle } = editor.editor.state.doc.attrs
-      storeDraft({ ...properties, html: editor.getHTML(), templateId: activeTemplateId, headingNumbering, captionStyle })
+      const { headingNumbering, captionStyle, figureStyle } = editor.editor.state.doc.attrs
+      storeDraft({ ...properties, html: editor.getHTML(), templateId: activeTemplateId, headingNumbering, captionStyle, figureStyle })
       label.textContent = s.savedLocally
       status.textContent = message
       return true

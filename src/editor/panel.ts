@@ -5,7 +5,7 @@ import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
-import { captionInfo, numberedCaption, updateTableCaptionSeeds } from './caption-numbering.js'
+import { captionInfo, numberedCaption, updateCaptionSeeds } from './caption-numbering.js'
 import { glossaryEntries, insertGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
@@ -124,7 +124,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   const stylePane = ownerDocument.createElement('div')
   stylePane.className = 'ophx-panel__pane'
   stylePane.dataset.pane = 'style'
-  function numberingSelect(name: 'headingNumbering' | 'captionStyle', title: string) {
+  function numberingSelect(name: 'headingNumbering' | 'captionStyle' | 'figureStyle', title: string) {
     const label = ownerDocument.createElement('label')
     label.textContent = title
     const field = ownerDocument.createElement('span')
@@ -149,7 +149,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       const value = headings ? select.value : select.value ? lang + '-' + select.value : null
       const tr = closeHistory(editor.state.tr).setDocAttribute(name, value)
       if (headings) tr.setDocAttribute('headingCounters', null)
-      else updateTableCaptionSeeds(tr)
+      else updateCaptionSeeds(tr)
       editor.view.dispatch(tr)
     }
     field.append(select)
@@ -159,11 +159,13 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   }
   const headingSelect = numberingSelect('headingNumbering', locale.toolbar.headingNumbering!)
   const captionSelect = numberingSelect('captionStyle', locale.toolbar.numbering!)
+  const figureSelect = numberingSelect('figureStyle', locale.toolbar.figureNumbering!)
   function syncStyle() {
     const { attrs } = editor.state.doc
     headingSelect.value = headingFormat(attrs.headingNumbering)
     captionSelect.value = attrs.captionStyle?.slice(3) ?? ''
-    captionSelect.disabled = !canEditStructure(editor)
+    figureSelect.value = attrs.figureStyle?.slice(3) ?? ''
+    figureSelect.disabled = captionSelect.disabled = !canEditStructure(editor)
     headingSelect.disabled = captionSelect.disabled || !attrs.stylesheet
   }
   syncStyle()
@@ -277,12 +279,12 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     const parents: HeadingItem[] = []
     const captions: Record<OutlineCaption, CaptionItem[]> = { table: [], figure: [] }
     const counts = { table: 0, figure: 0 }
-    const style = doc.attrs.captionStyle
     const fallback = editor.view.dom.lang === 'ru' ? 'ru-decimal' : 'en-decimal'
     doc.descendants((node, pos) => {
       const caption = captionInfo(node)
       if (caption) {
         const { kind, title } = caption
+        const style = kind === 'figure' ? doc.attrs.figureStyle : doc.attrs.captionStyle
         const { includeToc, autonumbers } = sectionSettings(doc.resolve(pos))
         const numbered = autonumbers ?? !!style
         // Excluding an item from the outline doesn't change its number on the page.

@@ -83,6 +83,7 @@ export interface OphxLocale {
     noNumbers?: string
     headingNumbering?: string
     numbering?: string
+    figureNumbering?: string
     styleTab?: string
     removeCaption?: string
     saveCaption?: string
@@ -291,7 +292,8 @@ export const ophxEnLocale: OphxLocale = {
     romanNumbers: 'Roman',
     noNumbers: 'No numbering',
     headingNumbering: 'Heading numbering',
-    numbering: 'Table, figure and glossary numbering',
+    numbering: 'Table and glossary numbering',
+    figureNumbering: 'Figure numbering',
     styleTab: 'Style',
     removeCaption: 'Remove caption',
     saveCaption: 'Save',
@@ -495,7 +497,8 @@ export const ophxRuLocale: OphxLocale = {
     romanNumbers: 'Римские',
     noNumbers: 'Без нумерации',
     headingNumbering: 'Нумерация заголовков',
-    numbering: 'Нумерация таблиц, рисунков и глоссариев',
+    numbering: 'Нумерация таблиц и глоссариев',
+    figureNumbering: 'Нумерация рисунков',
     styleTab: 'Стиль',
     removeCaption: 'Удалить подпись',
     saveCaption: 'Сохранить',

@@ -83,17 +83,21 @@ it('round trips the selected style without duplicating prefixes or changing othe
   const select = create(table.replace('<tbody>', '<caption>Title</caption><tbody>'))
   style(select, 'upper-roman')
   expect(instance.editor.view.dom.dataset.captionStyle).toBe('ru-upper-roman')
+  const figure = document.querySelector<HTMLSelectElement>('select[name="figureStyle"]')!
+  style(figure, 'upper-roman')
   const styles = { 'a.css': 'body {}', 'b.css': 'p {}' }
   const file = await instance.saveOphx({ specVersion: '0.4.7', styles, activeStylesheet: 'b.css' })
   style(select, '')
   await instance.loadOphx(file)
   expect(select.value).toBe('upper-roman')
+  expect(figure.value).toBe('upper-roman')
   const saved = await importOphx(await instance.saveOphx())
   expect(saved.styles['a.css']).toBe(styles['a.css'])
   expect(saved.styles['b.css'].match(/counter-reset/g)).toHaveLength(1)
   expect(saved.styles['b.css']).toContain('counter(ophx-figure, upper-roman)')
   expect(saved.html).toContain('<caption>Title</caption>')
   style(select, '')
+  style(figure, '')
   expect((await importOphx(await instance.saveOphx())).styles).toEqual(styles)
 })
 
@@ -148,6 +152,7 @@ it('replaces the table seed with automatic numbering without losing inline forma
   await instance.loadOphx(archive)
   expect(instance.getHTML()).toContain('<caption><strong>Цены</strong></caption>')
   expect(select.value).toBe('upper-roman')
+  expect(document.querySelector<HTMLSelectElement>('select[name="figureStyle"]')!.value).toBe('')
 })
 
 it('leaves unnumbered sections and ordinary caption text unchanged', () => {
@@ -187,6 +192,7 @@ it('numbers glossary captions once and preserves the following table and inline 
   expect(instance.getHTML()).toContain('<caption>Глоссарий. <strong>Термины</strong></caption>')
   expect(instance.getHTML()).toContain('<caption>Таблица. Цены</caption>')
   const loaded = await instance.loadOphx(file)
-  expect(loaded.styles[loaded.activeStylesheet!]).toContain('table > caption::before, dl > caption::before { counter-increment: ophx-table; content: "Таблица " counter(ophx-table, upper-roman)')
+  expect(loaded.styles[loaded.activeStylesheet!]).toContain('table > caption::before, dl > caption::before { display: var(--ophx-caption-display, inline); counter-increment: ophx-table; content: "Таблица " counter(ophx-table, upper-roman)')
   expect(select.value).toBe('upper-roman')
+  expect(document.querySelector<HTMLSelectElement>('select[name="figureStyle"]')!.value).toBe('')
 })

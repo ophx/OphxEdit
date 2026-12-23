@@ -156,6 +156,8 @@ it('updates contents link numbers from destination styles without changing the s
   expect(labels()).toEqual(['2.', '2.1', undefined, undefined, undefined, undefined])
   set('headingNumbering', 'upper-roman')
   set('captionStyle', 'upper-roman')
+  expect(labels().at(-1)).toBeUndefined()
+  set('figureStyle', 'upper-roman')
   const roman = ['II.', 'II.I', undefined, 'Таблица I.', 'Таблица II.', 'Рисунок I.']
   expect(labels()).toEqual(roman)
   expect(editor.getHTML()).not.toContain('data-toc-number')
@@ -175,6 +177,8 @@ it('updates contents link numbers from destination styles without changing the s
   expect((await importOphx(await instance.saveOphx())).styles['default.css']).toBe(css)
   set('headingNumbering', '')
   set('captionStyle', '')
+  expect(labels().at(-1)).toBe('Рисунок I.')
+  set('figureStyle', '')
   expect(labels()).toEqual(Array(6).fill(undefined))
   expect((await importOphx(await instance.saveOphx())).styles['default.css']).not.toContain('ophx-toc-numbers')
 })

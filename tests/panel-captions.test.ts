@@ -20,8 +20,8 @@ afterEach(() => {
 function items(kind: string) {
   return Array.from(panel.querySelectorAll<HTMLButtonElement>(`details[data-kind="${kind}"] button`))
 }
-function style(value: string) {
-  const select = panel.querySelector<HTMLSelectElement>('[data-pane="style"] select[name="captionStyle"]')!
+function style(value: string, name = 'captionStyle') {
+  const select = panel.querySelector<HTMLSelectElement>('[data-pane="style"] select[name="' + name + '"]')!
   select.value = value
   select.dispatchEvent(new Event('change'))
 }
@@ -32,6 +32,8 @@ it('lists only captioned objects even without headings and follows the document 
   expect(items('table').map(item => item.textContent)).toEqual(['Стоимость услуг', 'Стоимость услуг'])
   style('upper-roman')
   expect(items('table').map(item => item.textContent)).toEqual(['Таблица I. Стоимость услуг', 'Таблица II. Стоимость услуг'])
+  expect(items('figure')[0].textContent).toBe('Схема сети')
+  style('upper-roman', 'figureStyle')
   expect(items('figure')[0].textContent).toBe('Рисунок I. Схема сети')
   style('decimal')
   expect(items('table')[1].textContent).toBe('Таблица 2. Стоимость услуг')
@@ -93,6 +95,8 @@ it('lists glossary captions with tables and keeps terms in their own tab', async
   style('upper-roman')
   const labels = () => items('table').map(item => item.textContent)
   expect(labels()).toEqual(['Таблица I. Стоимость услуг', 'Таблица II. Словарь терминов', 'Таблица III. Стоимость услуг'])
+  expect(items('figure')[0].textContent).toBe('Схема сети')
+  style('upper-roman', 'figureStyle')
   expect(items('figure')[0].textContent).toBe('Рисунок I. Схема сети')
   expect(items('glossary')).toHaveLength(0)
   const file = await instance.saveOphx()
@@ -116,4 +120,32 @@ it('applies section numbering and outline flags to glossaries without a global s
   const saved = await importOphx(await instance.saveOphx())
   expect(saved.styles[saved.activeStylesheet!]).toContain('dl > caption::before')
   expect(saved.styles[saved.activeStylesheet!]).toContain('--ophx-caption-display: none')
+})
+
+it('round trips independent table and figure formats and keeps table numbers when figures are disabled', async () => {
+  const editor = create(table + figure + table + figure)
+  style('decimal')
+  style('upper-roman', 'figureStyle')
+  const saved = await instance.loadOphx(await instance.saveOphx())
+  expect(saved.styles['default.css']).toContain('counter(ophx-figure, upper-roman)')
+  expect(saved.styles['default.css']).toContain('counter(ophx-table, decimal)')
+  expect(items('table')[1].textContent).toBe('Таблица 2. Стоимость услуг')
+  expect(items('figure')[1].textContent).toBe('Рисунок II. Схема сети')
+  style('', 'figureStyle')
+  expect(editor.view.dom.dataset.figureStyle).toBe('none')
+  expect(items('table')[1].textContent).toBe('Таблица 2. Стоимость услуг')
+  editor.commands.undo()
+  expect(editor.view.dom.dataset.figureStyle).toBe('ru-upper-roman')
+  style('')
+  await instance.loadOphx(await instance.saveOphx())
+  expect(items('table')[0].textContent).toBe('Стоимость услуг')
+  expect(items('figure')[1].textContent).toBe('Рисунок II. Схема сети')
+})
+
+it('removes and restores the figure prefix without losing inline formatting', () => {
+  const editor = create('<figure><figcaption>Рисунок. <em>Схема</em></figcaption></figure>')
+  style('decimal', 'figureStyle')
+  expect(editor.getHTML()).toContain('<figcaption><em>Схема</em></figcaption>')
+  style('', 'figureStyle')
+  expect(editor.getHTML()).toContain('<figcaption>Рисунок. <em>Схема</em></figcaption>')
 })

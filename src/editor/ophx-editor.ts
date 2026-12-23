@@ -15,7 +15,7 @@ import { protectGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryFields, glossaryList } from './glossary.js'
-import { CaptionNumbering, readCaptionStyle, readHeadingStyle, updateTableCaptionSeeds, withCaptionStyle } from './caption-numbering.js'
+import { CaptionNumbering, readCaptionStyles, readHeadingStyle, updateCaptionSeeds, withCaptionStyle } from './caption-numbering.js'
 import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
@@ -124,6 +124,7 @@ export interface OphxSetContentOptions extends OphxExportOptions {
   /** Explicit draft settings override numbering inferred from the stylesheet. */
   headingNumbering?: string
   captionStyle?: string | null
+  figureStyle?: string | null
   /** Emit Tiptap's update event after replacing the document. Defaults to false. */
   emitUpdate?: boolean
 }
@@ -199,12 +200,14 @@ export class OphxEditor {
     if (!Object.hasOwn(this.archiveDefaults.styles ?? {}, name)) return
     const css = this.archiveDefaults.styles![name]
     const { format, counters } = readHeadingStyle(css)
+    const captions = readCaptionStyles(css)
     const tr = closeHistory(this.editor.state.tr)
       .setDocAttribute('stylesheet', name)
       .setDocAttribute('headingNumbering', format)
       .setDocAttribute('headingCounters', counters)
-      .setDocAttribute('captionStyle', readCaptionStyle(css))
-    updateTableCaptionSeeds(tr)
+      .setDocAttribute('captionStyle', captions.captionStyle)
+      .setDocAttribute('figureStyle', captions.figureStyle)
+    updateCaptionSeeds(tr)
     this.editor.view.dispatch(tr)
   }
 
@@ -248,7 +251,7 @@ export class OphxEditor {
         this.archiveDefaults = { ...this.archiveDefaults, activeStylesheet: name }
         this.refreshStyles()
       } else if (old.headingNumbering !== doc.attrs.headingNumbering || old.captionStyle !== doc.attrs.captionStyle ||
-                 old.headingCounters !== doc.attrs.headingCounters) {
+                 old.figureStyle !== doc.attrs.figureStyle || old.headingCounters !== doc.attrs.headingCounters) {
         this.refreshStyles()
       } else {
         // A section can enable caption counters even with global numbering off.
@@ -391,6 +394,7 @@ export class OphxEditor {
         // ProseMirror falls through to its default parser on null, though its type only lists Slice.
         clipboardTextParser: text => tableClipboardSlice(this.editor, text)!,
         attributes: state => ({
+          'data-figure-style': state.doc.attrs.figureStyle ?? 'none',
           'data-caption-style': state.doc.attrs.captionStyle ?? 'none',
           class: 'ophx-editor-surface',
           ...(this.loading ? { 'aria-busy': 'true', inert: '' } : {}),
@@ -451,9 +455,14 @@ export class OphxEditor {
     const initialHeading = readHeadingStyle(initialCss)
     const initial = this.editor.state.tr.setDocAttribute('stylesheet', initialName)
     if (options.styles && Object.keys(options.styles).length) {
+      const captions = readCaptionStyles(initialCss)
       initial.setDocAttribute('headingNumbering', initialHeading.format)
         .setDocAttribute('headingCounters', initialHeading.counters)
-        .setDocAttribute('captionStyle', readCaptionStyle(initialCss))
+        .setDocAttribute('captionStyle', captions.captionStyle)
+        .setDocAttribute('figureStyle', captions.figureStyle)
+    } else if (options.content && typeof options.content === 'object' && !Array.isArray(options.content) &&
+      options.content.attrs?.figureStyle === undefined && options.content.attrs?.captionStyle) {
+      initial.setDocAttribute('figureStyle', options.content.attrs.captionStyle)
     }
     this.editor.view.dispatch(initial.setMeta('addToHistory', false).setMeta('preventUpdate', true))
     this.unmountTableResize = mountTableResize(this.editor)
@@ -698,8 +707,12 @@ export class OphxEditor {
     const name = this.archiveDefaults.activeStylesheet
     const css = name ? this.archiveDefaults.styles?.[name] ?? '' : ''
     const useJson = !names.length && typeof content === 'object' && !Array.isArray(content)
-    const replace = () => this.replaceDocument(content, emitUpdate, options.assets,
-      options.captionStyle !== undefined ? options.captionStyle : useJson ? undefined : readCaptionStyle(css),
+    const stored = useJson ? content?.attrs : readCaptionStyles(css)
+    const captionStyle = options.captionStyle !== undefined ? options.captionStyle : stored?.captionStyle ?? null
+    // Older drafts and JSON used one caption style for both kinds.
+    const figureStyle = options.figureStyle !== undefined ? options.figureStyle
+      : options.captionStyle !== undefined || stored?.figureStyle === undefined ? captionStyle : stored.figureStyle
+    const replace = () => this.replaceDocument(content, emitUpdate, options.assets, { captionStyle, figureStyle },
       options.headingNumbering, useJson ? undefined : css)
     if (emitUpdate) this.runWithOrigin('api', replace)
     else {
@@ -761,8 +774,7 @@ export class OphxEditor {
 
   /** Replace the whole document, even in fill mode where user edits outside fields are blocked. */
   private replaceDocument(content: Content, emitUpdate: boolean, assets: OphxDocument['assets'] = {},
-    captionStyle: string | null = content && typeof content === 'object' && !Array.isArray(content)
-      ? content.attrs?.captionStyle ?? null : null,
+    { captionStyle, figureStyle }: ReturnType<typeof readCaptionStyles>,
     headingNumbering?: string, css?: string): void {
     const storage = this.editor.storage.ophxTemplateFill
     this.imagePaste.abort()
@@ -785,6 +797,7 @@ export class OphxEditor {
             tr.setDocAttribute('headingNumbering', headingNumbering ?? attrs?.headingNumbering ?? 'decimal')
             tr.setDocAttribute('headingCounters', attrs?.headingCounters ?? null)
           }
+          if (tr.doc.attrs.figureStyle !== figureStyle) tr.setDocAttribute('figureStyle', figureStyle)
           if (tr.doc.attrs.captionStyle !== captionStyle) tr.setDocAttribute('captionStyle', captionStyle)
           return true
         }).run())
@@ -885,7 +898,7 @@ export class OphxEditor {
         bodyContentEditable: document.bodyContentEditable,
         assets: document.assets,
       }
-      this.replaceDocument(document.html, false, document.assets, readCaptionStyle(css), undefined, css)
+      this.replaceDocument(document.html, false, document.assets, readCaptionStyles(css), undefined, css)
       this.refreshStyles()
       this.revision++
       this.savedRevision = this.revision

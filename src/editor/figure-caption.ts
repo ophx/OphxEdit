@@ -9,7 +9,7 @@ export function editFigureCaption(editor: Editor, label: string) {
   if (!(selection instanceof NodeSelection) || selection.node.type !== schema.nodes.image) return
   const { $from, node: image, from } = selection
   const tr = closeHistory(state.tr)
-  const numbered = sectionSettings(state.doc.resolve(from)).autonumbers ?? !!state.doc.attrs.captionStyle
+  const numbered = sectionSettings(state.doc.resolve(from)).autonumbers ?? !!state.doc.attrs.figureStyle
   const caption = schema.nodes.ophxFigcaption.create(null, numbered ? null : schema.text(label + '. '))
   let caret: number
   if ($from.parent.type === schema.nodes.ophxFigure) {

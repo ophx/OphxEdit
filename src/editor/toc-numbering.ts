@@ -14,7 +14,6 @@ function tocLabels(doc: Node, lang: string, links: Set<string>) {
   const prefixes = new Map<string, string>()
   const headings = headingNumbers(doc)
   const counts = { table: 0, figure: 0 }
-  const style = doc.attrs.captionStyle
   const fallback = lang === 'ru' ? 'ru-decimal' : 'en-decimal'
   doc.descendants((node, pos) => {
     if (isTocSection(node)) return false
@@ -22,7 +21,9 @@ function tocLabels(doc: Node, lang: string, links: Set<string>) {
     const number = headings.get(pos)
     if (id && number) prefixes.set(id, number)
     const caption = captionInfo(node)
-    if (caption && (sectionSettings(doc.resolve(pos)).autonumbers ?? !!style)) {
+    if (!caption) return !node.isTextblock
+    const style = caption.kind === 'figure' ? doc.attrs.figureStyle : doc.attrs.captionStyle
+    if (sectionSettings(doc.resolve(pos)).autonumbers ?? !!style) {
       const index = ++counts[caption.kind]
       if (id) prefixes.set(id, numberedCaption(caption.kind, '', index, style || fallback).trimEnd())
     }
