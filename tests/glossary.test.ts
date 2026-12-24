@@ -280,3 +280,32 @@ it('replaces only the blank paragraph in the innermost section', async () => {
   await instance.loadOphx(await instance.saveOphx())
   expect(editor.getHTML()).toContain('<section><p>A</p><section><dl><dt>OPHX</dt><dd></dd></dl><p>B</p></section></section>')
 })
+
+it('inserts a final glossary without creating a trailing paragraph, even after reopening', async () => {
+  const editor = create('<p>Before</p>')
+  editor.commands.setTextSelection(7)
+  buttons()[0].click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
+  expect(editor.getHTML()).toBe('<p>Before</p><dl><dt></dt><dd></dd></dl>')
+  editor.commands.insertContent('Term')
+  await instance.loadOphx(await instance.saveOphx())
+  expect(editor.getHTML()).toBe('<p>Before</p><dl><dt>Term</dt><dd></dd></dl>')
+})
+
+it.each([40, 180])('creates a paragraph only on a click above or below a glossary at y=%i', y => {
+  const editor = create('<dl><dt>A</dt><dd>B</dd></dl>')
+  const root = editor.view.dom
+  const dl = root.querySelector('dl')!
+  dl.getBoundingClientRect = () => new DOMRect(30, 60, 400, 100)
+  const press = (clientX: number, clientY: number) => root.dispatchEvent(
+    new MouseEvent('mousedown', { clientX, clientY, bubbles: true, cancelable: true }))
+  const before = editor.getHTML()
+  expect(press(10, 90)).toBe(false)
+  expect(press(450, 90)).toBe(false)
+  expect(editor.getHTML()).toBe(before)
+  expect(press(80, y)).toBe(false)
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  expect(root.querySelector('.ProseMirror-gapcursor')).toBeNull()
+  editor.commands.insertContent('Text')
+  expect(editor.getHTML()).toBe(y === 40 ? '<p>Text</p>' + before : before + '<p>Text</p>')
+})

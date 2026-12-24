@@ -317,7 +317,10 @@ export class OphxEditor {
         CaptionNumbering,
         OphxDocumentRoot,
         OphxDocumentTitle,
-        StarterKit.configure({ document: false, code: false, codeBlock: false, heading: false, underline: false, link: false, strike: false, bulletList: false }),
+        StarterKit.configure({
+          trailingNode: { notAfter: ['ophxGlossary'] },
+          document: false, code: false, codeBlock: false, heading: false, underline: false, link: false, strike: false, bulletList: false,
+        }),
         CollapsibleHeading.configure({ levels: [2, 3, 4, 5, 6], labels: this.locale.extensions }),
         ...tocNodes,
         OphxBulletList,

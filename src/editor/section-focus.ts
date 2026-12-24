@@ -16,7 +16,7 @@ function adjacentBlocks(container: Element, y: number) {
       break
     }
     if (rect.bottom <= y) above = child
-    else if (child.matches('.tableWrapper, table')) return { above, below, beside: child }
+    else if (child.matches('.tableWrapper, table, dl')) return { above, below, beside: child }
   }
   return { above, below }
 }
@@ -33,23 +33,33 @@ export function focusSection(editor: Editor, event: MouseEvent) {
   const { above, below, beside } = wrapper
     ? { above: undefined, below: undefined, beside: container }
     : adjacentBlocks(container, y)
-  const leading = (container === view.dom || wrapper) && view.state.doc.firstChild?.type.spec.tableRole === 'table'
-  const block = beside ?? (leading && !above ? below : undefined)
-  const table = block?.matches('table') ? block : block?.querySelector(':scope > table')
-  if (table && canEditStructure(editor)) {
-    const rect = table.getBoundingClientRect()
+  const block = beside ?? (!above ? below : !below && above.matches('dl') ? above : undefined)
+  const grid = block?.matches('table, dl') ? block : block?.querySelector(':scope > table')
+  if (grid && canEditStructure(editor)) {
+    const rect = grid.getBoundingClientRect()
     const outside = event.clientX < rect.left || event.clientX > rect.right
     // Keep margin clicks out of ProseMirror's gap cursor handler.
     if (outside && y <= rect.bottom) {
       event.preventDefault()
       return true
     }
-    if (leading && y < rect.top && table === view.dom.querySelector(':scope > .tableWrapper > table, :scope > table')) {
-      event.preventDefault()
-      const tr = view.state.tr.insert(0, view.state.schema.nodes.paragraph.create())
-      view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1)))
-      view.focus()
-      return true
+    const glossary = grid.matches('dl')
+    const before = y < rect.top
+    const after = glossary && !outside && y > rect.bottom
+    if ((before || after) && (glossary || container === view.dom || wrapper)) {
+      const start = view.posAtDOM(grid, 0) - 1
+      const $start = view.state.doc.resolve(start)
+      const node = $start.nodeAfter
+      const parent = $start.parent
+      const atEdge = before ? $start.index() === 0 : $start.index() === parent.childCount - 1
+      if (node && atEdge && (parent === view.state.doc || (glossary && parent.type.name === 'ophxSection'))) {
+        event.preventDefault()
+        const pos = before ? start : start + node.nodeSize
+        const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph.create())
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)))
+        view.focus()
+        return true
+      }
     }
   }
   if (wrapper) return false
