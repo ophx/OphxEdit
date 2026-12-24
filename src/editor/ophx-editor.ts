@@ -1,3 +1,4 @@
+import { exitBlock } from './block-exit.js'
 import { defaultPopoverContainer } from './dom-scope.js'
 import { normalizeClipboardHTML } from './clipboard-html.js'
 import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
@@ -374,6 +375,8 @@ export class OphxEditor {
         ...(options.extensions ?? []),
       ],
       editorProps: {
+        handleKeyDown: (_, event) => event.key === 'Enter' && !event.isComposing &&
+          !event.ctrlKey && !event.metaKey && !event.shiftKey && exitBlock(this.editor, event.altKey),
         // A normal click on an inline atom selects the whole image. Place a
         // text caret instead so Backspace at the leading edge joins paragraphs.
         handleClickOn: (view, _pos, node, pos, event) => {
@@ -403,6 +406,12 @@ export class OphxEditor {
           'aria-label': this.locale.editor.ariaLabel,
         }),
         handleDOMEvents: {
+          beforeinput: (_, event) => {
+            if (event.inputType !== 'insertParagraph' || !event.cancelable || event.isComposing ||
+                !exitBlock(this.editor, false)) return false
+            event.preventDefault()
+            return true
+          },
           paste: (_, event) => {
             const data = event.clipboardData
             if (!data) return false

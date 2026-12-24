@@ -36,6 +36,7 @@ export interface OphxLocale {
     noStyle?: string
     styleSubtitle?: string
     styleParagraph: string
+    exitBlock?: string
     codeBlock?: string
     codeLanguage?: string
     codeLanguageUnset?: string
@@ -246,6 +247,7 @@ export const ophxEnLocale: OphxLocale = {
     noStyle: 'No style',
     styleSubtitle: 'Subtitle',
     styleParagraph: 'Text',
+    exitBlock: 'Exit code block, quote or list',
     codeBlock: 'Technical text block',
     codeLanguage: 'Language',
     codeLanguageUnset: 'Language',
@@ -451,6 +453,7 @@ export const ophxRuLocale: OphxLocale = {
     noStyle: 'Без стиля',
     styleSubtitle: 'Подзаголовок',
     styleParagraph: 'Текст',
+    exitBlock: 'Выйти из блока кода, цитаты или списка',
     codeBlock: 'Блок технического текста',
     codeLanguage: 'Язык',
     codeLanguageUnset: 'Атрибут не задан',

@@ -79,6 +79,7 @@ export const OphxCodeBlock = CodeBlock.extend<CodeBlockOptions & { languageLabel
       Tab: () => editCodeLines(this.editor, 'Tab'),
       'Shift-Tab': () => editCodeLines(this.editor, 'Shift-Tab'),
       Enter: () => editCodeLines(this.editor, 'Enter'),
+      'Shift-Enter': () => editCodeLines(this.editor, 'Enter'),
       'Ctrl-Enter': () => canEditStructure(this.editor) && this.editor.commands.exitCode(),
     }
   },

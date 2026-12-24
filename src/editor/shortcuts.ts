@@ -32,6 +32,7 @@ export function editorShortcuts(doc: Document, t: OphxLocale['toolbar']) {
   add('3', t.styleHeading3, '3', 'Alt')
   for (const level of ['4', '5', '6']) add(level, format(t.styleHeading, { level }), level, 'Alt')
   add('pre', t.codeBlock ?? t.technicalText ?? 'pre', 'C', 'Alt')
+  shortcuts.set('exitBlock', { label: t.exitBlock ?? 'Exit block', keys: apple ? '⌥Enter' : 'Alt+Enter', aria: 'Alt+Enter' })
   add('undo', t.undo, 'Z')
   add('redo', t.redo, 'Z', 'Shift')
   add('cut', t.cut ?? 'Cut', 'X')

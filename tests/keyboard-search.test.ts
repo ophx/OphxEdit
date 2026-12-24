@@ -569,3 +569,79 @@ it('removes an original paragraph emptied by deleting its text when moving away'
   expect(editor.getHTML()).toBe('<p>More</p>')
   expect(editor.state.selection.from).toBe(2)
 })
+
+const exitCases = [
+  '<pre>    Text</pre>',
+  '<blockquote><p>Text</p></blockquote>',
+  '<ul><li><p>Text</p></li></ul>',
+  '<ol><li><p>Text</p></li></ol>',
+  '<ul data-type="checklist"><li><p><input type="checkbox" checked>Text</p></li></ul>',
+]
+it.each(exitCases)('continues then exits %s on a blank final line', html => {
+  const { root, editor } = create(html + '<p></p>')
+  const before = editor.getHTML()
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isText) editor.commands.setTextSelection(pos + node.nodeSize)
+  })
+  expect(press(root, 'Enter')).toBe(true)
+  expect(editor.state.selection.$from.parent.type.name === 'codeBlock' || editor.state.selection.$from.depth > 1).toBe(true)
+  expect(press(root, 'Enter')).toBe(true)
+  expect(editor.getHTML()).toBe(before)
+  expect(editor.state.selection.$from.depth).toBe(1)
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  editor.commands.insertContent('After')
+  expect(root.lastElementChild?.outerHTML).toBe('<p>After</p>')
+})
+
+it.each(exitCases)('Alt+Enter exits from the middle without splitting %s', html => {
+  const { root, editor } = create(html + '<p>Next</p>')
+  const before = editor.getHTML()
+  editor.state.doc.descendants((node, pos) => {
+    if (node.text?.includes('Text')) editor.commands.setTextSelection(pos + 2)
+  })
+  expect(press(root, 'Enter', { altKey: true })).toBe(true)
+  expect(editor.state.selection.$from.depth).toBe(1)
+  expect(editor.getHTML()).toBe(before.replace('<p>Next', '<p></p><p>Next'))
+  editor.commands.undo()
+  expect(editor.getHTML()).toBe(before)
+})
+
+it.each(['ul', 'ol', 'ul data-type="checklist"'])('lifts an empty nested item one level in %s', tag => {
+  const close = tag.split(' ')[0]
+  const box = tag.includes('checklist') ? '<input type="checkbox">' : ''
+  const item = (text: string) => '<li><p>' + box + text + '</p>'
+  const { editor, root } = create('<' + tag + '>' + item('A') + '<' + tag + '>' + item('B') +
+    '</li>' + item('') + '</li></' + close + '></li></' + close + '><p></p>')
+  const p = root.querySelectorAll('li p')[2]
+  editor.commands.setTextSelection(editor.view.posAtDOM(p, p.childNodes.length))
+  expect(press(root, 'Enter')).toBe(true)
+  expect(editor.state.selection.$from.depth).toBe(3)
+  expect(root.querySelectorAll(':scope > :is(ul,ol) > li')).toHaveLength(2)
+  expect(root.querySelectorAll('input')).toHaveLength(box ? 3 : 0)
+})
+
+it('exits auto-indented code on virtual keyboard paragraph input', () => {
+  const { root, editor } = create('<pre>  Text\n  </pre><p>Next</p>')
+  editor.commands.setTextSelection(10)
+  root.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertParagraph' }))
+  expect(editor.getHTML()).toBe('<pre>  Text</pre><p></p><p>Next</p>')
+})
+
+it('Alt+Enter leaves the entire nested list and preserves the following items', () => {
+  const { root, editor } = create('<ol><li><p>A</p><ul><li><p>B</p></li></ul></li><li><p>C</p></li></ol><p>Next</p>')
+  editor.commands.setTextSelection(editor.view.posAtDOM(root.querySelector('ul p')!, 0))
+  const before = editor.getHTML()
+  press(root, 'Enter', { altKey: true })
+  editor.commands.insertContent('After')
+  expect(editor.getHTML()).toBe(before.replace('</ol>', '</ol><p>After</p>'))
+})
+
+it('preserves empty lines in the middle of code and leaves nonempty last lines in the block', () => {
+  const { root, editor } = create('<pre>A\n\nB</pre><p>Next</p>')
+  editor.commands.setTextSelection(3)
+  press(root, 'Enter')
+  editor.commands.setTextSelection(5)
+  press(root, 'Enter')
+  expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock')
+  expect(editor.state.doc.firstChild?.textContent).toBe('A\n\n\n\nB')
+})

@@ -154,7 +154,7 @@ it('skips clearing formatting for a cursor, plain text, view and fill modes', ()
   instance.setMode('edit')
 })
 
-it('inserts an empty code block at the caret and keeps newlines inside it', () => {
+it('inserts an empty code block at the caret and keeps Shift+Enter newlines inside it', () => {
   const editor = create('<p>BeforeAfter</p>')
   editor.view.setProps({ handleScrollToSelection: () => true })
   editor.commands.setTextSelection(7)
@@ -165,9 +165,9 @@ it('inserts an empty code block at the caret and keeps newlines inside it', () =
   expect(editor.getHTML()).toContain('<p>Before</p><pre></pre><p>After</p>')
   expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock')
   editor.commands.insertContent('let n = 1')
-  for (let i = 0; i < 3; i++) {
-    editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
-  }
+  codeKey('Enter')
+  codeKey('Enter', { shiftKey: true })
+  codeKey('Enter', { shiftKey: true })
   expect(editor.state.selection.$from.parent.textContent).toBe('let n = 1\n\n\n')
 })
 
