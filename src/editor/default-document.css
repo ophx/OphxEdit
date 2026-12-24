@@ -1,37 +1,214 @@
-body {
-  margin: 0 auto;
-  padding: 2rem;
-  color: #24262d;
-  background: #fff;
-  font: 16px/1.65 system-ui, sans-serif;
-  overflow-wrap: anywhere;
+/* Based on OPHX 0.4.7 default.css. Heading and TOC numbers are generated per document. */
+:root,
+:host {
+  --border: #dce0e3;
+  --text: #1a2431;
+  --text-muted: #5b656b;
+  --accent: #2aabee;
 }
-body :is(h1, h2, h3, h4, h5, h6) { line-height: 1.25; margin: 1.2em 0 .5em; }
-body section[data-type="toc"] > :is(h2,h3,h4,h5,h6) {
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  box-sizing: border-box;
+  padding: 24px;
+  background: #fff;
+  color: var(--text);
+  font-family: -apple-system, "Segoe UI", Inter, Arial, sans-serif;
+  font-size: 14px;
+  overflow-wrap: break-word;
+}
+
+li {
+  position: relative;
+}
+
+hgroup {
+  text-align: center;
+}
+
+blockquote {
+  margin: 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--border);
+}
+
+abbr {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+code:not(pre code) {
+  background: rgba(127, 127, 127, 0.05);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+pre {
+  background: rgba(127, 127, 127, 0.05);
+  padding: 8px 10px;
+  border-radius: 4px;
+  margin: 16px 0;
+  white-space: pre-wrap;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+}
+
+section {
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  padding: 16px 0;
+  margin: 16px 0;
+}
+
+section + section {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+section[data-type="toc"] > h2 {
+  text-align: center;
   counter-increment: none;
   counter-set: none;
+}
+
+section[data-type="toc"] > h2::before {
+  content: none;
+}
+
+section[data-type="toc"] > h3 {
+  text-align: left;
+  counter-increment: none;
+  counter-set: none;
+}
+
+section[data-type="toc"] > h3::before {
+  content: none;
+}
+
+section[data-type="toc"] ul {
+  list-style: none;
   text-align: left;
 }
-body section[data-type="toc"] > :is(h2,h3,h4,h5,h6):first-child { text-align: center; }
-body section[data-type="toc"] > :is(h2,h3,h4,h5,h6)::before { content: none; }
-body section[data-type="toc"] ul { list-style: none; margin-block: 0; padding-inline-start: 1.6em; }
-body section[data-type="toc"] > ul { padding-inline-start: 0; }
-body hgroup { text-align: center; }
-body p { margin: 0 0 .8em; }
-body a { color: #235fa4; }
-body blockquote { margin: 0; padding-left: 16px; border-left: 2px solid #dce0e3; }
-body pre { white-space: pre-wrap; background: #f4f6f8; padding: 1em; }
-body table:not([width]) { width: 100%; }
-body table { border-collapse: collapse; margin: 16px 0; table-layout: fixed; }
-body table :is(td, th) {
-  border: 1px solid #dce0e3;
-  background-color: #fff;
+
+ul[data-type="checklist"] {
+  list-style: none;
+}
+
+ul[data-type="checklist"] input[type="checkbox"] {
+  margin-right: 8px;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 20% 80%;
+  margin: 16px 0;
+}
+
+dl > dt,
+dl > dd,
+dl > dthd,
+dl > ddhd {
+  margin: 0;
+  padding: 6px 8px;
+  min-width: 1em;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+dl > caption {
+  display: block;
+  text-align: right;
+  margin-bottom: 4px;
+  grid-column: 1 / -1;
+}
+
+dl:not(:has(> caption))::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1;
+}
+
+dl:not(:has(> caption)) {
+  text-align: right;
+}
+
+dl > *:nth-child(1):not(caption),
+dl > *:nth-child(2),
+dl > caption + * + * {
+  border-top: 1px solid var(--border);
+}
+
+dl > dt,
+dl > dthd {
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+dl > dd,
+dl > ddhd {
+  border-right: 1px solid var(--border);
+}
+
+dthd,
+ddhd {
+  font-weight: 600;
+  text-align: left;
+}
+
+body table {
+  border-collapse: collapse;
+  margin: 16px 0;
+  table-layout: fixed;
+}
+
+table:not([width]) {
+  width: 100%;
+}
+
+table td,
+table th {
+  border: 1px solid var(--border);
+  background: #fff;
   padding: 6px 8px;
   min-width: 1em;
   vertical-align: top;
 }
-body table :is(td, th) :is(p, ul, ol) { margin: 0; }
-body table th { font-weight: 600; text-align: left; }
+
+table td p,
+table th p,
+table td ul,
+table th ul,
+table td ol,
+table th ol {
+  margin: 0;
+}
+
+table th {
+  font-weight: 600;
+  text-align: left;
+}
+
+body table > caption { text-align: right; margin-bottom: 4px; }
+
+figcaption {
+  text-align: center;
+  margin-top: 4px;
+}
+
+figure {
+  margin: 0;
+}
+
 body :is(img, video) { max-width: 100%; height: auto; }
 body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img:not(figure > img) {
   width: auto;
@@ -39,14 +216,6 @@ body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img
   object-fit: contain;
   vertical-align: middle;
 }
-body :is(caption, figcaption) { text-align: center; padding: .5em; }
-body table > caption { text-align: right; padding: 0; margin-bottom: 4px; }
-body dl { display: grid; grid-template-columns: 20% minmax(0, 1fr); }
-body dl > caption { grid-column: 1 / -1; display: block; text-align: right; padding-inline: 0; }
-body dl > :is(dt, dd, dthd, ddhd) { margin: 0; padding: .4em .65em; border: solid #cbd3dc; border-width: 1px 1px 0 0; }
-body dl > :is(dt, dthd) { border-left-width: 1px; }
-body dl > :is(dt, dd):nth-last-child(-n+2) { border-bottom-width: 1px; }
-body dl > :is(dthd, ddhd) { background: #f4f6f8; font-weight: 650; }
 @media print {
   body { padding: 0; }
   body thead { display: table-header-group; break-inside: avoid; }
