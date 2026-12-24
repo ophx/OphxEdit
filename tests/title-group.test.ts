@@ -124,3 +124,26 @@ it('inserts subtitles after H1 even at its start or in an imported introduction'
   await instance.loadOphx(await instance.saveOphx())
   expect(editor.getHTML()).toBe(html)
 })
+
+it('applies H2 to the empty paragraph after a table without changing its last cell', async () => {
+  const table = '<table><tbody><tr><td><p>Cell</p></td></tr></tbody></table>'
+  const editor = create(table + '<p></p>')
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+  editor.view.focus()
+  const button = document.querySelector<HTMLButtonElement>('.ophx-toolbar__style')!
+  const open = () => {
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    if (button.dispatchEvent(press)) button.focus()
+    button.click()
+    expect(editor.view.hasFocus()).toBe(true)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+  }
+  open()
+  editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+  open()
+  option('2').click()
+  editor.commands.insertContent('Title')
+  const html = await readZipEntryText(await instance.saveOphx(), 'document.html')
+  expect(html).toContain(table + '<h2>Title</h2>')
+})

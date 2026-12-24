@@ -231,6 +231,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     formatButton.setAttribute('aria-expanded', 'false')
   }
 
+  // Blurring the editor here would delete an empty paragraph before a style is chosen.
+  formatButton.addEventListener('mousedown', event => event.preventDefault())
   formatButton.addEventListener('click', (event) => {
     event.stopPropagation()
     if (isMenuOpen) closeMenu()
@@ -239,9 +241,11 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     }
   })
 
-  formatButton.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeMenu()
-  })
+  const closeStyleOnEscape = (event: KeyboardEvent) => {
+    if (isMenuOpen && event.key === 'Escape') closeMenu()
+  }
+  formatButton.addEventListener('keydown', closeStyleOnEscape)
+  editor.view.dom.addEventListener('keydown', closeStyleOnEscape)
 
   const outsideMenus = (event: MouseEvent) => {
     const path = event.composedPath()
@@ -750,6 +754,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   return () => {
     if (toolbarImageHandlers.get(editor) === options.onInsertImage) toolbarImageHandlers.delete(editor)
     insertDialogs.delete(editor)
+    editor.view.dom.removeEventListener('keydown', closeStyleOnEscape)
     ownerDocument.removeEventListener('click', outsideMenus)
     editor.view.dom.removeEventListener('ophx:propertieschange', refreshStyles)
     layout.destroy()
