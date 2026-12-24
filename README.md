@@ -2,7 +2,7 @@
 
 **English** | [Русский](./README.ru.md)
 
-[Changes in 0.9.1](./CHANGELOG.md) · [OPHX compatibility](./docs/compatibility.md) · [Vaadin Flow (RU)](./docs/ru/vaadin.md) · [Rust / Tauri (RU)](./docs/ru/rust-tauri.md)
+[Changes in 0.9.2](./CHANGELOG.md) · [OPHX compatibility](./docs/compatibility.md) · [Vaadin Flow (RU)](./docs/ru/vaadin.md) · [Rust / Tauri (RU)](./docs/ru/rust-tauri.md)
 
 A framework-agnostic WYSIWYM document editor for the browser, built on [Tiptap](https://tiptap.dev). It works without frameworks (React, Vue, Svelte, Angular or plain JS all work) — it only needs a DOM element. Documents are saved as a portable `.ophx` archive (HTML + CSS + images and video in a single ZIP).
 
@@ -323,11 +323,11 @@ Do not store the `OphxEditor` instance in `ref()` or `reactive()`: Vue proxies i
 
 ### Without a bundler (CDN)
 
-The CDN links require publication of 0.9.1. Until then, run `npm run build:lib` and serve both files from your local `dist/` directory.
+The CDN links require publication of 0.9.2. Until then, run `npm run build:lib` and serve both files from your local `dist/` directory.
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.9.1/dist/ophx-editor.css">
-<script src="https://unpkg.com/@phenix1024/editor@0.9.1/dist/ophx-editor.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.9.2/dist/ophx-editor.css">
+<script src="https://unpkg.com/@phenix1024/editor@0.9.2/dist/ophx-editor.iife.js"></script>
 
 <div id="toolbar"></div>
 <div id="editor"></div>
@@ -336,7 +336,7 @@ The CDN links require publication of 0.9.1. Until then, run `npm run build:lib` 
 </script>
 ```
 
-Via jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.9.1/dist/...`. It is best to pin the version in the URL.
+Via jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.9.2/dist/...`. It is best to pin the version in the URL.
 
 ### Web Components and Shadow DOM
 

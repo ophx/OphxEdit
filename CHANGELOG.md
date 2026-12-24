@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 (2026-12-24)
+
+### Fixed
+
+- Keep the keyboard focus indicator inside the selected table picker cell so it no longer overlaps neighboring cells in WebKit. Hovering over a cell shows only the selection highlight.
+
 ## 0.9.1 (2026-12-24)
 
 ### Fixed
