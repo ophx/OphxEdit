@@ -2,7 +2,7 @@
 
 [English](./README.md) | **Русский**
 
-[Изменения в 0.9.3](./CHANGELOG.md) · [Совместимость с OPHX](./docs/ru/compatibility.md) · [Vaadin Flow (RU)](./docs/ru/vaadin.md) · [Rust / Tauri (RU)](./docs/ru/rust-tauri.md)
+[Изменения в 0.9.4](./CHANGELOG.md) · [Совместимость с OPHX](./docs/ru/compatibility.md) · [Vaadin Flow (RU)](./docs/ru/vaadin.md) · [Rust / Tauri (RU)](./docs/ru/rust-tauri.md)
 
 WYSIWYM-редактор документов для браузера на базе [Tiptap](https://tiptap.dev). Работает без фреймворков (подойдут React, Vue, Svelte, Angular или чистый JS), ему нужен только DOM-элемент. Документы сохраняются в переносимый архив `.ophx` (HTML + CSS + изображения и видео в одном ZIP).
 
@@ -323,11 +323,11 @@ onBeforeUnmount(() => editor?.destroy())
 
 ### Без сборщика (CDN)
 
-Ссылки на CDN заработают после публикации 0.9.3. До этого выполните `npm run build:lib` и подключите оба файла из локальной папки `dist/`.
+Ссылки на CDN заработают после публикации 0.9.4. До этого выполните `npm run build:lib` и подключите оба файла из локальной папки `dist/`.
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.9.3/dist/ophx-editor.css">
-<script src="https://unpkg.com/@phenix1024/editor@0.9.3/dist/ophx-editor.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phenix1024/editor@0.9.4/dist/ophx-editor.css">
+<script src="https://unpkg.com/@phenix1024/editor@0.9.4/dist/ophx-editor.iife.js"></script>
 
 <div id="toolbar"></div>
 <div id="editor"></div>
@@ -336,7 +336,7 @@ onBeforeUnmount(() => editor?.destroy())
 </script>
 ```
 
-Через jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.9.3/dist/...`. Версию в ссылке лучше фиксировать.
+Через jsDelivr: `https://cdn.jsdelivr.net/npm/@phenix1024/editor@0.9.4/dist/...`. Версию в ссылке лучше фиксировать.
 
 ### Web Components и Shadow DOM
 

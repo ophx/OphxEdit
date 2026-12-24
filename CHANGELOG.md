@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4 (2026-12-24)
+
+### Changed
+
+- Align the built-in stylesheet for new documents and documents without a stylesheet with the OPHX 0.4.7 specification. Existing document styles, numbering, image sizing and print behavior are preserved.
+
 ## 0.9.3 (2026-12-24)
 
 ### Fixed
