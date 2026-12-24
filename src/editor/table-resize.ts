@@ -65,6 +65,40 @@ export function applyColumnWidths(tr: Transaction, table: Node, pos: number, wid
   }
 }
 
+// WKWebView reports empty rectangles for <col>. Measure the visible cell
+// boundaries instead, skipping grid slots occupied by earlier rowspans.
+function cellGrid(table: HTMLTableElement, count: number) {
+  const edges = new Array<number>(count + 1)
+  const occupied = new Array<number>(count).fill(0)
+  let missing = edges.length
+  for (const row of Array.from(table.rows)) {
+    let i = 0
+    for (const cell of Array.from(row.cells)) {
+      while (occupied[i] > row.rowIndex) i++
+      const end = i + cell.colSpan
+      if (end > count) return []
+      occupied.fill(row.rowIndex + cell.rowSpan, i, end)
+      const rect = cell.getBoundingClientRect()
+      if (rect.width) {
+        if (edges[i] == null) { edges[i] = rect.left; missing-- }
+        if (edges[end] == null) { edges[end] = rect.right; missing-- }
+      }
+      i = end
+    }
+    if (!missing) break
+  }
+  if (edges[0] == null || edges[count] == null) return []
+  // A column boundary hidden by spans in every row has no measurable edge.
+  let start = 0
+  for (let end = 1; end <= count; end++) {
+    if (edges[end] == null) continue
+    const width = (edges[end] - edges[start]) / (end - start)
+    for (let j = start + 1; j < end; j++) edges[j] = edges[start] + width * (j - start)
+    start = end
+  }
+  return edges.slice(1).map((right, i) => ({ right, width: right - edges[i] }))
+}
+
 export function mountTableResize(editor: Editor) {
   const root = editor.view.dom
   const win = root.ownerDocument.defaultView!
@@ -87,8 +121,9 @@ export function mountTableResize(editor: Editor) {
     if (!cell) return
     const box = cell.getBoundingClientRect()
     if (Math.min(Math.abs(box.left - x), Math.abs(box.right - x)) > 5) return
-    const index = cols.findIndex((col, i) => i < cols.length - 1 &&
-      Math.abs(col.getBoundingClientRect().right - x) <= 5)
+    const index = cols[0]?.getBoundingClientRect().width
+      ? cols.findIndex((col, i) => i < cols.length - 1 && Math.abs(col.getBoundingClientRect().right - x) <= 5)
+      : cellGrid(table, cols.length).findIndex((col, i) => i < cols.length - 1 && Math.abs(col.right - x) <= 5)
     if (index >= 0) return { table, cols, index }
   }
   function indicate(edge?: ReturnType<typeof boundary>) {
@@ -115,7 +150,9 @@ export function mountTableResize(editor: Editor) {
     const pos = editor.view.posAtDOM(table, 0) - 1
     const node = doc.nodeAt(pos)
     if (!node || node.type.spec.tableRole !== 'table' || TableMap.get(node).width !== cols.length) return
-    const pixels = cols.map(col => col.getBoundingClientRect().width)
+    const pixels = cols[0]?.getBoundingClientRect().width
+      ? cols.map(col => col.getBoundingClientRect().width)
+      : cellGrid(table, cols.length).map(col => col.width)
     const total = pixels.reduce((a, b) => a + b, 0)
     if (!total) return
     const percent = (px: number) => Number((px * 100 / total).toFixed(4))

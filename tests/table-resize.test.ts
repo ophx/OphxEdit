@@ -193,3 +193,19 @@ it('does not rewrite rounded percentage widths when dragging back to the startin
   expect(widths()).toEqual(['20%', '30%', '50%'])
   expect(instance.editor.state.doc).toBe(before)
 })
+
+it('resizes columns when WebKit returns empty col rectangles', () => {
+  const { mouse, table } = outerSetup()
+  table.querySelectorAll('col').forEach(col => vi.mocked(col.getBoundingClientRect).mockReturnValue(new DOMRect()))
+  expect(mouse('mousedown', 240)).toBe(true)
+  mouse('mouseup', 300)
+  expect(widths()).toEqual(['30%', '20%', '50%'])
+})
+
+it('resizes the table when WebKit returns empty col rectangles', () => {
+  const { mouse, table } = outerSetup()
+  table.querySelectorAll('col').forEach(col => vi.mocked(col.getBoundingClientRect).mockReturnValue(new DOMRect()))
+  expect(mouse('mousedown', 998, 2)).toBe(true)
+  mouse('mouseup', 698)
+  expect(instance.getHTML()).toContain('<table width="70%">')
+})
