@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 (2026-12-24)
+
+### Fixed
+
+- Keep all 10 columns and 8 rows of the table picker visible in WebKit, including Tauri on macOS. The grid no longer overlaps the header row checkbox.
+
 ## 0.9.0 (2026-12-24)
 
 ### Added
