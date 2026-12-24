@@ -4,7 +4,7 @@
 
 ## 1. Установите библиотеку
 
-До публикации версии 0.8.1 выполните в корне репозитория редактора
+До публикации версии 0.9.0 выполните в корне репозитория редактора
 
 ```bash
 npm ci
@@ -12,13 +12,13 @@ npm run build
 npm pack
 ```
 
-Скопируйте полученный `phenix1024-editor-0.8.1.tgz` в папку `vendor` рядом с `package.json` приложения Vaadin. В корне приложения выполните
+Скопируйте полученный `phenix1024-editor-0.9.0.tgz` в папку `vendor` рядом с `package.json` приложения Vaadin. В корне приложения выполните
 
 ```bash
-npm install ./vendor/phenix1024-editor-0.8.1.tgz
+npm install ./vendor/phenix1024-editor-0.9.0.tgz
 ```
 
-После публикации вместо установки архива можно указать над классом ниже аннотацию `@NpmPackage(value = "@phenix1024/editor", version = "0.8.1")` из пакета `com.vaadin.flow.component.dependency`. Выберите один источник зависимости.
+После публикации вместо установки архива можно указать над классом ниже аннотацию `@NpmPackage(value = "@phenix1024/editor", version = "0.9.0")` из пакета `com.vaadin.flow.component.dependency`. Выберите один источник зависимости.
 
 ## 2. Зарегистрируйте страницу
 

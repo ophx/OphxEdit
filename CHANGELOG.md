@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.0 (2026-12-24)
+
+### Added
+
+- Choose table and figure numbering independently. Captioned glossaries share the table counter. Existing documents with a shared numbering style keep it for both.
+- Clear inline formatting on selected text from the toolbar.
+- Press Alt+Enter to leave a code block, quote or list. Press Shift+Enter to insert a blank line in code.
+
+### Changed
+
+- Press Enter on the final empty line to exit a block or move an empty nested list item up one level.
+- Match the default table layout, borders, cell spacing and header alignment to the OPHX 0.4.7 reference document.
+- Insert a paragraph on click above a leading table or glossary, or below a final glossary. Glossaries no longer add a trailing paragraph automatically.
+
+### Fixed
+
+- Resize tables and adjacent columns in WebKit and Tauri when column elements report zero width.
+- Keep the caret in place when clicking beside a table or glossary. Remove unused empty paragraphs when focus leaves them.
+- Convert legacy glossary widths in points to pixels and preserve figure labels when numbering is disabled.
+- Align formatting icons and the underline indicator in the toolbar.
+
 ## 0.8.1 (2026-12-22)
 
 ### Fixed
