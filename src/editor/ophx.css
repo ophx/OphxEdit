@@ -260,10 +260,18 @@
 .ophx-image-node__resize-handle svg { width: 8px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .ophx-editor-surface table.ophx-table-resizing { box-shadow: 2px 0 #1e88c4; }
 .ophx-editor-surface table:not([width]) { width: 100%; }
-.ophx-editor-surface table { border-collapse: collapse; table-layout: fixed; margin: 1em 0; }
+.ophx-editor-surface table { border-collapse: collapse; table-layout: fixed; margin: 16px 0; }
 /* When colgroup defines the grid, first-row width hints must not compete with it. */
 .ophx-editor-surface table.ophx-sized-grid > tbody > tr > :is(td, th)[width] { width: auto !important; }
-.ophx-editor-surface th, .ophx-editor-surface td { border: 1px solid #dfe1e8; padding: 8px 10px; vertical-align: top; }
+.ophx-editor-surface :is(td, th) {
+  border: 1px solid #dce0e3;
+  background-color: #fff;
+  padding: 6px 8px;
+  min-width: 1em;
+  vertical-align: top;
+}
+.ophx-editor-surface :is(td, th) :is(p, ul, ol) { margin: 0; }
+.ophx-editor-surface th { font-weight: 600; text-align: left; }
 .ophx-editor-surface :is(td, th).selectedCell {
   background-image: linear-gradient(#1e88c426, #1e88c426);
   --ophx-edge-top: transparent;
@@ -277,7 +285,7 @@
 .ophx-editor-surface .selectedCell[data-ophx-selection~="right"] { --ophx-edge-right: #1e88c4; }
 .ophx-editor-surface .selectedCell[data-ophx-selection~="bottom"] { --ophx-edge-bottom: #1e88c4; }
 .ophx-editor-surface .selectedCell[data-ophx-selection~="left"] { --ophx-edge-left: #1e88c4; }
-.ophx-editor-surface th, .ophx-editor-surface dl > :is(dthd, ddhd) { background: #f5f6fa; font-weight: 650; }
+.ophx-editor-surface dl > :is(dthd, ddhd) { background: #f5f6fa; font-weight: 650; }
 .ophx-editor-surface mark { border-radius: 3px; background: #fff1a8; padding: 0 2px; }
 .ophx-editor-surface mark[data-label="важно"] { background: #ffd9d9; }
 .ophx-editor-surface mark[data-label="идея"] { background: #d9f4e3; }
@@ -962,7 +970,8 @@
 }
 .ophx-editor-surface :not(pre) > code { background: #edf1f5; padding: .08em .25em; border-radius: 3px; }
 .ophx-editor-surface abbr[title] { text-decoration: underline dotted; text-underline-offset: .18em; cursor: help; }
-.ophx-editor-surface :is(table, dl) > caption {
+.ophx-editor-surface table > caption { text-align: right; margin-bottom: 4px; }
+.ophx-editor-surface dl > caption {
   padding: .5em 0;
   color: inherit;
   font-weight: 600;

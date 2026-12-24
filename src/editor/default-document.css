@@ -22,9 +22,16 @@ body a { color: #235fa4; }
 body blockquote { margin: 0; padding-left: 16px; border-left: 2px solid #dce0e3; }
 body pre { white-space: pre-wrap; background: #f4f6f8; padding: 1em; }
 body table:not([width]) { width: 100%; }
-body table { border-collapse: collapse; }
-body :is(th, td) { border: 1px solid #cbd3dc; padding: .4em .65em; vertical-align: top; }
-body th { background: #f4f6f8; }
+body table { border-collapse: collapse; margin: 16px 0; table-layout: fixed; }
+body table :is(td, th) {
+  border: 1px solid #dce0e3;
+  background-color: #fff;
+  padding: 6px 8px;
+  min-width: 1em;
+  vertical-align: top;
+}
+body table :is(td, th) :is(p, ul, ol) { margin: 0; }
+body table th { font-weight: 600; text-align: left; }
 body :is(img, video) { max-width: 100%; height: auto; }
 body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img:not(figure > img) {
   width: auto;
@@ -33,7 +40,7 @@ body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img
   vertical-align: middle;
 }
 body :is(caption, figcaption) { text-align: center; padding: .5em; }
-body table > caption { text-align: right; padding-inline: 0; }
+body table > caption { text-align: right; padding: 0; margin-bottom: 4px; }
 body dl { display: grid; grid-template-columns: 20% minmax(0, 1fr); }
 body dl > caption { grid-column: 1 / -1; display: block; text-align: right; padding-inline: 0; }
 body dl > :is(dt, dd, dthd, ddhd) { margin: 0; padding: .4em .65em; border: solid #cbd3dc; border-width: 1px 1px 0 0; }
