@@ -70,7 +70,8 @@ export function updateCaptionSeeds(tr: Transaction) {
     const at = tr.mapping.map(pos)
     const { caption, captionContent, captionSeed } = node.attrs
     const style = figure ? doc.attrs.figureStyle : doc.attrs.captionStyle
-    const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!style
+    const override = sectionSettings(doc.resolve(pos)).autonumbers
+    const numbered = override ?? !!style
     const schema = node.type.schema
     if (glossary || figure) {
       if (numbered && !captionSeed) {
@@ -84,6 +85,12 @@ export function updateCaptionSeeds(tr: Transaction) {
       } else if (!numbered && captionSeed) {
         tr.setNodeAttribute(at, 'captionSeed', null)
         tr.insert(at + 1, Fragment.fromJSON(schema, captionSeed))
+      } else if (figure && override == null && !style && tr.before.attrs.figureStyle) {
+        // Numbered captions created or reopened without a seed only had a CSS label.
+        const label = tr.before.attrs.figureStyle.startsWith('ru-') ? 'Рисунок' : 'Figure'
+        if (!/^(?:Рисунок|Figure)(?=[.\s]|$)/i.test(node.textContent.trimStart())) {
+          tr.insert(at + 1, schema.text(label + '. '))
+        }
       }
       return false
     }
