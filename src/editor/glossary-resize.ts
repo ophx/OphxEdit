@@ -1,3 +1,4 @@
+import { glossaryWidth } from './table-markup.js'
 import type { NodeViewRenderer } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
@@ -11,7 +12,7 @@ function isTerm(node: Node) {
 
 // A unitless OPHX width is a pixel measurement. Keep fixed dimensions read-only.
 function dimension(value: unknown, fallback: string) {
-  const raw = String(value ?? '').trim()
+  const raw = glossaryWidth(String(value ?? '').trim()) ?? ''
   if (!/^\d+(?:\.\d+)?(?:%|px)?$/.test(raw) || !(parseFloat(raw) > 0)) return fallback
   return /^\d+(?:\.\d+)?$/.test(raw) ? raw + 'px' : raw
 }

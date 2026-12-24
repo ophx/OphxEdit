@@ -8,6 +8,11 @@ export function portableWidth(value: string): string | null {
   return String(Math.round(match[2]?.toLowerCase() === 'pt' ? amount * 96 / 72 : amount))
 }
 
+export function glossaryWidth(value: string | null) {
+  if (!value || !/pt$/i.test(value.trim())) return value
+  return portableWidth(value) ?? value
+}
+
 function combinedWidth(widths: string[]): string | null {
   const normalized = widths.map(portableWidth)
   if (!normalized.length || normalized.some(width => !width)) return null
@@ -20,6 +25,11 @@ function combinedWidth(widths: string[]): string | null {
 /** Resolve column hints before dropping colgroup. Count logical columns across rowspans. */
 export function normalizeTableMarkup(doc: Document, mode: 'import' | 'export047') {
   const exporting047 = mode === 'export047'
+  for (const element of doc.querySelectorAll('dl[width], dl > dt[width], dl > dthd[width]')) {
+    const raw = element.getAttribute('width')!
+    const width = exporting047 ? portableWidth(raw) : glossaryWidth(raw)
+    if (width && width !== raw) element.setAttribute('width', width)
+  }
   for (const table of Array.from(doc.querySelectorAll('table'))) {
     // Multiple groups cannot be represented by the single OPHX header/body pair.
     if (table.tBodies.length > 1 || table.querySelectorAll(':scope > thead').length > 1 ||

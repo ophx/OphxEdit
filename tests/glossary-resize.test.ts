@@ -82,3 +82,15 @@ it('renders fixed pixel sizes without changing the original attributes', () => {
   expect(list.style.getPropertyValue('--ophx-term-width')).toBe('120px')
   expect(list.getAttribute('width')).toBe('400')
 })
+
+it('converts point widths on the glossary and all term cells to portable pixels', async () => {
+  const { list } = setup('360pt', '180pt')
+  expect(list.style.width).toBe('480px')
+  expect(list.style.getPropertyValue('--ophx-term-width')).toBe('240px')
+  const saved = await instance.loadOphx(await instance.saveOphx())
+  expect(saved.html).not.toContain('pt"')
+  const restored = instance.editor.view.dom.querySelector('dl')!
+  expect(restored.getAttribute('width')).toBe('480')
+  expect(restored.querySelectorAll('dt[width="240"], dthd[width="240"]')).toHaveLength(3)
+  expect(restored.style.getPropertyValue('--ophx-term-width')).toBe('240px')
+})

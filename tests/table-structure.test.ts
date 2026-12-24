@@ -107,3 +107,14 @@ it.each([
   await expect(importOphx(await archive(html))).rejects.toThrow(/caption|tbody/)
   await expect(exportOphx(html, options)).rejects.toThrow(/caption|tbody/)
 })
+
+it('normalizes legacy glossary widths on archive import and direct export', async () => {
+  const html = '<dl width="360pt"><dt width="180pt">A</dt><dd>B</dd></dl>'
+  const imported = await importOphx(await archive(html))
+  const exported = await readZipEntryText(await exportOphx(html, options), 'document.html')
+  for (const source of [imported.html, exported]) {
+    const doc = parse(source)
+    expect(doc.querySelector('dl')?.getAttribute('width')).toBe('480')
+    expect(doc.querySelector('dt')?.getAttribute('width')).toBe('240')
+  }
+})

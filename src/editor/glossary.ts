@@ -1,3 +1,4 @@
+import { glossaryWidth } from './table-markup.js'
 import { tableCaptionSeed } from './caption-numbering.js'
 import { glossaryView } from './glossary-resize.js'
 import { Fragment } from '@tiptap/pm/model'
@@ -159,6 +160,11 @@ function enter(editor: Editor) {
   return insertRow(editor, end, term)
 }
 
+const widthAttribute = {
+  default: null,
+  parseHTML: (element: HTMLElement) => glossaryWidth(element.getAttribute('width')),
+}
+
 function field(name: string, tag: string) {
   return Node.create({
     name,
@@ -166,7 +172,7 @@ function field(name: string, tag: string) {
     isolating: true,
     addAttributes() {
       if (tag === 'caption') return { captionSeed: { default: null, rendered: false, parseHTML: () => null } }
-      if (tag === 'dt' || tag === 'dthd') return { width: { default: null } }
+      if (tag === 'dt' || tag === 'dthd') return { width: widthAttribute }
       return {}
     },
     parseHTML: () => [{ tag: tag === 'caption' ? 'ophx-dl-caption' : tag, context: 'ophxGlossary/' }],
@@ -198,7 +204,7 @@ export const glossaryList = Node.create({
   },
   group: 'block',
   content: 'ophxGlossaryCaption? ((ophxTermHeader ophxDefinitionHeader)? ophxTerm ophxDefinition)+',
-  addAttributes: () => ({ id: { default: null }, width: { default: null } }),
+  addAttributes: () => ({ id: { default: null }, width: widthAttribute }),
   isolating: true,
   parseHTML: () => [{ tag: 'dl' }],
   renderHTML: ({ HTMLAttributes }) => ['dl', HTMLAttributes, 0],
