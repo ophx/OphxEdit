@@ -775,6 +775,12 @@
 }
 .ophx-table-popover__grid .is-active::before { background: #d7efff; border-color: #399dd6; }
 .ophx-table-popover__grid button[tabindex="0"]::before { background: #1e88c4; }
+/* Keep the keyboard focus indicator inside the painted square. */
+.ophx-table-popover__grid button:focus { outline: none; }
+.ophx-table-popover__grid button:focus-visible:not(:hover)::before {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
 .ophx-table-popover__toggle {
   grid-column: 1 / -1;
   padding: 9px 0 0;
