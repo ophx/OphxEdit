@@ -12,15 +12,15 @@ npm run build
 npm pack
 ```
 
-Скопируйте `phenix1024-editor-0.9.2.tgz` в каталог `vendor` рядом с `package.json` приложения. В корне приложения выполните
+Скопируйте `phenix1024-editor-0.9.3.tgz` в каталог `vendor` рядом с `package.json` приложения. В корне приложения выполните
 
 ```bash
-npm install ./vendor/phenix1024-editor-0.9.2.tgz
+npm install ./vendor/phenix1024-editor-0.9.3.tgz
 npm install @tauri-apps/api@2
 cargo add tempfile --manifest-path src-tauri/Cargo.toml
 ```
 
-После публикации релиза первую команду можно заменить на `npm install @phenix1024/editor@0.9.2`. Для запуска ниже нужен npm-скрипт `"tauri": "tauri"` из шаблона Tauri.
+После публикации релиза первую команду можно заменить на `npm install @phenix1024/editor@0.9.3`. Для запуска ниже нужен npm-скрипт `"tauri": "tauri"` из шаблона Tauri.
 
 ## 2. Добавьте команды Rust
 

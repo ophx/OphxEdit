@@ -1,6 +1,6 @@
 # OPHX compatibility
 
-Editor 0.9.2 reads and writes OPHX 0.2.0, 0.3.0, 0.4.6 and 0.4.7 for the supported markup subset. This guide describes implementation behavior and makes no certification claim.
+Editor 0.9.3 reads and writes OPHX 0.2.0, 0.3.0, 0.4.6 and 0.4.7 for the supported markup subset. This guide describes implementation behavior and makes no certification claim.
 
 ## Archive version
 

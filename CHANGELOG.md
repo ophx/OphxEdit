@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3 (2026-12-24)
+
+### Fixed
+
+- Preserve the empty paragraph after a table when opening the text style menu. Selecting a heading now applies it below the table instead of inside the last cell.
+
 ## 0.9.2 (2026-12-24)
 
 ### Fixed
