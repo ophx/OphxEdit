@@ -736,7 +736,6 @@
 .ophx-table-popover__grid, .ophx-table-popover fieldset {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: repeat(10, 1fr);
   margin: 0;
   padding: 0;
   border: 0;
@@ -744,18 +743,32 @@
 }
 .ophx-table-popover fieldset { grid-template-columns: 1fr 1fr; gap: 10px; }
 .ophx-table-popover fieldset input { box-sizing: border-box; }
+/* Size the grid as a whole. WebKit adds button padding to each square
+   when aspect-ratio is applied to individual grid items. */
+.ophx-table-popover__grid {
+  width: 100%;
+  aspect-ratio: 10 / 8;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+}
 .ophx-table-popover__grid button {
-  aspect-ratio: 1;
-  padding: 2px;
+  position: relative;
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
 }
 .ophx-table-popover__grid button::before {
   content: "";
-  display: block;
-  box-sizing: border-box;
-  height: 100%;
+  position: absolute;
+  inset: 2px;
   border: 1px solid #cbd4df;
   border-radius: 3px;
   background: #f8fafc;
