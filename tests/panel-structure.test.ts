@@ -270,3 +270,44 @@ it('reuses the outline while typing and remaps heading, fold and caption targets
   editor.commands.insertContent('Updated ')
   expect(visible()).toContain('Updated B')
 })
+
+it('creates an editable paragraph on click above a leading table and removes it if abandoned', () => {
+  const editor = create('<table><tbody><tr><td>A</td></tr></tbody></table>')
+  const root = editor.view.dom
+  const before = editor.getHTML()
+  const clickAbove = () => {
+    const table = root.querySelector('table')!
+    table.getBoundingClientRect = () => new DOMRect(30, 60, 400, 100)
+    table.parentElement!.getBoundingClientRect = () => new DOMRect(30, 60, 600, 100)
+    root.dispatchEvent(new MouseEvent('mousedown', { clientX: 80, clientY: 40, bubbles: true, cancelable: true }))
+    expect(editor.state.selection.from).toBe(1)
+    expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+    expect(root.querySelector('.ProseMirror-gapcursor')).toBeNull()
+  }
+  clickAbove()
+  editor.commands.setTextSelection(6)
+  expect(editor.getHTML()).toBe(before)
+  clickAbove()
+  editor.commands.insertContent('Intro')
+  expect(editor.getHTML()).toBe('<p>Intro</p>' + before)
+})
+
+it('ignores clicks on either side of a table without moving the caret', () => {
+  const editor = create('<table><tbody><tr><td>A</td></tr></tbody></table><p>After</p>')
+  const root = editor.view.dom
+  const table = root.querySelector('table')!
+  const wrapper = table.parentElement!
+  for (const el of [wrapper, table]) el.getBoundingClientRect = () => new DOMRect(30, 60, 400, 100)
+  editor.commands.focus('end')
+  const before = editor.state
+  for (const target of [root, wrapper]) {
+    for (const clientX of [10, 450]) {
+      const click = new MouseEvent('mousedown', { clientX, clientY: 90, bubbles: true, cancelable: true })
+      target.dispatchEvent(click)
+      expect(click.defaultPrevented).toBe(true)
+      expect(editor.state.selection.eq(before.selection)).toBe(true)
+      expect(editor.state.doc).toBe(before.doc)
+      expect(root.querySelector('.ProseMirror-gapcursor')).toBeNull()
+    }
+  }
+})

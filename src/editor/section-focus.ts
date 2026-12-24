@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core'
-import { Selection } from '@tiptap/pm/state'
+import { Selection, TextSelection } from '@tiptap/pm/state'
 import { canEditStructure } from './extensions.js'
 
 // Margins belong to the parent in the DOM. Only consider the two blocks
@@ -16,6 +16,7 @@ function adjacentBlocks(container: Element, y: number) {
       break
     }
     if (rect.bottom <= y) above = child
+    else if (child.matches('.tableWrapper, table')) return { above, below, beside: child }
   }
   return { above, below }
 }
@@ -24,10 +25,34 @@ export function focusSection(editor: Editor, event: MouseEvent) {
   const { view } = editor
   const container = event.target
   if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
-      !(container instanceof Element) || (container !== view.dom && !container.matches('section, hgroup'))) return false
+      !(container instanceof Element)) return false
 
   const y = event.clientY
-  const { above, below } = adjacentBlocks(container, y)
+  const wrapper = container.matches('.tableWrapper')
+  if (!wrapper && container !== view.dom && !container.matches('section, hgroup')) return false
+  const { above, below, beside } = wrapper
+    ? { above: undefined, below: undefined, beside: container }
+    : adjacentBlocks(container, y)
+  const leading = (container === view.dom || wrapper) && view.state.doc.firstChild?.type.spec.tableRole === 'table'
+  const block = beside ?? (leading && !above ? below : undefined)
+  const table = block?.matches('table') ? block : block?.querySelector(':scope > table')
+  if (table && canEditStructure(editor)) {
+    const rect = table.getBoundingClientRect()
+    const outside = event.clientX < rect.left || event.clientX > rect.right
+    // Keep margin clicks out of ProseMirror's gap cursor handler.
+    if (outside && y <= rect.bottom) {
+      event.preventDefault()
+      return true
+    }
+    if (leading && y < rect.top && table === view.dom.querySelector(':scope > .tableWrapper > table, :scope > table')) {
+      event.preventDefault()
+      const tr = view.state.tr.insert(0, view.state.schema.nodes.paragraph.create())
+      view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1)))
+      view.focus()
+      return true
+    }
+  }
+  if (wrapper) return false
   const nearerAbove = !!above && (!below || y - above.getBoundingClientRect().bottom <= below.getBoundingClientRect().top - y)
   const previous = above?.matches('section, hgroup') ? above : null
   const next = below?.matches('section, hgroup') ? below : null
