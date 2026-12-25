@@ -1,4 +1,4 @@
-import { parseOphxHtml } from './glossary-markup.js'
+import { parseOphxHtml, withBrowserGlossaries } from './glossary-markup.js'
 import { normalizeTableMarkup } from './table-markup.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { checkSectionAttributes } from './section-attributes.js'
@@ -256,6 +256,8 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     Object.assign(styles, defaultDocumentStyles())
   }
   const activeStylesheet = resolveActiveStylesheet(options.activeStylesheet, Object.keys(styles))
+  omitBlankParagraphs(document.body)
+  if (activeStylesheet) styles[activeStylesheet] = withBrowserGlossaries(document, styles[activeStylesheet])
   for (const [filename, source] of Object.entries(styles)) resources.push({ name: filename, content: source })
 
   const styleLinks = activeStylesheet
@@ -265,7 +267,6 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const bodyEditable = options.bodyContentEditable
     ? ` contenteditable="${options.bodyContentEditable}"`
     : ''
-  omitBlankParagraphs(document.body)
   const serializedHtml = `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${styleLinks}</head><body${bodyEditable}>${document.body.innerHTML}</body></html>`
 
   // The Rust writer places metadata before document.html.

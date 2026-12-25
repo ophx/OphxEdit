@@ -1,3 +1,4 @@
+import { withoutBrowserGlossaries } from './glossary-markup.js'
 import { withIconFallback, withoutIconFallback } from './document-styles.js'
 import type { Node } from '@tiptap/pm/model'
 import type { OphxExportOptions } from './ophx-archive.js'
@@ -49,7 +50,7 @@ function cssString(value: string) {
 }
 
 export function sourceStyles(styles: Record<string, string>) {
-  return Object.fromEntries(Object.entries(styles).map(([name, css]) => [name, withoutIconFallback(withoutTocNumbers(css))]))
+  return Object.fromEntries(Object.entries(styles).map(([name, css]) => [name, withoutIconFallback(withoutTocNumbers(withoutBrowserGlossaries(css)))]))
 }
 
 export function withDocumentRules(options: OphxExportOptions, doc: Node, lang: string, preview?: (rules: string[]) => void) {

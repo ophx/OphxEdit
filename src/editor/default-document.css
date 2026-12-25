@@ -132,19 +132,7 @@ dl > caption {
   grid-column: 1 / -1;
 }
 
-dl:not(:has(> caption))::before {
-  content: "";
-  grid-row: 1;
-  grid-column: 1;
-}
-
-dl:not(:has(> caption)) {
-  text-align: right;
-}
-
-dl > *:nth-child(1):not(caption),
-dl > *:nth-child(2),
-dl > caption + * + * {
+dl > :nth-child(-n+2 of dt, dd, dthd, ddhd) {
   border-top: 1px solid var(--border);
 }
 

@@ -12,7 +12,7 @@ import { normalizeContents, tocNodes } from './toc.js'
 import { EditorState, type Transaction } from '@tiptap/pm/state'
 import { Schema } from '@tiptap/pm/model'
 import { closeHistory, history } from '@tiptap/pm/history'
-import { protectGlossaryCaptions } from './glossary-markup.js'
+import { parseOphxHtml, protectGlossaryCaptions, withBrowserGlossaries } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryFields, glossaryList } from './glossary.js'
@@ -498,7 +498,15 @@ export class OphxEditor {
     this.preview = mountDocumentPreview(this.editor.view.dom)
     this.refreshStyles()
     documentProperties.set(this.editor, {
-      read: () => ({ ...this.archiveDefaults, styles: this.liveStyles }),
+      read: () => {
+        const name = this.archiveDefaults.activeStylesheet
+        let styles = this.liveStyles
+        if (name && styles?.[name] && this.editor.view.dom.querySelector('dl > caption')) {
+          const doc = parseOphxHtml(this.getHTML())
+          styles = { ...styles, [name]: withBrowserGlossaries(doc, styles[name]) }
+        }
+        return { ...this.archiveDefaults, styles }
+      },
       write: patch => {
         if ('activeStylesheet' in patch) {
           if (patch.activeStylesheet) this.selectStylesheet(patch.activeStylesheet)

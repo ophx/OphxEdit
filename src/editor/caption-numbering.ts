@@ -183,7 +183,8 @@ function managedRules(css: string) {
     const style = table === 'none' ? null : table
     const figureStyle = figure === 'none' ? null : figure
     if ((style && !styles.includes(style)) || (figureStyle && !styles.includes(figureStyle))) return
-    const suffix = splitRules(style, figureStyle, fallback, glossaryStyle)
+    const current = splitRules(style, figureStyle, fallback, glossaryStyle)
+    const suffix = css.endsWith(current) ? current : current.replace('dl > caption::before', 'dl > caption::before, dl > ophx-dl-caption::before')
     if (css.endsWith(suffix)) return { style, figureStyle, glossaryStyle: glossaryStyle === undefined ? style : glossaryStyle, suffix }
     return
   }

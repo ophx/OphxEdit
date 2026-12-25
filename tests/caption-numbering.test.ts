@@ -1,3 +1,4 @@
+import { readZipEntryText } from './helpers/zip.js'
 import { afterEach, expect, it } from 'vitest'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { importOphx } from '../src/editor/ophx-archive.js'
@@ -125,7 +126,7 @@ it('retains the style in JSON, resets it for plain HTML and uses fallback CSS', 
   expect(select.value).toBe('decimal')
 })
 
-it('uses each automatic prefix only once for new table and glossary captions', () => {
+it('uses each automatic prefix only once for new table and glossary captions', async () => {
   const select = create(table + '<dl><dt>A</dt><dd>B</dd></dl>')
   style(select, 'decimal')
   expect(edit().textContent).toBe('')
@@ -134,8 +135,22 @@ it('uses each automatic prefix only once for new table and glossary captions', (
   editor.view.dom.querySelector('dt')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
   document.querySelector<HTMLButtonElement>('[data-command="glossaryCaption"]')!.click()
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
+  const input = editor.view.dom.querySelector('dl > caption > .ophx-glossary-caption-text')
+  expect(input).toBeTruthy()
+  expect(editor.view.domAtPos(editor.state.selection.from).node).toBe(input)
   editor.commands.insertContent('Словарь')
   expect(instance.getHTML()).toContain('<dl><caption>Словарь</caption>')
+  const file = await instance.saveOphx()
+  const html = await readZipEntryText(file, 'document.html')
+  const browser = new DOMParser().parseFromString(html, 'text/html')
+  expect(html).toContain('<dl><caption>Словарь</caption>')
+  expect(html).not.toContain('ophx-dl-caption')
+  expect(browser.querySelector('dl')?.firstChild?.textContent?.trim()).toBe('Словарь')
+  const saved = await importOphx(file)
+  const css = saved.styles[saved.activeStylesheet!]
+  expect(css).not.toContain('Словарь')
+  expect(css).toMatch(/:not\(:has\(> caption\)\)::before[^}]*Глоссарий [^}]*counter\(ophx-glossary, decimal\)/)
+  expect(saved.html).toContain('<dl><caption>Словарь</caption>')
 })
 
 it('replaces the table seed with automatic numbering without losing inline formatting', async () => {
@@ -229,4 +244,21 @@ figure > figcaption::before { display: var(--ophx-caption-display, none); counte
   expect(saved.styles['old.css']).not.toContain('table > caption::before, dl > caption::before')
   expect(glossary.value).toBe('upper-roman')
   expect(tableSelect.value).toBe('decimal')
+})
+
+it('targets only captioned glossaries in browser CSS and refreshes it on save', async () => {
+  const pair = '<dt>A</dt><dd>B</dd></dl>'
+  create('<dl>' + pair + '<dl><caption></caption>' + pair +
+    '<section><dl><caption>Длинное <strong>название</strong> глоссария</caption>' + pair + '</section>')
+  style(document.querySelector<HTMLSelectElement>('select[name=glossaryStyle]')!, 'upper-roman')
+  const file = await instance.saveOphx()
+  const html = await readZipEntryText(file, 'document.html')
+  const css = await readZipEntryText(file, 'default.css')
+  expect(css).toContain('body > dl:nth-of-type(2), body > section:nth-of-type(1) > dl:nth-of-type(1)')
+  expect(css).not.toContain('body > dl:nth-of-type(1)')
+  expect(css).not.toContain('название')
+  expect(html).toContain('<caption>Длинное <strong>название</strong> глоссария</caption>')
+  await instance.loadOphx(file)
+  const next = await readZipEntryText(await instance.saveOphx(), 'default.css')
+  expect(next).toBe(css)
 })

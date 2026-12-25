@@ -1192,6 +1192,9 @@
   counter-increment: ophx-figure;
   content: var(--ophx-figure-prefix) counter(ophx-figure, var(--ophx-figure-number-style, decimal)) ". ";
 }
+.ophx-editor-surface .ophx-glossary-caption-text:has(> br.ProseMirror-trailingBreak:only-child) {
+  display: inline-block;
+}
 .ophx-editor-surface dl > caption::before {
   display: var(--ophx-caption-display, var(--ophx-glossary-display, inline));
   counter-increment: ophx-glossary;

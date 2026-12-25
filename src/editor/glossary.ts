@@ -175,6 +175,14 @@ function field(name: string, tag: string) {
       if (tag === 'dt' || tag === 'dthd') return { width: widthAttribute }
       return {}
     },
+    // Keep the caret inside a real text container after the generated prefix.
+    addNodeView: tag === 'caption' ? () => ({ view }) => {
+      const doc = view.dom.ownerDocument
+      const dom = doc.createElement('caption')
+      const contentDOM = dom.appendChild(doc.createElement('span'))
+      contentDOM.className = 'ophx-glossary-caption-text'
+      return { dom, contentDOM }
+    } : undefined,
     parseHTML: () => [{ tag: tag === 'caption' ? 'ophx-dl-caption' : tag, context: 'ophxGlossary/' }],
     renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
   })
