@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.5 (2026-12-25)
+
+### Added
+
+- Give glossaries their own caption labels and numbering settings. Choose decimal, Roman or no numbering independently of tables and figures.
+- List captioned glossaries separately in the sidebar and document contents. Refresh existing contents to generate the new list.
+
+### Changed
+
+- Glossaries no longer increment table numbers. Documents with a shared counter retain the previous numbering format for glossaries.
+
 ## 0.9.4 (2026-12-24)
 
 ### Changed
