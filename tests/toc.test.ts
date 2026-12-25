@@ -96,7 +96,7 @@ it('inserts a nested outline after the current block and undoes generated ids wi
   expect(editor.getHTML()).toBe(generated)
 })
 
-it('includes captioned glossaries in the table list in document order', async () => {
+it('excludes captioned glossaries from the table list in document order', async () => {
   create(`<p>Intro</p>
     <table id="data"><caption>Данные</caption><tr><td>A</td></tr></table>
     <figure><figcaption>Схема <em>сети</em></figcaption><img src="https://example.org/diagram.png"></figure>
@@ -112,14 +112,17 @@ it('includes captioned glossaries in the table list in document order', async ()
   const { html } = await importOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const toc = doc.querySelector('section[data-type="toc"]')!
-  expect(Array.from(toc.querySelectorAll('h3'), h => h.textContent)).toEqual(['Перечень таблиц', 'Перечень рисунков'])
+  expect(Array.from(toc.querySelectorAll('h3'), h => h.textContent)).toEqual(['Перечень таблиц', 'Перечень рисунков', 'Перечень глоссариев'])
   const tables = Array.from(toc.querySelectorAll<HTMLAnchorElement>('ul[data-type="list-of-tables"] a'))
   const figures = Array.from(toc.querySelectorAll<HTMLAnchorElement>('ul[data-type="list-of-figures"] a'))
-  expect(tables.map(a => a.textContent)).toEqual(['Данные', 'Термины', 'Итоги'])
+  const glossaries = Array.from(toc.querySelectorAll<HTMLAnchorElement>('ul[data-type="list-of-glossaries"] a'))
+  expect(glossaries.map(a => a.textContent)).toEqual(['Термины'])
+  expect(doc.querySelector(glossaries[0].hash)?.localName).toBe('dl')
+  expect(tables.map(a => a.textContent)).toEqual(['Данные', 'Итоги'])
   expect(tables[0].hash).toBe('#data')
   expect(figures.map(a => a.textContent)).toEqual(['Схема сети', 'Детали'])
   expect([...tables, ...figures].map(a => doc.querySelector(a.hash)?.localName))
-    .toEqual(['table', 'dl', 'table', 'figure', 'figure'])
+    .toEqual(['table', 'table', 'figure', 'figure'])
 })
 
 it('refreshes imported contents in place, retaining titles and link attributes in one undo step', () => {
@@ -297,4 +300,38 @@ it('leaves an editable paragraph after clearing a sole contents title', () => {
   expect(editor.getHTML()).toBe('<p></p>')
   editor.commands.insertContent('Текст')
   expect(editor.getHTML()).toBe('<p>Текст</p>')
+})
+
+it('removes only glossary entries from imported table lists and drops empty groups', async () => {
+  create()
+  const glossary = '<dl id="terms"><caption>Термины</caption><dt>A</dt><dd>B</dd></dl>'
+  const link = '<li><a href="#terms">Термины</a></li>'
+  const mixed = contents.replace('<li><a href="#data">', link + '<li><a href="#data">')
+  await instance.loadOphx(await exportOphx(mixed + glossary + '<p><a href="#terms">Словарь</a></p>'))
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.html).toContain('href="#data"')
+  expect(saved.html).toContain('href="#terms">Словарь')
+  expect(saved.html).not.toContain('href="#terms">Термины')
+  instance.setContent(contents.replace('#data', '#terms') + glossary)
+  expect(instance.getHTML()).not.toContain('list-of-tables')
+  expect(instance.getHTML()).not.toContain('Таблицы')
+  expect(instance.getHTML()).toContain('list-of-figures')
+})
+
+it('refreshes an old outline with one glossary list and follows its links after reload', async () => {
+  const root = create(contents.replace('#data', '#terms') +
+    '<dl id="terms"><caption>Словарь</caption><dt>A</dt><dd>B</dd></dl>' +
+    '<dl><dt>C</dt><dd>D</dd></dl>')
+  const editor = instance.editor
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(0, 0, 1, 18))
+  const refresh = document.querySelector<HTMLButtonElement>('[data-action="toc"]')!
+  refresh.click()
+  refresh.click()
+  await instance.loadOphx(await instance.saveOphx())
+  expect(root.querySelector('[data-type="list-of-tables"]')).toBeNull()
+  const links = root.querySelectorAll<HTMLAnchorElement>('[data-type="list-of-glossaries"] a')
+  expect(links).toHaveLength(1)
+  expect(links[0].textContent).toBe('Словарь')
+  links[0].click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
 })

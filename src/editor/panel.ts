@@ -5,7 +5,7 @@ import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
-import { captionInfo, numberedCaption, updateCaptionSeeds } from './caption-numbering.js'
+import { captionFormat, captionInfo, numberedCaption, updateCaptionSeeds } from './caption-numbering.js'
 import { glossaryEntries, insertGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
@@ -124,7 +124,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   const stylePane = ownerDocument.createElement('div')
   stylePane.className = 'ophx-panel__pane'
   stylePane.dataset.pane = 'style'
-  function numberingSelect(name: 'headingNumbering' | 'captionStyle' | 'figureStyle', title: string) {
+  function numberingSelect(name: 'headingNumbering' | 'captionStyle' | 'figureStyle' | 'glossaryStyle', title: string) {
     const label = ownerDocument.createElement('label')
     label.textContent = title
     const field = ownerDocument.createElement('span')
@@ -160,12 +160,14 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   const headingSelect = numberingSelect('headingNumbering', locale.toolbar.headingNumbering!)
   const captionSelect = numberingSelect('captionStyle', locale.toolbar.numbering!)
   const figureSelect = numberingSelect('figureStyle', locale.toolbar.figureNumbering!)
+  const glossarySelect = numberingSelect('glossaryStyle', locale.toolbar.glossaryNumbering!)
   function syncStyle() {
     const { attrs } = editor.state.doc
     headingSelect.value = headingFormat(attrs.headingNumbering)
     captionSelect.value = attrs.captionStyle?.slice(3) ?? ''
     figureSelect.value = attrs.figureStyle?.slice(3) ?? ''
-    figureSelect.disabled = captionSelect.disabled = !canEditStructure(editor)
+    glossarySelect.value = attrs.glossaryStyle?.slice(3) ?? ''
+    glossarySelect.disabled = figureSelect.disabled = captionSelect.disabled = !canEditStructure(editor)
     headingSelect.disabled = captionSelect.disabled || !attrs.stylesheet
   }
   syncStyle()
@@ -243,7 +245,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   type CaptionItem = { pos: number; text: string }
   const closedLists = new Set<string>()
 
-  type OutlineCaption = 'table' | 'figure'
+  type OutlineCaption = 'table' | 'figure' | 'glossary'
   function captionList(kind: OutlineCaption, items: CaptionItem[]) {
     const group = ownerDocument.createElement('details')
     group.className = 'ophx-panel__captions'
@@ -255,7 +257,8 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       else closedLists.add(kind)
     }
     const summary = ownerDocument.createElement('summary')
-    summary.textContent = kind === 'table' ? locale.toolbar.linkTables! : locale.toolbar.linkFigures!
+    summary.textContent = kind === 'glossary' ? locale.toolbar.linkGlossaries!
+      : kind === 'table' ? locale.toolbar.linkTables! : locale.toolbar.linkFigures!
     group.append(summary)
     for (const item of items) {
       const button = ownerDocument.createElement('button')
@@ -277,14 +280,14 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     outlineTargets.length = 0
     const items: HeadingItem[] = []
     const parents: HeadingItem[] = []
-    const captions: Record<OutlineCaption, CaptionItem[]> = { table: [], figure: [] }
-    const counts = { table: 0, figure: 0 }
+    const captions: Record<OutlineCaption, CaptionItem[]> = { table: [], figure: [], glossary: [] }
+    const counts = { table: 0, figure: 0, glossary: 0 }
     const fallback = editor.view.dom.lang === 'ru' ? 'ru-decimal' : 'en-decimal'
     doc.descendants((node, pos) => {
       const caption = captionInfo(node)
       if (caption) {
         const { kind, title } = caption
-        const style = kind === 'figure' ? doc.attrs.figureStyle : doc.attrs.captionStyle
+        const style = captionFormat(doc, kind)
         const { includeToc, autonumbers } = sectionSettings(doc.resolve(pos))
         const numbered = autonumbers ?? !!style
         // Excluding an item from the outline doesn't change its number on the page.
@@ -310,7 +313,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     })
     structurePane.replaceChildren()
     if (items.length) structurePane.append(headingList(items))
-    for (const kind of ['table', 'figure'] as const) {
+    for (const kind of ['table', 'figure', 'glossary'] as const) {
       if (captions[kind].length) structurePane.append(captionList(kind, captions[kind]))
     }
     if (!structurePane.childElementCount) {

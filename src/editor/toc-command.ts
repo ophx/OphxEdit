@@ -44,6 +44,8 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
   const root: Entry[] = []
   const tables: Entry[] = []
   const figures: Entry[] = []
+  const glossaries: Entry[] = []
+  const lists = { table: tables, figure: figures, glossary: glossaries }
   const stack: Entry[] = []
   let serial = 1
   doc.descendants((node, pos) => {
@@ -64,8 +66,7 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
     const link = schema.nodes.ophxTocLink.createChecked(links.get(href)?.attrs ?? { href }, schema.text(label))
     const entry: Entry = { level, link, children: [] }
     if (caption) {
-      const entries = caption.kind === 'table' ? tables : figures
-      entries.push(entry)
+      lists[caption.kind].push(entry)
       return
     }
     while (stack.length && stack[stack.length - 1].level >= level) stack.pop()
@@ -85,6 +86,7 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
     { type: 'table-of-contents', title: locale.panel.contents, entries: root },
     { type: 'list-of-tables', title: locale.toolbar.tocTables ?? 'List of tables', entries: tables },
     { type: 'list-of-figures', title: locale.toolbar.tocFigures ?? 'List of figures', entries: figures },
+    { type: 'list-of-glossaries', title: locale.toolbar.tocGlossaries ?? 'List of glossaries', entries: glossaries },
   ]
   const first = current?.firstChild
   const hasTitle = first?.type === schema.nodes.heading && first.attrs.level === 2

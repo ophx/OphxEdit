@@ -1,3 +1,4 @@
+import { anchorId } from './link-caption.js'
 import { Plugin, type EditorState } from '@tiptap/pm/state'
 import { Node } from '@tiptap/core'
 import type { Node as ModelNode } from '@tiptap/pm/model'
@@ -9,16 +10,19 @@ export function isTocSection(node: ModelNode) {
 // Keep the first outline. Unwrap extra sections without discarding notes
 // or other author content between their generated headings and lists.
 export function normalizeContents(state: EditorState) {
-  let found = false
+  let first: number | undefined
+  const glossaryIds = new Set<string>()
   const duplicates: number[] = []
   state.doc.descendants((node, pos) => {
     if (isTocSection(node)) {
-      if (found) duplicates.push(pos)
-      found = true
+      if (first === undefined) first = pos
+      else duplicates.push(pos)
+    } else if (node.type.name === 'ophxGlossary' && node.attrs.id) {
+      glossaryIds.add(node.attrs.id)
     }
     return !node.isTextblock && node.type.name !== 'ophxTocList'
   })
-  if (!duplicates.length) return null
+  if (first === undefined || (!duplicates.length && !glossaryIds.size)) return null
   const tr = state.tr
   for (const pos of duplicates.reverse()) {
     const section = tr.doc.nodeAt(pos)!
@@ -33,7 +37,28 @@ export function normalizeContents(state: EditorState) {
     })
     tr.replaceWith(pos, pos + section.nodeSize, keep)
   }
-  return tr
+  // Older editors listed glossaries as tables. Preserve unrelated links and notes.
+  if (glossaryIds.size) {
+    const contentStart = first + 1
+    const section = tr.doc.nodeAt(first)!
+    section.forEach((list, offset, index) => {
+      if (list.type.name !== 'ophxTocList' || list.attrs.dataType !== 'list-of-tables') return
+      const keep = list.content.content.filter(item => {
+        const href = item.firstChild?.attrs.href
+        return item.childCount > 1 || !href?.startsWith('#') || !glossaryIds.has(anchorId(href))
+      })
+      if (keep.length === list.childCount) return
+      const start = tr.mapping.map(contentStart + offset)
+      if (keep.length) {
+        tr.replaceWith(start, start + list.nodeSize, list.type.create(list.attrs, keep))
+      } else {
+        const prev = index > 0 ? section.child(index - 1) : null
+        const titleSize = prev?.type.name === 'heading' && prev.attrs.level === 3 ? prev.nodeSize : 0
+        tr.delete(start - titleSize, start + list.nodeSize)
+      }
+    })
+  }
+  return tr.docChanged ? tr : null
 }
 
 // Ordinary listItem requires a paragraph. OPHX contents use a direct link,
@@ -96,7 +121,7 @@ export const tocNodes = [
     }),
     parseHTML: () => [
       {
-        tag: ':is(nav, section)[data-type="toc"] > ul:is([data-type="table-of-contents"], [data-type="list-of-tables"], [data-type="list-of-figures"])',
+        tag: ':is(nav, section)[data-type="toc"] > ul:is([data-type="table-of-contents"], [data-type="list-of-tables"], [data-type="list-of-figures"],[data-type="list-of-glossaries"])',
         priority: 80,
       },
       { tag: 'ul', context: 'ophxTocItem/', priority: 80 },

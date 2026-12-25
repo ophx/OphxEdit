@@ -125,10 +125,11 @@ it('retains the style in JSON, resets it for plain HTML and uses fallback CSS', 
   expect(select.value).toBe('decimal')
 })
 
-it('uses the automatic table prefix only once for new table and glossary captions', () => {
+it('uses each automatic prefix only once for new table and glossary captions', () => {
   const select = create(table + '<dl><dt>A</dt><dd>B</dd></dl>')
   style(select, 'decimal')
   expect(edit().textContent).toBe('')
+  style(document.querySelector<HTMLSelectElement>('select[name=glossaryStyle]')!, 'decimal')
   const editor = instance.editor
   editor.view.dom.querySelector('dt')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
   document.querySelector<HTMLButtonElement>('[data-command="glossaryCaption"]')!.click()
@@ -183,16 +184,49 @@ it.each(['ctrlKey', 'metaKey'])('limits %s+A to the caption and saves its deleti
 it('numbers glossary captions once and preserves the following table and inline marks', async () => {
   const select = create('<dl><caption>Глоссарий. <strong>Термины</strong></caption><dt>A</dt><dd>B</dd></dl>' +
     table.replace('<tbody>', '<caption>Таблица. Цены</caption><tbody>'))
+  const glossary = document.querySelector<HTMLSelectElement>('select[name=glossaryStyle]')!
   style(select, 'decimal')
+  expect(instance.getHTML()).toContain('Глоссарий. <strong>Термины</strong>')
+  style(glossary, 'decimal')
   expect(instance.getHTML()).toContain('<caption><strong>Термины</strong></caption>')
   expect(instance.getHTML()).toContain('<caption>Цены</caption>')
   style(select, 'upper-roman')
   const file = await instance.saveOphx()
   style(select, '')
+  style(glossary, '')
   expect(instance.getHTML()).toContain('<caption>Глоссарий. <strong>Термины</strong></caption>')
   expect(instance.getHTML()).toContain('<caption>Таблица. Цены</caption>')
   const loaded = await instance.loadOphx(file)
-  expect(loaded.styles[loaded.activeStylesheet!]).toContain('table > caption::before, dl > caption::before { display: var(--ophx-caption-display, inline); counter-increment: ophx-table; content: "Таблица " counter(ophx-table, upper-roman)')
+  expect(loaded.styles[loaded.activeStylesheet!]).toContain('table > caption::before { display: var(--ophx-caption-display, inline); counter-increment: ophx-table; content: "Таблица " counter(ophx-table, upper-roman)')
+  expect(glossary.value).toBe('decimal')
+  expect(loaded.styles[loaded.activeStylesheet!]).toContain('counter-increment: ophx-glossary; content: "Глоссарий " counter(ophx-glossary, decimal)')
   expect(select.value).toBe('upper-roman')
+  style(glossary, '')
+  expect(instance.getHTML()).toContain('Глоссарий. <strong>Термины</strong>')
   expect(document.querySelector<HTMLSelectElement>('select[name="figureStyle"]')!.value).toBe('')
+})
+
+it('migrates shared table numbering and keeps glossary changes independent across undo and reload', async () => {
+  const tableSelect = create()
+  const glossary = document.querySelector<HTMLSelectElement>('select[name=glossaryStyle]')!
+  const css = `
+/* ophx-captions ru-decimal none ru-decimal */
+body { counter-reset: ophx-table ophx-figure; }
+section:is([data-autonumbers="false"], [autonumbers="false"]) { --ophx-caption-display: none; }
+section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { --ophx-caption-display: inline; }
+table > caption::before, dl > caption::before { display: var(--ophx-caption-display, inline); counter-increment: ophx-table; content: "Таблица " counter(ophx-table, decimal) ". "; }
+figure > figcaption::before { display: var(--ophx-caption-display, none); counter-increment: ophx-figure; content: "Рисунок " counter(ophx-figure, decimal) ". "; }
+/* end ophx-captions */
+`
+  instance.setContent('<dl><caption>Термины</caption><dt>A</dt><dd>B</dd></dl>', { styles: { 'old.css': css } })
+  expect(glossary.value).toBe('decimal')
+  style(glossary, 'upper-roman')
+  instance.undo()
+  expect(glossary.value).toBe('decimal')
+  instance.redo()
+  expect(instance.editor.view.dom.dataset.glossaryStyle).toBe('ru-upper-roman')
+  const saved = await instance.loadOphx(await instance.saveOphx())
+  expect(saved.styles['old.css']).not.toContain('table > caption::before, dl > caption::before')
+  expect(glossary.value).toBe('upper-roman')
+  expect(tableSelect.value).toBe('decimal')
 })

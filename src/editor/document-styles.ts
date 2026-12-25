@@ -39,7 +39,7 @@ const size = /^(?:min-|max-)?(?:width|height)$/
 
 // A document may hide outline lists, but must not hide arbitrary editable blocks.
 // Keep specificity unchanged so more specific rules can restore a list.
-const tocList = 'ul:is([data-type="table-of-contents"],[data-type="list-of-tables"],[data-type="list-of-figures"])'
+const tocList = 'ul:is([data-type="table-of-contents"],[data-type="list-of-tables"],[data-type="list-of-figures"],[data-type="list-of-glossaries"])'
 const tocParent = 'section[data-type="toc"]'
 const tocTarget = `:where(${tocParent} > ${tocList},${tocParent} > :is(h2,h3,h4,h5,h6):has(+ ${tocList}))`
 

@@ -54,7 +54,7 @@ it('preserves section-only numbering without enabling document numbering', async
   create(figure + '<section data-autonumbers="true">' + figure + '</section>')
   const file = await instance.saveOphx({ specVersion: '0.4.7' })
   const archive = await importOphx(file)
-  expect(archive.styles[archive.activeStylesheet!]).toContain('--ophx-caption-display: none')
+  expect(archive.styles[archive.activeStylesheet!]).toContain('display: var(--ophx-caption-display, none)')
   await instance.loadOphx(file)
   expect(instance.editor.state.doc.attrs.captionStyle).toBeNull()
   expect(items('figure').map(item => item.textContent)).toEqual(['Схема сети', 'Рисунок 1. Схема сети'])
@@ -90,19 +90,23 @@ it('leaves custom CSS untouched when a numbered section contains no captions', a
 
 const glossary = '<dl><caption>Словарь <em>терминов</em></caption><dt>A</dt><dd>B</dd></dl>'
 
-it('lists glossary captions with tables and keeps terms in their own tab', async () => {
+it('excludes glossary captions from tables and keeps terms in their own tab', async () => {
   const editor = create(table + '<dl><dt>A</dt><dd>B</dd></dl>' + glossary + figure + table)
   style('upper-roman')
   const labels = () => items('table').map(item => item.textContent)
-  expect(labels()).toEqual(['Таблица I. Стоимость услуг', 'Таблица II. Словарь терминов', 'Таблица III. Стоимость услуг'])
+  expect(labels()).toHaveLength(2)
+  style('decimal', 'glossaryStyle')
+  expect(labels()).toEqual(['Таблица I. Стоимость услуг', 'Таблица II. Стоимость услуг'])
   expect(items('figure')[0].textContent).toBe('Схема сети')
   style('upper-roman', 'figureStyle')
   expect(items('figure')[0].textContent).toBe('Рисунок I. Схема сети')
-  expect(items('glossary')).toHaveLength(0)
+  expect(items('glossary').map(item => item.textContent)).toEqual(['Глоссарий 1. Словарь терминов'])
   const file = await instance.saveOphx()
   const restored = await instance.loadOphx(file)
-  expect(items('glossary')).toHaveLength(0)
-  expect(labels()).toEqual(['Таблица I. Стоимость услуг', 'Таблица II. Словарь терминов', 'Таблица III. Стоимость услуг'])
+  expect(items('glossary').map(item => item.textContent)).toEqual(['Глоссарий 1. Словарь терминов'])
+  expect(labels()).toEqual(['Таблица I. Стоимость услуг', 'Таблица II. Стоимость услуг'])
+  items('glossary')[0].click()
+  expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
   panel.querySelector<HTMLButtonElement>('[data-tab="glossary"]')!.click()
   const terms = panel.querySelectorAll<HTMLElement>('[data-pane="glossary"] button strong')
   expect(terms).toHaveLength(2)
@@ -115,11 +119,11 @@ it('lists glossary captions with tables and keeps terms in their own tab', async
 it('applies section numbering and outline flags to glossaries without a global style', async () => {
   create('<section data-autonumbers="true"><section data-include-toc="false">' + glossary +
     '</section>' + glossary + '</section>')
-  expect(items('table').map(item => item.textContent)).toEqual(['Таблица 2. Словарь терминов'])
-  expect(items('glossary')).toHaveLength(0)
+  expect(items('table')).toHaveLength(0)
+  expect(items('glossary').map(item => item.textContent)).toEqual(['Глоссарий 2. Словарь терминов'])
   const saved = await importOphx(await instance.saveOphx())
   expect(saved.styles[saved.activeStylesheet!]).toContain('dl > caption::before')
-  expect(saved.styles[saved.activeStylesheet!]).toContain('--ophx-caption-display: none')
+  expect(saved.styles[saved.activeStylesheet!]).toContain('display: var(--ophx-caption-display, none)')
 })
 
 it('round trips independent table and figure formats and keeps table numbers when figures are disabled', async () => {

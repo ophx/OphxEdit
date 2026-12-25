@@ -508,7 +508,7 @@ Place the cursor or select text and click **Add link**. The caption starts with 
 
 Right-click a cell and choose **Table caption**. The caret moves to the end of the caption above the table. If there is no caption, the editor inserts “Table.”. You can also click the caption text to edit it directly. Changes apply immediately. Enter and Esc return to the table. To remove the caption, clear its text and leave the field. The default style aligns table captions to the right.
 
-In **Style**, choose decimal, Roman or no numbering independently for tables and figures. Both settings default to off. Captioned glossaries share the table counter. Figures with a `figcaption` have their own counter. CSS generates the numbers, so `getHTML()` keeps them separate from caption text. Saving numbering in OPHX requires an active stylesheet.
+In **Style**, choose decimal, Roman or no numbering independently for tables, figures and glossaries. All three default to off. Captioned glossaries have a separate list in the document contents and sidebar. Their terms remain available in the **Glossary** tab. CSS generates the numbers, so `getHTML()` keeps them separate from caption text. Saving numbering in OPHX requires an active stylesheet.
 
 ## Column widths
 

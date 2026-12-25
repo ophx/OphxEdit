@@ -1,7 +1,7 @@
 import { withIconFallback, withoutIconFallback } from './document-styles.js'
 import type { Node } from '@tiptap/pm/model'
 import type { OphxExportOptions } from './ophx-archive.js'
-import { captionInfo, numberedCaption } from './caption-numbering.js'
+import { captionFormat, captionInfo, numberedCaption } from './caption-numbering.js'
 import { headingNumbers } from './heading-numbering.js'
 import { anchorId } from './link-caption.js'
 import { sectionSettings } from './section-attributes.js'
@@ -13,7 +13,7 @@ function tocLabels(doc: Node, lang: string, links: Set<string>) {
 
   const prefixes = new Map<string, string>()
   const headings = headingNumbers(doc)
-  const counts = { table: 0, figure: 0 }
+  const counts = { table: 0, figure: 0, glossary: 0 }
   const fallback = lang === 'ru' ? 'ru-decimal' : 'en-decimal'
   doc.descendants((node, pos) => {
     if (isTocSection(node)) return false
@@ -22,7 +22,7 @@ function tocLabels(doc: Node, lang: string, links: Set<string>) {
     if (id && number) prefixes.set(id, number)
     const caption = captionInfo(node)
     if (!caption) return !node.isTextblock
-    const style = caption.kind === 'figure' ? doc.attrs.figureStyle : doc.attrs.captionStyle
+    const style = captionFormat(doc, caption.kind)
     if (sectionSettings(doc.resolve(pos)).autonumbers ?? !!style) {
       const index = ++counts[caption.kind]
       if (id) prefixes.set(id, numberedCaption(caption.kind, '', index, style || fallback).trimEnd())

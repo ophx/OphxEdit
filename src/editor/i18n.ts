@@ -84,6 +84,7 @@ export interface OphxLocale {
     noNumbers?: string
     headingNumbering?: string
     numbering?: string
+    glossaryNumbering?: string
     figureNumbering?: string
     styleTab?: string
     removeCaption?: string
@@ -144,6 +145,7 @@ export interface OphxLocale {
     tocHeading?: string
     tocTables?: string
     tocFigures?: string
+    tocGlossaries?: string
     toc: string
     untitled: string
   }
@@ -294,7 +296,8 @@ export const ophxEnLocale: OphxLocale = {
     romanNumbers: 'Roman',
     noNumbers: 'No numbering',
     headingNumbering: 'Heading numbering',
-    numbering: 'Table and glossary numbering',
+    numbering: 'Table numbering',
+    glossaryNumbering: 'Glossary numbering',
     figureNumbering: 'Figure numbering',
     styleTab: 'Style',
     removeCaption: 'Remove caption',
@@ -354,6 +357,7 @@ export const ophxEnLocale: OphxLocale = {
     labelTitle: 'Label: {label}',
     tocTables: 'List of tables',
     tocFigures: 'List of figures',
+    tocGlossaries: 'List of glossaries',
     tocHeading: 'Table of contents',
     toc: 'Table of contents',
     untitled: 'Untitled',
@@ -500,7 +504,8 @@ export const ophxRuLocale: OphxLocale = {
     romanNumbers: 'Римские',
     noNumbers: 'Без нумерации',
     headingNumbering: 'Нумерация заголовков',
-    numbering: 'Нумерация таблиц и глоссариев',
+    numbering: 'Нумерация таблиц',
+    glossaryNumbering: 'Нумерация глоссариев',
     figureNumbering: 'Нумерация рисунков',
     styleTab: 'Стиль',
     removeCaption: 'Удалить подпись',
@@ -560,6 +565,7 @@ export const ophxRuLocale: OphxLocale = {
     labelTitle: 'Метка: {label}',
     tocTables: 'Перечень таблиц',
     tocFigures: 'Перечень рисунков',
+    tocGlossaries: 'Перечень глоссариев',
     tocHeading: 'Оглавление',
     toc: 'Содержание документа',
     untitled: 'Без названия',

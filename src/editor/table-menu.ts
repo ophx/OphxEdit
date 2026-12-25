@@ -3,7 +3,7 @@ import { scrollRoots } from './dom-scope.js'
 import type { PasteImages } from './image-paste.js'
 import { editFigureCaption } from './figure-caption.js'
 import { updateContents } from './toc-command.js'
-import { tableCaptionSeed } from './caption-numbering.js'
+import { blockCaptionSeed } from './caption-numbering.js'
 import { glossaryActions, glossaryRow } from './glossary.js'
 import { headingSection } from './section-menu.js'
 import { closeHistory } from '@tiptap/pm/history'
@@ -172,7 +172,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const { table, tableStart } = selectedRect(state)
     const pos = tableStart - 1
     if (table.attrs.caption == null) {
-      const prefix = tableCaptionSeed(state.doc, pos, view.dom.lang)
+      const prefix = blockCaptionSeed(state.doc, pos, view.dom.lang)
       view.dispatch(closeHistory(state.tr).setNodeAttribute(pos, 'caption', prefix))
     }
     const wrapper = view.nodeDOM(pos)
@@ -219,13 +219,13 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       }, checked)
     menu.append(doc.createElement('hr'))
     action('toggleGlossaryRowHeader', t.headerRow, actions.toggleHeader, actions.canToggle, actions.header)
-    action('glossaryCaption', t.tableCaption!, actions.caption)
+    action('glossaryCaption', t.glossaryCaption!, actions.caption)
     submenu(t.insertGroup!,
       action('insertGlossaryRowBefore', t.addRowBefore!, actions.before),
       action('insertGlossaryRowAfter', t.addRow, actions.after))
     submenu(t.deleteGroup!,
       action('deleteGlossaryRow', t.deleteRow, actions.deleteRow, actions.canDelete),
-      action('deleteGlossaryList', t.deleteTable!, actions.deleteList))
+      action('deleteGlossaryList', t.deleteGlossary!, actions.deleteList))
   }
 
   function appendImageActions(selection: NodeSelection) {
