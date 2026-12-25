@@ -1,0 +1,11 @@
+<svg aria-hidden="true" focusable="false" viewBox="0 -0.5 16 16" xmlns="http://www.w3.org/2000/svg">
+  <g fill="#3a3a38">
+    <rect x="6" y="2" width="9" height="1" ry=".5"/>
+    <rect x="6" y="5" width="6" height="1" ry=".5"/>
+    <rect x="6" y="10" width="9" height="1" ry=".5"/>
+    <rect x="6" y="13" width="6" height="1" ry=".5"/>
+  </g>
+  <rect x="1" y="1.4" width="3.6" height="3.6" rx="0.8" fill="#1e8bcd"/>
+  <path d="m1.7 3.2 0.75 0.75 1.45-1.65" stroke="#fff" stroke-width="0.65" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1" y="9.4" width="3.6" height="3.6" rx="0.8" fill="none" stroke="#1e8bcd" stroke-width="1"/>
+</svg>

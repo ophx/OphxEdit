@@ -1,3 +1,4 @@
+import { toolbarIcons } from './toolbar-icons.js'
 import type { Editor } from '@tiptap/core'
 import type { OphxLocale } from './i18n.js'
 import { searchProgress } from './extensions.js'
@@ -103,7 +104,7 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
     button.className = 'ophx-toolbar__button'
     button.title = label
     button.setAttribute('aria-label', label)
-    button.textContent = icon
+    button.innerHTML = icon
     button.onmousedown = event => event.preventDefault()
     button.onclick = action
     bar.append(button)
@@ -115,9 +116,9 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
     }
     search.focus()
   }
-  const prev = control(t.previousMatch!, '↑', () => step(-1))
-  const next = control(t.nextMatch!, '↓', () => step(1))
-  control(t.closeSearch!, '×', closeSearch)
+  const prev = control(t.previousMatch!, toolbarIcons.searchPrev, () => step(-1))
+  const next = control(t.nextMatch!, toolbarIcons.searchNext, () => step(1))
+  control(t.closeSearch!, toolbarIcons.searchClose, closeSearch)
   function update() {
     if (bar.hidden) return
     const { current, total } = searchProgress(editor.state)

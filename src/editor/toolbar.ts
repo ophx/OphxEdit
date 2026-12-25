@@ -1,3 +1,4 @@
+import { toolbarIcons } from './toolbar-icons.js'
 import { editorStylesheetName } from './document-styles.js'
 import { canClearFormatting, clearSelectedFormatting } from './text-formatting.js'
 import { mountTablePicker } from './table-picker.js'
@@ -33,47 +34,29 @@ export interface ToolbarOptions {
 
 function getButtons(locale: OphxLocale): Array<{ action: string; label: string; title: string }> {
   const t = locale.toolbar
-  const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
   return [
-    { action: 'highlight', title: t.highlight!, label: icon('M4 15 15 4l4 4L8 19H4zM3 20h18M11 8l4 4') },
-    { action: 'clearFormatting', title: t.clearFormatting ?? 'Clear formatting',
-      label: icon('M3 20h18M8 20l-4-4a2 2 0 0 1 0-3l8.5-8.5a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L13 20M8 9l8 8') },
-    { action: 'checklist', title: t.checklist!, label: icon('M3 3h6v6H3zM3 15h6v6H3zM4 5l2 2 4-5M13 6h8m-8 12h8') },
-    { action: 'blockquote', title: t.blockquote!, label: icon('M4 3v18M9 7h12M9 16h8') },
-    { action: 'pre', title: t.codeBlock ?? t.technicalText!, label: icon('M3 4h18v16H3zM10 9l-3 3 3 3m4-6 3 3-3 3') },
-    { action: 'glossary', title: locale.panel.glossary, label: icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14') },
-    { action: 'toc', title: t.toc, label: icon('M4 5h16M8 12h12M8 19h12M4 12h.1M4 19h.1') },
-    { action: 'bold', label: t.boldLabel, title: t.bold },
-    { action: 'italic', label: t.italicLabel, title: t.italic },
-    { action: 'underline', label: t.underlineLabel, title: t.underline },
-    { action: 'strike', label: t.strikeLabel, title: t.strike },
-    { action: 'code', label: '&lt;&gt;', title: t.inlineCode ?? 'code' },
-    { action: 'sub', label: 'x₂', title: t.subscript ?? 'sub' },
-    { action: 'sup', label: 'x²', title: t.superscript ?? 'sup' },
-    { action: 'small', label: 'A<sub>a</sub>', title: t.smallText ?? 'small' },
-    {
-      action: 'bullet',
-      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7" cy="6" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="7" cy="18" r="1.3"/><path d="M11 6h8M11 12h8M11 18h8"/></svg>',
-      title: t.bulletList,
-    },
-    {
-      action: 'ordered',
-      label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.8 5.2 4v4.2M3.8 8.2h2.8M3.8 10.8c.2-.5.6-.8 1.2-.8.8 0 1.2.4 1.2 1 0 .4-.3.8-.7 1.2l-1.6 1.5h2.5M3.8 16.2c.2-.5.6-.8 1.2-.8.8 0 1.2.4 1.2.9 0 .5-.4.8-1 .8.7 0 1.1.3 1.1.9 0 .6-.5 1-1.3 1-.6 0-1-.2-1.3-.7"/></svg>',
-      title: t.orderedList,
-    },
-    {
-      action: 'outdent',
-      label: icon('M20 12H4m6-6-6 6 6 6'),
-      title: t.outdent,
-    },
-    {
-      action: 'indent',
-      label: icon('M4 12h16m-6-6 6 6-6 6'),
-      title: t.indent,
-    },
-    { action: 'link', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.9l1.7-1.7"/></svg>', title: t.link },
-    { action: 'image', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>', title: t.image },
-    { action: 'table', label: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>', title: t.table },
+    { action: 'highlight', label: toolbarIcons.highlight, title: t.highlight! },
+    { action: 'clearFormatting', label: toolbarIcons.clearFormatting, title: t.clearFormatting ?? 'Clear formatting' },
+    { action: 'checklist', label: toolbarIcons.checklist, title: t.checklist! },
+    { action: 'blockquote', label: toolbarIcons.blockquote, title: t.blockquote! },
+    { action: 'pre', label: toolbarIcons.pre, title: t.codeBlock ?? t.technicalText! },
+    { action: 'glossary', label: toolbarIcons.glossary, title: locale.panel.glossary },
+    { action: 'toc', label: toolbarIcons.toc, title: t.toc },
+    { action: 'bold', label: toolbarIcons.bold, title: t.bold },
+    { action: 'italic', label: toolbarIcons.italic, title: t.italic },
+    { action: 'underline', label: toolbarIcons.underline, title: t.underline },
+    { action: 'strike', label: toolbarIcons.strike, title: t.strike },
+    { action: 'code', label: toolbarIcons.code, title: t.inlineCode ?? 'code' },
+    { action: 'sub', label: toolbarIcons.sub, title: t.subscript ?? 'sub' },
+    { action: 'sup', label: toolbarIcons.sup, title: t.superscript ?? 'sup' },
+    { action: 'small', label: toolbarIcons.small, title: t.smallText ?? 'small' },
+    { action: 'bullet', label: toolbarIcons.bullet, title: t.bulletList },
+    { action: 'ordered', label: toolbarIcons.ordered, title: t.orderedList },
+    { action: 'outdent', label: toolbarIcons.outdent, title: t.outdent },
+    { action: 'indent', label: toolbarIcons.indent, title: t.indent },
+    { action: 'link', label: toolbarIcons.link, title: t.link },
+    { action: 'image', label: toolbarIcons.image, title: t.image },
+    { action: 'table', label: toolbarIcons.table, title: t.table },
   ]
 }
 

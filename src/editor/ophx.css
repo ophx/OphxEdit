@@ -570,29 +570,13 @@
   font-size: 13px;
   line-height: 1;
 }
-.ophx-toolbar__button[data-action="bold"] { font-weight: 700; }
-.ophx-toolbar__button[data-action="italic"] { font-style: italic; }
-.ophx-toolbar__button[data-action="underline"] { position: relative; padding-bottom: 2px; }
-.ophx-toolbar__button[data-action="underline"]::after {
-  content: "";
-  position: absolute;
-  width: 10px;
-  height: 1px;
-  top: calc(50% + 5px);
-  background: currentColor;
-}
-.ophx-toolbar__button[data-action="strike"] { text-decoration: line-through; }
-.ophx-toolbar__button sub { font-size: 9px; align-self: flex-end; margin-bottom: 5px; }
 .ophx-toolbar__button svg, .ophx-table-menu[data-kind="insert"] svg {
   width: 16px;
   height: 16px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  flex: none;
+  pointer-events: none;
 }
-.ophx-toolbar__more, .ophx-toolbar__find button { font-size: 19px; }
+.ophx-toolbar__more { font-size: 19px; }
 .ophx-toolbar__more { margin-left: auto; }
 .ophx-toolbar__button:hover, .ophx-toolbar__button.is-active {
   background: #eef2fb;
