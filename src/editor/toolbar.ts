@@ -1,3 +1,4 @@
+import { editorStylesheetName } from './document-styles.js'
 import { canClearFormatting, clearSelectedFormatting } from './text-formatting.js'
 import { mountTablePicker } from './table-picker.js'
 import { isParagraphEdit } from './paragraph-edit.js'
@@ -261,16 +262,21 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const stylesheet = ownerDocument.createElement('select')
   stylesheet.className = 'ophx-toolbar__stylesheet'
   stylesheet.setAttribute('aria-label', locale.toolbar.stylesheet ?? 'CSS')
+  const editorStyle = ownerDocument.createElement('option')
+  editorStyle.textContent = locale.toolbar.editorStylesheet ?? 'Editor style'
   const refreshStyles = () => {
     if (!properties) return
     const { styles, activeStylesheet } = properties.read()
     stylesheet.replaceChildren()
+    editorStyle.value = editorStylesheetName(styles ?? {}) ?? 'add-default'
     for (const name of Object.keys(styles ?? {})) {
+      if (name === editorStyle.value) continue
       const option = ownerDocument.createElement('option')
       option.value = name
       option.textContent = name
       stylesheet.append(option)
     }
+    stylesheet.append(editorStyle)
     stylesheet.value = activeStylesheet ?? ''
     stylesheet.title = stylesheet.selectedOptions[0]?.textContent ?? ''
   }
@@ -278,7 +284,10 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     refreshStyles()
     stylesheet.addEventListener('change', () => {
       const activeStylesheet = stylesheet.value
-      if (activeStylesheet && canEditStructure(editor) && activeStylesheet !== properties.read().activeStylesheet) {
+      if (!canEditStructure(editor)) return refreshStyles()
+      if (activeStylesheet === 'add-default') {
+        properties.addDefaultStylesheet()
+      } else if (activeStylesheet && activeStylesheet !== properties.read().activeStylesheet) {
         properties.write({ activeStylesheet })
       }
     })

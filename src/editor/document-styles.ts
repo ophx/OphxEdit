@@ -7,6 +7,10 @@ export function defaultDocumentStyles() {
   return { 'default.css': defaultCss + headingCss }
 }
 
+export function editorStylesheetName(styles: Record<string, string>) {
+  return Object.keys(styles).find(name => /^default\d*\.css$/i.test(name) && styles[name].startsWith(defaultCss))
+}
+
 // A linked stylesheet may predate inline icons. A low-priority layer overrides
 // HTML width/height hints while leaving the author's unlayered rules in control.
 const iconFallback = `
@@ -137,12 +141,12 @@ export function mountDocumentPreview(surface: HTMLElement) {
       }
       // A standalone sheet with its own body typography expects browser defaults
       // for unspecified heading sizes and paragraph spacing, not the editor theme.
-      if (hasBodyFont && !css.startsWith(defaultCss)) {
+      if (hasBodyFont) {
         rules.unshift(
           scope + '{line-height:normal}',
           scope + ' :is(h1,h2,h3,h4,h5,h6){font:revert;color:inherit;letter-spacing:inherit;margin:revert}',
           scope + ' p{margin:revert}',
-          scope + ' :is(ul,ol){padding-inline-start:revert}',
+          scope + ' :is(ul,ol){padding-inline-start:revert;--ophx-marker-gap:0.25em}',
         )
       }
       style.textContent = rules.join('\n')

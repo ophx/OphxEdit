@@ -499,6 +499,15 @@ export class OphxEditor {
     this.refreshStyles()
     documentProperties.set(this.editor, {
       read: () => ({ ...this.archiveDefaults, styles: this.liveStyles }),
+      addDefaultStylesheet: () => {
+        const styles = this.archiveDefaults.styles ?? {}
+        const names = new Set(Object.keys(styles).map(name => name.toLowerCase()))
+        let name = 'default.css'
+        for (let i = 1; names.has(name); i++) name = `default${i}.css`
+        const css = defaultDocumentStyles()['default.css']
+        this.archiveDefaults = { ...this.archiveDefaults, styles: { ...styles, [name]: css } }
+        this.selectStylesheet(name)
+      },
       write: patch => {
         if ('activeStylesheet' in patch) {
           if (patch.activeStylesheet) this.selectStylesheet(patch.activeStylesheet)

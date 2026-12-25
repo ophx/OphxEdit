@@ -33,6 +33,7 @@ export interface OphxLocale {
     redo: string
     style: string
     stylesheet?: string
+    editorStylesheet?: string
     noStyle?: string
     styleSubtitle?: string
     styleParagraph: string
@@ -246,6 +247,7 @@ export const ophxEnLocale: OphxLocale = {
     redo: 'Redo (⌘/Ctrl+Shift+Z)',
     style: 'Text style',
     stylesheet: 'Document stylesheet',
+    editorStylesheet: 'Editor style',
     noStyle: 'No style',
     styleSubtitle: 'Subtitle',
     styleParagraph: 'Text',
@@ -454,6 +456,7 @@ export const ophxRuLocale: OphxLocale = {
     redo: 'Повторить (⌘/Ctrl+Shift+Z)',
     style: 'Стиль текста',
     stylesheet: 'Стиль документа',
+    editorStylesheet: 'Стиль редактора',
     noStyle: 'Без стиля',
     styleSubtitle: 'Подзаголовок',
     styleParagraph: 'Текст',

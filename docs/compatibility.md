@@ -13,6 +13,8 @@ The editor writes glossary captions as the first child of `<dl>` using `<dlcapti
 
 ## Styles and assets
 
+Choose **Editor style** in the **Document stylesheet** menu to add and apply the built-in CSS to the current document. The editor uses `default.css` or the first available numbered name such as `default1.css` or `default2.css`. Selecting **Editor style** again reuses the same file. Existing stylesheets remain in the archive and in the menu.
+
 The editor keeps active and alternative stylesheets and previews fonts, colors, alignment, spacing, dimensions, borders and list markers. CSS variables and selectors are scoped to the document. The preview skips external resources, pseudo-elements, `@media` rules and custom CSS counters from the file. The editor creates and links `default.css` for new documents. It keeps the linked stylesheet on open. If no stylesheet is linked, it uses the existing `default.css` or creates one from the built-in style. Alternative files are preserved. In `editor.saveOphx()`, `activeStylesheet: null` selects `default.css`. To export without a stylesheet link, use `exportOphx()` with `activeStylesheet: null`.
 
 The active stylesheet controls H2–H6 numbering. Without recognized rules, numbers are hidden by default. Choosing a format in the side panel updates only the active file. Switching styles recalculates labels in the document, table of contents and outline.

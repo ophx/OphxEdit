@@ -269,7 +269,7 @@ it('preserves custom rules and exports contents numbers only in the active style
   instance.undo()
   expect(select.value).toBe('roman.css')
   expect(labels()).toEqual(expected)
-  expect(Array.from(select.options, option => option.value)).toEqual(Object.keys(styles))
+  expect(Array.from(select.options, option => option.value)).toEqual([...Object.keys(styles), 'add-default'])
   expect(labels()).toEqual(expected)
   const restored = await instance.loadOphx(await instance.saveOphx())
   expect(restored.styles['plain.css']).toBe(styles['plain.css'])

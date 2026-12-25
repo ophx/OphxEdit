@@ -19,7 +19,7 @@ it('previews archive alternatives and saves the selected style', async () => {
     input.dispatchEvent(new Event('change'))
     const picker = () => document.querySelector<HTMLSelectElement>('#toolbar .ophx-toolbar__stylesheet')!
     let select = picker()
-    await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual(Object.keys(styles)))
+    await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual([...Object.keys(styles), 'add-default']))
     const titleField = () => document.querySelector<HTMLInputElement>('#panel input[name=title]')!
     expect(titleField().value).toBe('Отчёт за год')
     titleField().value = title
@@ -41,7 +41,7 @@ it('previews archive alternatives and saves the selected style', async () => {
       expect(document.querySelector('#document-title')!.textContent).toBe(title)
       select = picker()
       preview = document.querySelector('[data-ophx-preview-style]')!
-      expect(Array.from(select.options, o => o.value)).toEqual(Object.keys(styles))
+      expect(Array.from(select.options, o => o.value)).toEqual([...Object.keys(styles), 'add-default'])
       expect(select.value).toBe(name)
       expect(preview.textContent).toContain(name === 'modern.css' ? 'red' : 'blue')
       document.querySelector<HTMLButtonElement>('#save-document')!.click()
@@ -99,5 +99,39 @@ it('leaves numbering to the selected heading style in all demo contracts', async
         expect(heading.textContent).not.toMatch(/^\s*\d+\./)
       }
     }
+  }
+})
+
+it('adds the built-in stylesheet to an old archive without overwriting existing styles', async () => {
+  document.body.innerHTML = '<div id="bar"></div><div id="editor"></div>'
+  const instance = new OphxEditor({ element: '#editor', toolbar: '#bar', locale: 'ru' })
+  const select = document.querySelector<HTMLSelectElement>('#bar .ophx-toolbar__stylesheet')!
+  const pick = (name: string) => {
+    select.value = name
+    select.dispatchEvent(new Event('change'))
+  }
+  try {
+    const styles = { 'legacy.css': 'p { color: red }', 'default.css': 'p { color: green }', 'default1.css': 'p { color: blue }' }
+    await instance.loadOphx(await exportOphx('<p>Пример</p>', { styles }))
+    expect(select.options[select.length - 1].textContent).toBe('Стиль редактора')
+    pick('add-default')
+    expect(select.selectedOptions[0].textContent).toBe('Стиль редактора')
+    expect(instance.isDirty).toBe(true)
+    pick('legacy.css')
+    pick(select.options[select.length - 1].value)
+    expect(select.value).toBe('default2.css')
+    const file = await instance.saveOphx()
+    const saved = await instance.loadOphx(file)
+    expect(saved.styles).toMatchObject(styles)
+    expect(saved.styles['default2.css']).toContain('dl > dlcaption')
+    expect(Object.keys(saved.styles)).toHaveLength(4)
+    expect(Array.from(select.options, o => o.textContent)).toEqual([...Object.keys(styles), 'Стиль редактора'])
+    expect(select.selectedOptions[0].textContent).toBe('Стиль редактора')
+    expect(select.value).toBe('default2.css')
+    pick('legacy.css')
+    expect(getComputedStyle(document.querySelector('#editor p')!).color).toBe('rgb(255, 0, 0)')
+    expect((await importOphx(await instance.saveOphx())).activeStylesheet).toBe('legacy.css')
+  } finally {
+    instance.destroy()
   }
 })

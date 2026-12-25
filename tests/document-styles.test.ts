@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it } from 'vitest'
-import { mountDocumentPreview } from '../src/editor/document-styles.js'
+import { defaultDocumentStyles, mountDocumentPreview } from '../src/editor/document-styles.js'
 
 function preview() {
   const surface = document.createElement('div')
@@ -115,5 +115,19 @@ it('keeps the first row border off dlcaption when previewing legacy glossary CSS
   expect(read('dlcaption').marginBottom).toBe('4px')
   expect(read('dt').borderTopWidth).toBe('1px')
   expect(read('dd').borderTopWidth).toBe('1px')
+  view.destroy()
+})
+
+it('uses OPHX document typography and compact table cells with the built-in stylesheet', () => {
+  const view = preview()
+  view.surface.querySelector('td')!.innerHTML = '<p>Cell</p>'
+  view.update(defaultDocumentStyles()['default.css'])
+  const read = (selector: string) => getComputedStyle(view.surface.querySelector(selector)!)
+  expect(getComputedStyle(view.surface).lineHeight).toBe('normal')
+  expect(getComputedStyle(view.surface).fontSize).toBe('14px')
+  expect(read('table').borderCollapse).toBe('collapse')
+  expect(read('td').padding).toBe('6px 8px')
+  expect(read('td p').marginBottom).toBe('0px')
+  expect(view.css()).toContain('font:revert')
   view.destroy()
 })

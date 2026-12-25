@@ -6,6 +6,7 @@ import { OPHX_SPEC_VERSION, type OphxExportOptions } from './ophx-archive.js'
 // Metadata belongs to the archive, outside the editable HTML and clipboard.
 export const documentProperties = new WeakMap<Editor, {
   read: () => OphxExportOptions
+  addDefaultStylesheet: () => void
   write: (patch: Pick<OphxExportOptions, 'title' | 'metaXml' | 'styles' | 'activeStylesheet'>) => void
 }>()
 
