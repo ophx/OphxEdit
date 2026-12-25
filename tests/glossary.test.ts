@@ -111,7 +111,7 @@ it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'])('preserves grouped glossary markup
   for (let i = 0; i < 2; i++) {
     const doc = await instance.loadOphx(await instance.saveOphx())
     expect(doc.specVersion).toBe(specVersion)
-    expect(doc.html).toContain('<caption><strong>Terms</strong></caption>')
+    expect(doc.html).toContain('<dlcaption><strong>Terms</strong></dlcaption>')
     const list = editor.view.dom.querySelector('dl#terms')!
     expect(list.getAttribute('width')).toBe('100%')
     expect(list.querySelectorAll('dthd[width="12%"], dt[width="12%"]')).toHaveLength(4)
@@ -210,7 +210,7 @@ it('creates one editable caption and returns to its end after reload', async () 
   editor.commands.insertContent(' Словарь')
   await instance.loadOphx(await instance.saveOphx({ specVersion: '0.4.7' }))
   openRow('dt')('glossaryCaption').click()
-  expect(editor.view.dom.querySelectorAll('dl > caption')).toHaveLength(1)
+  expect(editor.view.dom.querySelectorAll('dl > dlcaption')).toHaveLength(1)
   expect(editor.state.selection.$from.parentOffset).toBe('Глоссарий. Словарь'.length)
 })
 
@@ -308,4 +308,16 @@ it.each([40, 180])('creates a paragraph only on a click above or below a glossar
   expect(root.querySelector('.ProseMirror-gapcursor')).toBeNull()
   editor.commands.insertContent('Text')
   expect(editor.getHTML()).toBe(y === 40 ? '<p>Text</p>' + before : before + '<p>Text</p>')
+})
+
+it('migrates legacy glossary grid styles without changing table captions', async () => {
+  create()
+  const css = `dl > caption { grid-column: 1 / -1; }
+dl:not(:has(> caption))::before { content: ""; grid-row: 1; grid-column: 1; }
+table > caption { text-align: right; }`
+  const html = '<dl><caption>Terms</caption><dt>A</dt><dd>B</dd></dl>'
+  const doc = await importOphx(await exportOphx(html, { styles: { 'old.css': css } }))
+  expect(doc.styles['old.css']).toContain('dl > dlcaption { grid-column: 1 / -1; }')
+  expect(doc.styles['old.css']).not.toContain('grid-row: 1')
+  expect(doc.styles['old.css']).toContain('table > caption { text-align: right; }')
 })

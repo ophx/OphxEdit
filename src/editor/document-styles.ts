@@ -10,7 +10,7 @@ export function defaultDocumentStyles() {
 // HTML width/height hints while leaving the author's unlayered rules in control.
 const iconFallback = `
 @layer ophx-inline-icons {
-  :where(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img:not(figure > img) {
+  :where(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, dlcaption, caption, figcaption) img:not(figure > img) {
     display: inline;
     width: auto;
     height: 1em;

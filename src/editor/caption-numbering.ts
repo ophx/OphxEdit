@@ -166,7 +166,7 @@ function splitRules(table: string | null, figure: string | null, fallback: strin
 body { counter-reset: ophx-table ophx-figure${shared ? '' : ' ophx-glossary'}; }
 section:is([data-autonumbers="false"], [autonumbers="false"]) { --ophx-caption-display: none; }
 section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { --ophx-caption-display: inline; }
-${block('table', table, shared ? 'table > caption::before, dl > caption::before' : 'table > caption::before')}${shared ? '' : '\n' + block('glossary', glossary, 'dl > caption::before')}
+${block('table', table, shared ? 'table > caption::before, dl > caption::before' : 'table > caption::before')}${shared ? '' : '\n' + block('glossary', glossary, 'dl > dlcaption::before')}
 ${block('figure', figure, 'figure > figcaption::before')}
 /* end ophx-captions */
 `
@@ -184,8 +184,10 @@ function managedRules(css: string) {
     const figureStyle = figure === 'none' ? null : figure
     if ((style && !styles.includes(style)) || (figureStyle && !styles.includes(figureStyle))) return
     const current = splitRules(style, figureStyle, fallback, glossaryStyle)
-    const suffix = css.endsWith(current) ? current : current.replace('dl > caption::before', 'dl > caption::before, dl > ophx-dl-caption::before')
-    if (css.endsWith(suffix)) return { style, figureStyle, glossaryStyle: glossaryStyle === undefined ? style : glossaryStyle, suffix }
+    const legacy = current.replace('dl > dlcaption::before', 'dl > caption::before')
+    const suffix = [current, legacy, legacy.replace('dl > caption::before', 'dl > caption::before, dl > ophx-dl-caption::before')]
+      .find(rule => css.endsWith(rule))
+    if (suffix) return { style, figureStyle, glossaryStyle: glossaryStyle === undefined ? style : glossaryStyle, suffix }
     return
   }
   for (const style of styles) {

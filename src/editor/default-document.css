@@ -125,7 +125,7 @@ dl > ddhd {
   text-align: left;
 }
 
-dl > caption {
+dl > dlcaption {
   display: block;
   text-align: right;
   margin-bottom: 4px;
@@ -198,7 +198,7 @@ figure {
 }
 
 body :is(img, video) { max-width: 100%; height: auto; }
-body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, caption, figcaption) img:not(figure > img) {
+body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, dlcaption, caption, figcaption) img:not(figure > img) {
   width: auto;
   height: 1em;
   object-fit: contain;

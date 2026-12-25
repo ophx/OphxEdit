@@ -51,7 +51,7 @@ it('resizes against the containing block, retaining both widths after OPHX reloa
   const loaded = instance.editor.view.dom.querySelector<HTMLElement>('dl#terms')!
   expect(loaded.style.width).toBe('60%')
   expect(loaded.style.getPropertyValue('--ophx-term-width')).toBe('25%')
-  expect(loaded.querySelector('caption')?.textContent).toBe('Terms')
+  expect(loaded.querySelector('dlcaption')?.textContent).toBe('Terms')
 })
 
 it('clamps both boundaries and cancels previews on Escape and mode changes', () => {

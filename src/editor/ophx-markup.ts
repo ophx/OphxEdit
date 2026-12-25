@@ -16,7 +16,7 @@ const SUPPORTED_TAGS: ReadonlySet<string> = new Set([
   // Block
   'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre',
   'hr', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'colgroup', 'col',
-  'dl', 'dt', 'dd', 'dthd', 'ddhd', 'figure', 'figcaption', 'section', 'hgroup', 'div',
+  'dl', 'dlcaption', 'dt', 'dd', 'dthd', 'ddhd', 'figure', 'figcaption', 'section', 'hgroup', 'div',
   // Media
   'video', 'source', 'img', 'input',
   // Inline
@@ -110,12 +110,12 @@ function checkElement(element: Element, path: string, problems: string[]): void 
 
   if (tag === 'dl') {
     const tags = Array.from(element.children, child => child.localName)
-    if (!/^(caption )?((dthd ddhd )?dt dd )+$/.test(tags.join(' ') + ' ') ||
+    if (!/^(dlcaption )?((dthd ddhd )?dt dd )+$/.test(tags.join(' ') + ' ') ||
         Array.from(element.childNodes).some(node => node.nodeType === 3 && node.textContent?.trim())) {
       problems.push(`ожидаются пары <dt> и <dd> (${currentPath})`)
     }
   }
-  if ((['dt', 'dd', 'dthd', 'ddhd'].includes(tag) || (tag === 'caption' && element.parentElement?.localName === 'dl')) && (element.parentElement?.localName !== 'dl' ||
+  if (['dlcaption', 'dt', 'dd', 'dthd', 'ddhd'].includes(tag) && (element.parentElement?.localName !== 'dl' ||
       element.querySelector('p, div, section, table, dl, ul, ol, figure, pre, blockquote, h1, h2, h3, h4, h5, h6'))) {
     problems.push(`ожидается строчное содержимое внутри <dl> (${currentPath})`)
   }

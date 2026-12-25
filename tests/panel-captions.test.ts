@@ -112,7 +112,7 @@ it('excludes glossary captions from tables and keeps terms in their own tab', as
   expect(terms).toHaveLength(2)
   terms[1].click()
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxTerm')
-  expect(restored.styles[restored.activeStylesheet!]).toContain('dl > caption::before')
+  expect(restored.styles[restored.activeStylesheet!]).toContain('dl > dlcaption::before')
   expect((await importOphx(await instance.saveOphx())).styles).toEqual(restored.styles)
 })
 
@@ -122,7 +122,7 @@ it('applies section numbering and outline flags to glossaries without a global s
   expect(items('table')).toHaveLength(0)
   expect(items('glossary').map(item => item.textContent)).toEqual(['Глоссарий 2. Словарь терминов'])
   const saved = await importOphx(await instance.saveOphx())
-  expect(saved.styles[saved.activeStylesheet!]).toContain('dl > caption::before')
+  expect(saved.styles[saved.activeStylesheet!]).toContain('dl > dlcaption::before')
   expect(saved.styles[saved.activeStylesheet!]).toContain('display: var(--ophx-caption-display, none)')
 })
 

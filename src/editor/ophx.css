@@ -990,7 +990,7 @@
 .ophx-editor-surface :not(pre) > code { background: #edf1f5; padding: .08em .25em; border-radius: 3px; }
 .ophx-editor-surface abbr[title] { text-decoration: underline dotted; text-underline-offset: .18em; cursor: help; }
 .ophx-editor-surface table > caption { text-align: right; margin-bottom: 4px; }
-.ophx-editor-surface dl > caption {
+.ophx-editor-surface dl > dlcaption {
   padding: .5em 0;
   color: inherit;
   font-weight: 600;
@@ -1195,7 +1195,7 @@
 .ophx-editor-surface .ophx-glossary-caption-text:has(> br.ProseMirror-trailingBreak:only-child) {
   display: inline-block;
 }
-.ophx-editor-surface dl > caption::before {
+.ophx-editor-surface dl > dlcaption::before {
   display: var(--ophx-caption-display, var(--ophx-glossary-display, inline));
   counter-increment: ophx-glossary;
   content: var(--ophx-glossary-prefix) counter(ophx-glossary, var(--ophx-glossary-number-style, decimal)) ". ";
@@ -1265,7 +1265,7 @@
     font: 12px/1.5 system-ui, sans-serif;
   }
 }
-.ophx-editor-surface dl > caption { display: block; grid-column: 1 / -1; }
+.ophx-editor-surface dl > dlcaption { display: block; grid-column: 1 / -1; }
 /* Each cell draws its top and right edges. Close the grid without framing the caption. */
 .ophx-editor-surface dl > :is(dt, dd, dthd, ddhd) {
   margin: 0;

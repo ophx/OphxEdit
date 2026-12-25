@@ -12,7 +12,7 @@ import { normalizeContents, tocNodes } from './toc.js'
 import { EditorState, type Transaction } from '@tiptap/pm/state'
 import { Schema } from '@tiptap/pm/model'
 import { closeHistory, history } from '@tiptap/pm/history'
-import { parseOphxHtml, protectGlossaryCaptions, withBrowserGlossaries } from './glossary-markup.js'
+import { upgradeGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryFields, glossaryList } from './glossary.js'
@@ -169,7 +169,7 @@ function releaseHistoryCache() {
 function prepareContent(html: string) {
   // Tiptap removes standalone LF whitespace nodes before parsing. Use CR
   // references for the initial run, which ProseMirror normalizes back to LF.
-  return protectGlossaryCaptions(html)
+  return upgradeGlossaryCaptions(html)
     .replace(/(<pre\s*>(?:<code\b[^>]*>)?)([\r\n]+)/gi,
       (_, tag, lines: string) => tag + lines.replace(/\r\n?|\n/g, '&#13;'))
     // Close the group before a following body paragraph can be parsed as a subtitle.
@@ -498,15 +498,7 @@ export class OphxEditor {
     this.preview = mountDocumentPreview(this.editor.view.dom)
     this.refreshStyles()
     documentProperties.set(this.editor, {
-      read: () => {
-        const name = this.archiveDefaults.activeStylesheet
-        let styles = this.liveStyles
-        if (name && styles?.[name] && this.editor.view.dom.querySelector('dl > caption')) {
-          const doc = parseOphxHtml(this.getHTML())
-          styles = { ...styles, [name]: withBrowserGlossaries(doc, styles[name]) }
-        }
-        return { ...this.archiveDefaults, styles }
-      },
+      read: () => ({ ...this.archiveDefaults, styles: this.liveStyles }),
       write: patch => {
         if ('activeStylesheet' in patch) {
           if (patch.activeStylesheet) this.selectStylesheet(patch.activeStylesheet)

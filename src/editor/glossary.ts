@@ -171,19 +171,19 @@ function field(name: string, tag: string) {
     content: 'inline*',
     isolating: true,
     addAttributes() {
-      if (tag === 'caption') return { captionSeed: { default: null, rendered: false, parseHTML: () => null } }
+      if (tag === 'dlcaption') return { captionSeed: { default: null, rendered: false, parseHTML: () => null } }
       if (tag === 'dt' || tag === 'dthd') return { width: widthAttribute }
       return {}
     },
     // Keep the caret inside a real text container after the generated prefix.
-    addNodeView: tag === 'caption' ? () => ({ view }) => {
+    addNodeView: tag === 'dlcaption' ? () => ({ view }) => {
       const doc = view.dom.ownerDocument
-      const dom = doc.createElement('caption')
+      const dom = doc.createElement('dlcaption')
       const contentDOM = dom.appendChild(doc.createElement('span'))
       contentDOM.className = 'ophx-glossary-caption-text'
       return { dom, contentDOM }
     } : undefined,
-    parseHTML: () => [{ tag: tag === 'caption' ? 'ophx-dl-caption' : tag, context: 'ophxGlossary/' }],
+    parseHTML: () => [{ tag, context: 'ophxGlossary/' }],
     renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
   })
 }
@@ -226,7 +226,7 @@ export const glossaryList = Node.create({
 })
 
 export const glossaryFields = [
-  field('ophxGlossaryCaption', 'caption'),
+  field('ophxGlossaryCaption', 'dlcaption'),
   field('ophxTermHeader', 'dthd'),
   field('ophxDefinitionHeader', 'ddhd'),
   field('ophxTerm', 'dt'),
