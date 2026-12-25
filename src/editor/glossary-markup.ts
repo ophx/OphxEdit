@@ -58,11 +58,26 @@ export function withBrowserGlossaries(doc: Document, source: string) {
   return css + start + `/* OPHX хранит текст подписи в <dl><caption>…</caption>.
    Браузер пропускает теги <caption> вне таблицы, но сохраняет их содержимое.
    Поэтому dl::before добавляет только слово «Глоссарий» и номер. */
-${dl} { display: block; text-align: right; white-space: pre-line; }
+${dl} {
+  display: block; text-align: right; white-space: pre-line;
+  position: relative; overflow: clip; border-bottom: 1px solid var(--border, #dce0e3);
+}
 ${dl}::before ${prefix ?? '{ content: none; }'}
 ${dl} > :is(dt, dd, dthd, ddhd) {
   display: inline-block; vertical-align: top; box-sizing: border-box;
   white-space: normal; width: 20%; overflow-wrap: anywhere; min-width: 0;
+  border: 0; border-top: 1px solid var(--border, #dce0e3);
+}
+/* Draw continuous column borders from the first row through the last. */
+${dl} > :nth-child(1 of dt, dthd)::before {
+  content: ""; position: absolute; left: 0; width: 20%; height: 100%;
+  margin-top: -6px; box-sizing: border-box; pointer-events: none;
+  border-inline: 1px solid var(--border, #dce0e3);
+}
+${dl} > :nth-child(1 of dd, ddhd)::before {
+  content: ""; position: absolute; right: 0; height: 100%;
+  margin-top: -6px; pointer-events: none;
+  border-right: 1px solid var(--border, #dce0e3);
 }
 ${dl} > :is(dd, ddhd) { width: 80%; }
 ` + end
