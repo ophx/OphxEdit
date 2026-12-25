@@ -1,3 +1,4 @@
+import { upgradeGlossaryStyles } from './glossary-markup.js'
 import { headingCss } from './heading-numbering.js'
 import defaultCss from './default-document.css?raw'
 
@@ -115,7 +116,7 @@ export function mountDocumentPreview(surface: HTMLElement) {
       const Sheet = doc.defaultView?.CSSStyleSheet
       if (!css || !Sheet?.prototype.replaceSync) return
       const sheet = new Sheet()
-      sheet.replaceSync(css)
+      sheet.replaceSync(upgradeGlossaryStyles(css))
       const rules: string[] = []
       let hasBodyFont = false
       const target = doc.createElement('span').style

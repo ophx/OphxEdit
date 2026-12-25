@@ -989,12 +989,10 @@
 }
 .ophx-editor-surface :not(pre) > code { background: #edf1f5; padding: .08em .25em; border-radius: 3px; }
 .ophx-editor-surface abbr[title] { text-decoration: underline dotted; text-underline-offset: .18em; cursor: help; }
-.ophx-editor-surface table > caption { text-align: right; margin-bottom: 4px; }
+.ophx-editor-surface table > caption,
 .ophx-editor-surface dl > dlcaption {
-  padding: .5em 0;
-  color: inherit;
-  font-weight: 600;
   text-align: right;
+  margin-bottom: 4px;
 }
 .ophx-caption-text[contenteditable="true"] { cursor: text; outline: none; white-space: pre-wrap; }
 .ophx-caption-text[contenteditable="true"]:empty::before { content: "\200b"; }
@@ -1266,16 +1264,16 @@
   }
 }
 .ophx-editor-surface dl > dlcaption { display: block; grid-column: 1 / -1; }
-/* Each cell draws its top and right edges. Close the grid without framing the caption. */
+/* Match default-document.css so adjacent rows share one separator. */
 .ophx-editor-surface dl > :is(dt, dd, dthd, ddhd) {
   margin: 0;
   padding: 8px 10px;
   border: solid #dfe1e8;
-  border-width: 1px 1px 0 0;
+  border-width: 0 1px 1px 0;
   overflow-wrap: anywhere;
 }
 .ophx-editor-surface dl > :is(dt, dthd) { border-left-width: 1px; }
-.ophx-editor-surface dl > :is(dt, dd):nth-last-child(-n+2) { border-bottom-width: 1px; }
+.ophx-editor-surface dl > :nth-child(-n+2 of dt, dd, dthd, ddhd) { border-top-width: 1px; }
 .ophx-editor-surface dt { font-weight: 600; }
 @media screen {
   .ophx-editor-surface[contenteditable="true"]:not([data-ophx-mode="fill"]) dl > [data-glossary-hint]::before {

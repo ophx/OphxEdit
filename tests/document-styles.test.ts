@@ -100,3 +100,20 @@ it('restores list items after a host reset and respects the document numbering s
   a.update('ol { list-style-type: lower-roman }')
   expect(getComputedStyle(item.parentElement!).listStyleType).toBe('lower-roman')
 })
+
+it('keeps the first row border off dlcaption when previewing legacy glossary CSS', () => {
+  const view = preview()
+  view.surface.innerHTML = '<dl><dlcaption>Terms</dlcaption><dt>A</dt><dd>B</dd></dl>'
+  view.update(`
+    dl > caption { margin-bottom: 4px; }
+    dl > *:nth-child(1):not(caption),
+    dl > *:nth-child(2),
+    dl > caption + * + * { border-top: 1px solid red; }
+  `)
+  const read = (tag: string) => getComputedStyle(view.surface.querySelector(tag)!)
+  expect(read('dlcaption').borderTopWidth).not.toBe('1px')
+  expect(read('dlcaption').marginBottom).toBe('4px')
+  expect(read('dt').borderTopWidth).toBe('1px')
+  expect(read('dd').borderTopWidth).toBe('1px')
+  view.destroy()
+})
