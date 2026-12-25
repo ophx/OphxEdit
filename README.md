@@ -548,7 +548,9 @@ The toolbar supports inline code, subscript, superscript, small print and block 
 
 ## The `.ophx` format
 
-The editor reads and writes OPHX [0.2.0](https://ophx.org/spec/0.2.0/index.html), [0.3.0](https://ophx.org/spec/0.3.0/index.html), [0.4.6](https://ophx.org/spec/0.4.6/index.html), [0.4.7](https://ophx.org/spec/0.4.7/index.html) archives for supported markup. After `loadOphx()`, `saveOphx()` preserves the archive version. New documents default to 0.4.7. To select a version, use `await editor.saveOphx({ specVersion: "0.3.0" })`. Versions 0.3.0 and 0.4.7 require `meta.xml`. When no properties are provided, export creates it with an empty `<metadata/>` element.
+OPHX reference versions include [0.2.0](https://ophx.org/spec/0.2.0/index.html), [0.3.0](https://ophx.org/spec/0.3.0/index.html), [0.4.6](https://ophx.org/spec/0.4.6/index.html), [0.4.7](https://ophx.org/spec/0.4.7/index.html).
+
+The editor accepts OPHX versions up to and including 0.4.7 in `X.Y.Z` format when the archive structure and markup are supported. It preserves intermediate versions such as 0.3.1 without guaranteeing support for every version-specific feature. After `loadOphx()`, `saveOphx()` preserves the archive version. New documents default to 0.4.7. To select a version, use `await editor.saveOphx({ specVersion: "0.3.0" })`. Versions 0.3.0 and 0.4.7 require `meta.xml`. When no properties are provided, export creates it with an empty `<metadata/>` element.
 
 `.ophx` is a plain ZIP archive with a different extension. Rename `document.ophx` to `document.zip` and open it with any archiver:
 
@@ -604,7 +606,7 @@ An OPHX 0.2.0 document may contain several `.css` files, but `document.html` lin
 - omitted — the first stylesheet is linked (backward-compatible fallback).
 - an `activeStylesheet` that is not among `styles` throws.
 
-The editor creates and links `default.css` for new documents. It keeps the linked stylesheet on open. If no stylesheet is linked, it uses the existing `default.css` or creates one from the built-in style. Alternative files are preserved. In `editor.saveOphx()`, `activeStylesheet: null` selects `default.css`. To export without a stylesheet link, use `exportOphx()` with `activeStylesheet: null`. Direct `exportOphx()` generates the fallback for 0.3.0, 0.4.6 and 0.4.7. For 0.2.0, `styles: {}` still exports an archive without CSS.
+The editor creates and links `default.css` for new documents. It keeps the linked stylesheet on open. If no stylesheet is linked, it uses the existing `default.css` or creates one from the built-in style. Alternative files are preserved. In `editor.saveOphx()`, `activeStylesheet: null` selects `default.css`. To export without a stylesheet link, use `exportOphx()` with `activeStylesheet: null`. Direct `exportOphx()` generates the fallback from 0.3.0 onward. For earlier versions, `styles: {}` still exports an archive without CSS.
 
 Media keeps its original names and bytes across `loadOphx()` → `saveOphx()`: importing then re-exporting does not rename `image-1.png` into `image-2.png` and does not duplicate entries. Missing local resources throw. Local video and posters use temporary browser URLs in the editor. They are released when the document is replaced or the editor is destroyed. Playback depends on browser codec support. Archive references use the original filenames. Pass decoded ZIP names as asset keys. OPHX 0.4.7 export requires a direct video src and adds controls. Direct data: and blob: video references cannot be exported.
 

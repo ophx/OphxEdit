@@ -64,9 +64,17 @@ describe('importOphx (OPHX 0.2.0)', () => {
     await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/document\.html/)
   })
 
-  it('rejects a document version newer than the editor', async () => {
-    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.4.1"/>' })
-    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/не соответствует/)
+  it.each(['0.1.0', '0.2.5', '0.3.1', '0.4.1', '0.4.5'])('preserves earlier version %s on import and export', async version => {
+    const zip = await ophx20({ manifest: `<ophx version="${version}"/>` })
+    const doc = await importOphx(zip)
+    expect(doc.specVersion).toBe(version)
+    expect((await importOphx(await exportOphx(doc.html, doc))).specVersion).toBe(version)
+  })
+
+  it.each(['0.4.10', '0.10.0', '0.2', '0.2.1beta', '0.3.1.2', '0.04.1'])('rejects future or malformed version %s', async version => {
+    const zip = await ophx20({ manifest: `<ophx version="${version}"/>` })
+    await expect(importOphx(zip)).rejects.toThrow(/верс/i)
+    await expect(exportOphx('<p>Text</p>', { specVersion: version })).rejects.toThrow(/верс/i)
   })
 
   it('rejects a future minor version', async () => {
@@ -77,16 +85,6 @@ describe('importOphx (OPHX 0.2.0)', () => {
   it('rejects a future major version', async () => {
     const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="1.0.0"/>' })
     await expect(importOphx(toOphxFile(zip, 'a.ophx'))).rejects.toThrow(/не соответствует/)
-  })
-
-  it('accepts the same minor with a later patch', async () => {
-    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.2.5"/>' })
-    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION_020 })
-  })
-
-  it('accepts an earlier minor of the same major', async () => {
-    const zip = await ophx20({ manifest: '<?xml version="1.0" encoding="UTF-8"?>\n<ophx version="0.1.0"/>' })
-    await expect(importOphx(toOphxFile(zip, 'a.ophx'))).resolves.toMatchObject({ specVersion: OPHX_SPEC_VERSION_020 })
   })
 
   it('rejects a corrupted ophx.xml', async () => {

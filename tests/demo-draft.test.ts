@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'])('restores a %s draft before exporting it again', async specVersion => {
+it.each(['0.2.0', '0.3.0', '0.3.1', '0.3.12', '0.4.1', '0.4.6', '0.4.7'])('restores a %s draft before exporting it again', async specVersion => {
   const metaXml = specVersion === '0.2.0' ? undefined :
     '<metadata><!--keep--><meta property="author">Автор</meta><custom/></metadata>'
   const assets = { 'logo.png': new Uint8Array([137, 80, 78, 71, 0, 255]), 'clip.mp4': new Uint8Array([0, 12, 233]) }

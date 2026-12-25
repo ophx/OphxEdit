@@ -14,7 +14,17 @@ export const OPHX_SPEC_VERSION_047 = '0.4.7'
 /** Default version for new archives. */
 export const OPHX_SPEC_VERSION = OPHX_SPEC_VERSION_047
 
-const supportedVersions = new Set([OPHX_SPEC_VERSION_020, OPHX_SPEC_VERSION_030, OPHX_SPEC_VERSION_046, OPHX_SPEC_VERSION_047])
+const versionPattern = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
+
+function compareVersions(version: string, limit: string) {
+  const [major, minor, patch] = version.split('.').map(Number)
+  const [maxMajor, maxMinor, maxPatch] = limit.split('.').map(Number)
+  return major - maxMajor || minor - maxMinor || patch - maxPatch
+}
+
+export function isSupportedVersion(version: unknown): version is string {
+  return typeof version === 'string' && versionPattern.test(version) && compareVersions(version, OPHX_SPEC_VERSION) <= 0
+}
 
 /** Read properties without rewriting unknown XML elements or losing repeated keys. */
 export function readOphxMetadata(xml: string) {
@@ -124,10 +134,11 @@ function omitBlankParagraphs(body: HTMLElement) {
 /** Creates a versioned archive, defaulting to 0.4.7. */
 export async function exportOphx(html: string, options: OphxExportOptions = {}): Promise<Blob> {
   const version = options.specVersion ?? OPHX_SPEC_VERSION
-  if (!supportedVersions.has(version)) {
+  if (!isSupportedVersion(version)) {
     throw new Error(`OPHX: неподдерживаемая версия экспорта «${version}»`)
   }
-  const metaXml = options.metaXml ?? (version !== OPHX_SPEC_VERSION_020 ? '<metadata/>' : undefined)
+  const legacy = compareVersions(version, OPHX_SPEC_VERSION_030) < 0
+  const metaXml = options.metaXml ?? (!legacy ? '<metadata/>' : undefined)
   if (metaXml !== undefined) readOphxMetadata(metaXml)
   const document = parseOphxHtml(html)
   // Accept legacy HTML passed directly to the archive writer.
@@ -142,7 +153,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
     throw new Error('OPHX: bodyContentEditable="true" не поддерживается — contenteditable="true" на <body> запрещён')
   }
   validateOphx20BodyEditable(document)
-  checkSectionAttributes(document, version === OPHX_SPEC_VERSION_020 ? 'legacy' : 'modern')
+  checkSectionAttributes(document, legacy ? 'legacy' : 'modern')
   if (version === OPHX_SPEC_VERSION_047) {
     normalizeTableMarkup(document, 'export047')
     validateTextMarkup(document, true)
@@ -252,7 +263,7 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
 
   const styles = normalizeStyles(options.styles ?? {})
   // The desktop editor creates a style only when the archive has no CSS files at all.
-  if (version !== OPHX_SPEC_VERSION_020 && !Object.keys(styles).length) {
+  if (!legacy && !Object.keys(styles).length) {
     Object.assign(styles, defaultDocumentStyles())
   }
   const activeStylesheet = resolveActiveStylesheet(options.activeStylesheet, Object.keys(styles))
@@ -515,18 +526,11 @@ function parseManifestVersion(xml: string): string {
   if (version === OPHX_SPEC_VERSION_047 && (root.childElementCount || root.textContent?.trim())) {
     throw new Error('OPHX 0.4.7: элемент ophx в ophx.xml должен быть пустым')
   }
-  if (supportedVersions.has(version)) return version
-  const match = /^(\d+)\.(\d+)/.exec(version)
-  if (!match) throw new Error(`OPHX: некорректная версия «${version}» в ophx.xml`)
-
-  const major = Number(match[1])
-  const minor = Number(match[2])
-  const [legacyMajor, legacyMinor] = OPHX_SPEC_VERSION_020.split('.').map(Number)
-  // Only the legacy 0.2 reader accepts earlier revisions implicitly.
-  if (major > legacyMajor || minor > legacyMinor) {
-    throw new Error(`Версия документа «${version}» не соответствует версии редактора OPHX Editor ${Array.from(supportedVersions).join(' / ')}`)
+  if (!versionPattern.test(version)) throw new Error(`OPHX: некорректная версия «${version}» в ophx.xml`)
+  if (!isSupportedVersion(version)) {
+    throw new Error(`Версия документа «${version}» не соответствует версии редактора OPHX Editor (до ${OPHX_SPEC_VERSION} включительно)`)
   }
-  return OPHX_SPEC_VERSION_020
+  return version
 }
 
 function preferredFilename(file: Blob, fallback: string): string {

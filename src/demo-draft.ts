@@ -1,3 +1,4 @@
+import { isSupportedVersion } from './editor/ophx-archive.js'
 import type { OphxEditor, OphxSetContentOptions } from './editor/ophx-editor.js'
 
 export const STORAGE_KEY = 'ophx-editor-content'
@@ -85,7 +86,7 @@ export function readDraft(): Draft {
       title: typeof title === 'string' ? title : undefined,
       filename: typeof filename === 'string' && filename.trim() ? filename : undefined,
       templateId: templateId === null || typeof templateId === 'string' ? templateId : undefined,
-      specVersion: [null, '0.2.0', '0.3.0', '0.4.6', '0.4.7'].includes(specVersion) ? specVersion : undefined,
+      specVersion: specVersion === null || isSupportedVersion(specVersion) ? specVersion : undefined,
       metaXml: typeof metaXml === 'string' ? metaXml : undefined,
       bodyContentEditable: ['true', 'false'].includes(bodyContentEditable) ? bodyContentEditable : undefined,
       headingNumbering: ['', 'decimal', 'upper-roman'].includes(headingNumbering) ? headingNumbering : undefined,

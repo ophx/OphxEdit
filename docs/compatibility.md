@@ -1,6 +1,6 @@
 # OPHX compatibility
 
-Editor 0.9.5 reads and writes OPHX 0.2.0, 0.3.0, 0.4.6 and 0.4.7 for the supported markup subset. This guide describes implementation behavior and makes no certification claim.
+The editor accepts OPHX versions up to and including 0.4.7 in `X.Y.Z` format when the archive structure and markup are supported. It preserves intermediate versions such as 0.3.1 without guaranteeing support for every version-specific feature.
 
 The editor writes glossary captions as the first child of `<dl>` using `<dlcaption>`. It converts legacy `<dl><caption>` on input. Tables retain `<caption>`. This extends the published OPHX 0.4.7 vocabulary. Older readers may reject documents containing the new tag.
 
