@@ -352,6 +352,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const goLinkButton = linkPopover.querySelector<HTMLButtonElement>('.ophx-link-popover__go')!
   const removeLinkButton = linkPopover.querySelector<HTMLButtonElement>('.ophx-link-popover__remove')!
   const linkButton = buttons.get('link')!
+  let linkAnchor: 'toolbar' | 'range' = 'toolbar'
+  const linkArrow = linkPopover.querySelector<HTMLElement>('.ophx-link-popover__arrow')!
   let linkRange: { from: number; to: number } | null = null
 
   const showTargets = createLinkTargets(linkPopover.querySelector<HTMLElement>('.ophx-link-targets')!,
@@ -359,7 +361,13 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const positionLinkPopover = () => {
     if (linkPopover.hidden || !linkRange) return
-    if (!positionPopoverAtRange(editor, linkPopover, linkRange)) closeLinkPopover()
+    if (linkAnchor === 'range') {
+      if (!positionPopoverAtRange(editor, linkPopover, linkRange)) closeLinkPopover()
+      return
+    }
+    const rect = layout.anchor(linkButton).getBoundingClientRect()
+    linkPopover.style.left = Math.max(8, Math.min(rect.left, win.innerWidth - linkPopover.offsetWidth - 8)) + 'px'
+    linkPopover.style.top = Math.max(8, Math.min(rect.bottom + 4, win.innerHeight - linkPopover.offsetHeight - 8)) + 'px'
   }
 
   function closeLinkPopover(): void {
@@ -369,9 +377,9 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     for (const root of roots) root.removeEventListener('scroll', positionLinkPopover, true)
   }
 
-  function openLinkPopover(toggle = true): void {
+  function openLinkPopover(anchor: 'toolbar' | 'range' = 'toolbar'): void {
     if (!canEditStructure(editor)) return
-    if (!linkPopover.hidden && toggle) {
+    if (!linkPopover.hidden && anchor === 'toolbar') {
       closeLinkPopover()
       return
     }
@@ -382,6 +390,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     const selection = editor.state.selection
     if (!(selection instanceof TextSelection)) return
 
+    linkAnchor = anchor
+    linkArrow.hidden = anchor === 'toolbar'
     linkRange = { from: selection.from, to: selection.to }
     linkInput.value = editor.getAttributes('link').href as string ?? ''
     linkInput.setCustomValidity('')
@@ -429,7 +439,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       if (!range) return
       event.preventDefault()
       editor.commands.setTextSelection(range)
-      openLinkPopover(false)
+      openLinkPopover('range')
       return
     }
 
@@ -477,7 +487,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     if (event.key === 'Escape') {
       event.preventDefault()
       closeLinkPopover()
-      linkButton.focus()
+      layout.anchor(linkButton).focus()
     }
   })
   const handleLinkOutsideClick = (event: MouseEvent) => {
@@ -738,7 +748,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   insertDialogs.set(editor, {
     table: () => picker.open(true),
     image: () => imageInput.click(),
-    link: () => openLinkPopover(false),
+    link: () => openLinkPopover(),
   })
   editor.on('transaction', handleTransaction)
   editor.view.dom.addEventListener('ophx:editablechange', refresh)

@@ -228,3 +228,20 @@ it('links to captioned glossaries in their own tab and navigates to them after r
   expect(target.scrollIntoView).toHaveBeenCalledOnce()
   expect(editor.state.selection.empty).toBe(true)
 })
+
+it.each(['ctrlKey', 'metaKey'] as const)('anchors link insertion to the toolbar for clicks and %s+K', modifier => {
+  const editor = create('<p>First</p><p>Second</p>')
+  const link = document.querySelector<HTMLButtonElement>('[data-action="link"]')!
+  vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(160, 30, 28, 28))
+  editor.commands.setTextSelection(1)
+  const { form, caption } = open()
+  expect([form.style.left, form.style.top]).toEqual(['160px', '62px'])
+  link.click()
+  editor.commands.setTextSelection({ from: 8, to: 14 })
+  const event = new KeyboardEvent('keydown', { code: 'KeyK', key: 'л', [modifier]: true, bubbles: true, cancelable: true })
+  editor.view.dom.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+  expect(form.hidden).toBe(false)
+  expect(caption.value).toBe('Second')
+  expect([form.style.left, form.style.top]).toEqual(['160px', '62px'])
+})

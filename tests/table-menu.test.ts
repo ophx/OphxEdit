@@ -286,6 +286,20 @@ it('targets the clicked blank paragraph and inserts code without replacing the o
   expect(editor.state.doc.lastChild!.textContent).toBe('After')
 })
 
+it('anchors link insertion from an empty paragraph menu to the toolbar', () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const editor = create({ content: emptyLine, toolbar })
+  const link = toolbar.querySelector<HTMLButtonElement>('[data-action="link"]')!
+  vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(160, 30, 28, 28))
+  vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect(45, 280, 1, 18))
+  expect(openEmptyLine()).toBe(true)
+  button('link').click()
+  const form = document.querySelector<HTMLFormElement>('.ophx-link-popover:not(.ophx-label-popover)')!
+  expect(form.hidden).toBe(false)
+  expect([form.style.left, form.style.top]).toEqual(['160px', '62px'])
+  expect(document.activeElement).toBe(form.querySelector('input'))
+})
+
 it('opens insertion dialogs at the empty line and reuses the configured image picker', () => {
   const toolbar = document.body.appendChild(document.createElement('div'))
   const onInsertImage = vi.fn()

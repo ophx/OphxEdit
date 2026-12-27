@@ -142,8 +142,13 @@ export function mountToolbarLayout(host: HTMLElement, tools: HTMLElement, button
   search.oninput = () => editor.commands.setSearchQuery(search.value)
   function key(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing) return
-    if (!event.shiftKey && !event.altKey && (event.ctrlKey || event.metaKey) &&
-        (event.code === 'KeyF' || event.key.toLowerCase() === 'f')) {
+    const mod = !event.shiftKey && !event.altKey && (event.ctrlKey || event.metaKey)
+    if (mod && (event.code === 'KeyK' || event.key.toLowerCase() === 'k')) {
+      const link = buttons.get('link')!
+      if (link.disabled || event.target === search) return
+      event.preventDefault()
+      if (!event.repeat) link.click()
+    } else if (mod && (event.code === 'KeyF' || event.key.toLowerCase() === 'f')) {
       event.preventDefault()
       openSearch()
     } else if (event.key === 'Escape' && !overflow.hidden) {

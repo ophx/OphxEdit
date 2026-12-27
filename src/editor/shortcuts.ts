@@ -16,6 +16,7 @@ export function editorShortcuts(doc: Document, t: OphxLocale['toolbar']) {
     // Accept older translations that included the cross-platform shortcut.
     shortcuts.set(action, { label: label.replace(/\s*\(⌘\/Ctrl\+[^)]+\)$/, ''), keys, aria })
   }
+  add('link', t.link, 'K')
   add('bold', t.bold, 'B')
   add('italic', t.italic, 'I')
   add('underline', t.underline, 'U')

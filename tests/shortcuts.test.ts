@@ -32,7 +32,7 @@ it.each(['Win32', 'Linux x86_64'])('shows Control shortcuts in the toolbar and p
   expect(button('italic').title).toBe('Custom (Ctrl+I)')
   expect(button('bullet').title).toContain('Ctrl+Shift+8')
   expect(button('ordered').title).toContain('Ctrl+Shift+7')
-  expect(button('link').hasAttribute('aria-keyshortcuts')).toBe(false)
+  expect(button('link').getAttribute('aria-keyshortcuts')).toBe('Control+K')
   const keys = Array.from(document.querySelectorAll('.ophx-panel__keys kbd'), key => key.textContent)
   expect(keys).toContain('Ctrl+Shift+8')
   expect(keys).toContain('Ctrl+Alt+C')

@@ -528,6 +528,8 @@ Press Enter on the last empty line of a code block, quote or list to return to p
 
 The toolbar stays on one line. Groups that do not fit move into the **…** menu and return when space becomes available.
 
+Press Ctrl+K (⌘K on macOS) or click Link to open the dialog below the Link button. The Link command in the context menu of an empty paragraph opens the same dialog in the same position. On narrow toolbars it opens below More (…). Right-clicking an existing link opens the dialog next to that link.
+
 Press Ctrl+F to open the search popover. It shows the current match and total number of results. Enter jumps to the next match, Shift+Enter to the previous one, and Esc clears the highlights and returns focus to the document. Without the toolbar, the host handles Ctrl+F. On macOS use ⌘ instead of Ctrl.
 
 ## Technical text and inline formatting
