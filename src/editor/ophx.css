@@ -365,8 +365,7 @@
   padding: 0 8px;
   border-bottom: 1px solid #dfe3ec;
 }
-.ophx-toolbar,
-.ophx-panel[data-collapsed="true"] .ophx-panel__header {
+.ophx-toolbar, .ophx-panel__header {
   background: #fff;
 }
 .ophx-toolbar {
@@ -845,7 +844,16 @@
   overflow: hidden;
   flex: none;
   gap: 2px;
-  background: #ffffff;
+}
+.ophx-panel:not([data-collapsed="true"]) .ophx-panel__header {
+  /* Match the gap after the toggle at the opposite edge. */
+  padding-inline-end: 2px;
+}
+.ophx-panel:not([data-collapsed="true"]) .ophx-panel__toggle {
+  margin-inline-end: auto;
+}
+.ophx-panel:not([data-collapsed="true"]) .ophx-panel__tab:last-child {
+  margin-inline-end: auto;
 }
 .ophx-panel[data-collapsed="true"] .ophx-panel__header {
   height: auto;
