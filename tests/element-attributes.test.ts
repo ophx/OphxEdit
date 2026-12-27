@@ -1,4 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
+import { mountAttributes } from '../src/editor/element-attributes.js'
+import { ophxRuLocale } from '../src/editor/i18n.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { importOphx } from '../src/editor/ophx-archive.js'
 
@@ -8,13 +10,14 @@ const content = '<section><h2 id="intro">Intro</h2><p><a href="#intro"><strong>J
 let instance: OphxEditor
 let pane: HTMLElement
 function create(html = content) {
-  const panel = document.body.appendChild(document.createElement('aside'))
+  pane = document.body.appendChild(document.createElement('aside'))
   const element = document.body.appendChild(document.createElement('div'))
-  instance = new OphxEditor({ element, panel, locale: 'ru', content: html, editableStorageKey: null })
+  instance = new OphxEditor({ element, panel: document.body.appendChild(document.createElement('aside')), locale: 'ru', content: html, editableStorageKey: null })
   const editor = instance.editor
   editor.view.setProps({ handleScrollToSelection: () => true })
-  panel.querySelector<HTMLButtonElement>('[data-tab="attributes"]')!.click()
-  pane = panel.querySelector<HTMLElement>('[data-pane="attributes"]')!
+  const attributes = mountAttributes(pane, editor, ophxRuLocale)
+  attributes.render()
+  editor.on('transaction', attributes.render)
   return editor
 }
 

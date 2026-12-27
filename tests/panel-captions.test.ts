@@ -164,3 +164,14 @@ it('keeps the figure label when disabling numbering after reopening an archive',
   style('decimal', 'figureStyle')
   expect(items('figure')[0].textContent).toBe('Рисунок 1. Схема сети')
 })
+
+it('omits the attributes tab and pane in both sidebar states', () => {
+  create('<p>Text</p>')
+  for (const collapsed of ['false', 'true']) {
+    expect(panel.dataset.collapsed).toBe(collapsed)
+    expect(panel.querySelector('[data-tab="attributes"], [data-pane="attributes"]')).toBeNull()
+    expect(Array.from(panel.querySelectorAll<HTMLElement>('[data-tab]'), tab => tab.dataset.tab))
+      .toEqual(['structure', 'props', 'style', 'glossary', 'keys'])
+    panel.querySelector<HTMLButtonElement>('.ophx-panel__toggle')!.click()
+  }
+})

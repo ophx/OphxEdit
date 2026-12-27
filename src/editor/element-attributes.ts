@@ -91,9 +91,7 @@ function renameAnchor(tr: Transaction, target: Target, id: string | null, t: Oph
   return error
 }
 
-export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxLocale) {
-  const doc = pane.ownerDocument
-  const t = locale.panel
+export function mountAttributeHints(editor: Editor, locale: OphxLocale) {
   const groups = fields(locale)
   // Decorations expose the attributes on hover without serializing UI hints to OPHX.
   function buildHints(documentNode: ModelNode) {
@@ -124,7 +122,13 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
     props: { decorations: state => key.getState(state) },
   })
   editor.registerPlugin(hints)
+  return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key) }
+}
 
+export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxLocale) {
+  const doc = pane.ownerDocument
+  const t = locale.panel
+  const groups = fields(locale)
   function createGroup(target: Target, editable: boolean) {
     const { node, pos } = target
     const group = groups[node.type.name]
@@ -227,8 +231,5 @@ export function mountAttributes(pane: HTMLElement, editor: Editor, locale: OphxL
       pane.replaceChildren(empty)
     }
   }
-  return {
-    render,
-    destroy: () => { if (!editor.isDestroyed) editor.unregisterPlugin(key) },
-  }
+  return { render }
 }

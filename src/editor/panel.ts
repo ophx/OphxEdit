@@ -1,9 +1,9 @@
+import { mountAttributeHints } from './element-attributes.js'
 import { isParagraphEdit } from './paragraph-edit.js'
 import { navigateTo } from './navigation.js'
 import { headingFormat, headingNumbers } from './heading-numbering.js'
 import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
-import { mountAttributes } from './element-attributes.js'
 import { mountProperties } from './document-properties.js'
 import { captionFormat, captionInfo, numberedCaption, updateCaptionSeeds } from './caption-numbering.js'
 import { glossaryEntries, insertGlossary } from './glossary.js'
@@ -21,10 +21,9 @@ export interface PanelOptions {
   translations?: DeepPartial<OphxLocale>
 }
 
-type PanelTab = 'attributes' | 'style' | 'structure' | 'props' | 'glossary' | 'keys'
+type PanelTab = 'style' | 'structure' | 'props' | 'glossary' | 'keys'
 
 const ICONS: Record<PanelTab, string> = {
-  attributes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>',
   style: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20 12 4l8 16M7 14h10"/></svg>',
   structure:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/></svg>',
@@ -57,7 +56,6 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   const TABS: { id: PanelTab; title: string; icon: string }[] = [
     { id: 'structure', title: locale.panel.contents, icon: ICONS.structure },
     { id: 'props', title: locale.panel.properties, icon: ICONS.props },
-    { id: 'attributes', title: locale.panel.attributes!, icon: ICONS.attributes },
     { id: 'style', title: locale.toolbar.styleTab!, icon: ICONS.style },
     { id: 'glossary', title: locale.panel.glossary, icon: ICONS.glossary },
     { id: 'keys', title: locale.panel.keys, icon: ICONS.keys },
@@ -173,15 +171,9 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   syncStyle()
   body.append(stylePane)
 
-  const attributesPane = ownerDocument.createElement('div')
-  attributesPane.className = 'ophx-panel__pane'
-  attributesPane.dataset.pane = 'attributes'
-  body.append(attributesPane)
-  const attributes = mountAttributes(attributesPane, editor, locale)
-
+  const unmountHints = mountAttributeHints(editor, locale)
   const panes = new Map<PanelTab, HTMLElement>([
     ['style', stylePane],
-    ['attributes', attributesPane],
     ['structure', structurePane],
     ['props', propsPane],
     ['glossary', glossaryPane],
@@ -447,7 +439,6 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     for (const [id, pane] of panes) pane.hidden = id !== tab
     if (tab === 'structure') renderStructure()
     else if (tab === 'props') renderProps()
-    else if (tab === 'attributes') attributes.render()
     else if (tab === 'glossary') renderGlossary()
   }
 
@@ -491,7 +482,6 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     if (!transaction.docChanged && (activeTab === 'structure' || activeTab === 'props')) return
     if (activeTab === 'structure') renderStructure()
     else if (activeTab === 'props') renderProps()
-    else if (activeTab === 'attributes') attributes.render()
     else if (activeTab === 'glossary') renderGlossary()
   }
   editor.on('transaction', syncStyle)
@@ -502,7 +492,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   return () => {
     resize.destroy()
     delete host.dataset.collapsed
-    attributes.destroy()
+    unmountHints()
     unmountProperties()
     editor.off('transaction', syncStyle)
     editor.off('transaction', refresh)
