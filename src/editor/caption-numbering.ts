@@ -65,8 +65,8 @@ export function captionInfo(node: Node): { kind: CaptionKind; title: string } | 
   return null
 }
 
-export function blockCaptionSeed(doc: Node, pos: number, lang: string) {
-  const kind = doc.nodeAt(pos)?.type.name === 'ophxGlossary' ? 'glossary' : 'table'
+export function glossaryCaptionSeed(doc: Node, pos: number, lang: string) {
+  const kind = 'glossary'
   const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!captionFormat(doc, kind)
   return numbered ? '' : captionLabel(kind, lang + '-') + '.'
 }
@@ -78,53 +78,34 @@ export function updateCaptionSeeds(tr: Transaction) {
   doc.descendants((node, pos) => {
     const glossary = node.type.name === 'ophxGlossaryCaption'
     const figure = node.type.name === 'ophxFigcaption'
-    if (!figure && !glossary && (node.type.name !== 'table' || node.attrs.caption == null)) return
+    if (!figure && !glossary) return
     const at = tr.mapping.map(pos)
-    const { caption, captionContent, captionSeed } = node.attrs
-    const kind = figure ? 'figure' : glossary ? 'glossary' : 'table'
+    const { captionSeed } = node.attrs
+    const kind = figure ? 'figure' : 'glossary'
     const style = captionFormat(doc, kind)
     const override = sectionSettings(doc.resolve(pos)).autonumbers
     const numbered = override ?? !!style
     const schema = node.type.schema
-    if (glossary || figure) {
-      if (numbered && !captionSeed) {
-        const pattern = figure ? /^(?:Рисунок|Figure)\.[ \u00a0]*/ : /^(?:Глоссарий|Glossary|Таблица|Table)\.[ \u00a0]*/
-        const prefix = pattern.exec(node.textContent)?.[0]
-        if (!prefix) return
-        const seed = node.content.cut(0, prefix.length)
-        if (seed.textBetween(0, seed.size) !== prefix) return
-        tr.setNodeAttribute(at, 'captionSeed', seed.toJSON())
-        tr.delete(at + 1, at + 1 + prefix.length)
-      } else if (!numbered && captionSeed) {
-        tr.setNodeAttribute(at, 'captionSeed', null)
-        tr.insert(at + 1, Fragment.fromJSON(schema, captionSeed))
-      } else if (override == null && !style && captionFormat(tr.before, kind)) {
-        // Numbered captions created or reopened without a seed only had a CSS label.
-        const label = captionLabel(kind, captionFormat(tr.before, kind))
-        const pattern = figure ? /^(?:Рисунок|Figure)(?=[.\s]|$)/i : /^(?:Глоссарий|Glossary)(?=[.\s]|$)/i
-        if (!pattern.test(node.textContent.trimStart())) {
-          tr.insert(at + 1, schema.text(label + '. '))
-        }
-      }
-      return false
-    }
-    if (numbered) {
-      const prefix = /^(?:Таблица|Table)\.[ \u00a0]*/.exec(caption)?.[0]
-      if (!prefix || captionSeed) return
-      const content = captionContent ? Fragment.fromJSON(schema, captionContent) : Fragment.from(schema.text(caption))
-      const seed = content.cut(0, prefix.length)
+    if (numbered && !captionSeed) {
+      const pattern = figure ? /^(?:Рисунок|Figure)\.[ \u00a0]*/ : /^(?:Глоссарий|Glossary|Таблица|Table)\.[ \u00a0]*/
+      const prefix = pattern.exec(node.textContent)?.[0]
+      if (!prefix) return
+      const seed = node.content.cut(0, prefix.length)
       if (seed.textBetween(0, seed.size) !== prefix) return
       tr.setNodeAttribute(at, 'captionSeed', seed.toJSON())
-      tr.setNodeAttribute(at, 'caption', caption.slice(prefix.length))
-      if (captionContent) tr.setNodeAttribute(at, 'captionContent', content.cut(prefix.length).toJSON())
-    } else if (captionSeed) {
-      const seed = Fragment.fromJSON(schema, captionSeed)
-      const content = captionContent ? Fragment.fromJSON(schema, captionContent)
-        : caption ? Fragment.from(schema.text(caption)) : Fragment.empty
-      tr.setNodeAttribute(at, 'caption', seed.textBetween(0, seed.size) + caption)
-      tr.setNodeAttribute(at, 'captionContent', seed.append(content).toJSON())
+      tr.delete(at + 1, at + 1 + prefix.length)
+    } else if (!numbered && captionSeed) {
       tr.setNodeAttribute(at, 'captionSeed', null)
+      tr.insert(at + 1, Fragment.fromJSON(schema, captionSeed))
+    } else if (override == null && !style && captionFormat(tr.before, kind)) {
+      // Numbered captions created or reopened without a seed only had a CSS label.
+      const label = captionLabel(kind, captionFormat(tr.before, kind))
+      const pattern = figure ? /^(?:Рисунок|Figure)(?=[.\s]|$)/i : /^(?:Глоссарий|Glossary)(?=[.\s]|$)/i
+      if (!pattern.test(node.textContent.trimStart())) {
+        tr.insert(at + 1, schema.text(label + '. '))
+      }
     }
+    return false
   })
 }
 
@@ -154,19 +135,25 @@ figure > figcaption::before { counter-increment: ophx-figure; content: "${ru ? '
 }
 
 // Undefined glossary recreates the old shared counter solely for matching archived CSS.
-function splitRules(table: string | null, figure: string | null, fallback: string, glossary?: string | null) {
+function splitRules(table: string | null, figure: string | null, fallback: string, glossary?: string | null, legacyTable = false) {
   const shared = glossary === undefined
   const block = (kind: CaptionKind, style: string | null, selector: string) => {
     const value = style ?? fallback
     const label = captionLabel(kind, value)
     return `${selector} { display: var(--ophx-caption-display, ${style ? 'inline' : 'none'}); counter-increment: ophx-${kind}; content: "${label} " counter(ophx-${kind}, ${value.slice(3)}) ". "; }`
   }
+  const plain = '--ophx-table-increment: none; --ophx-table-number: "";'
+  const tableRules = shared || legacyTable
+    ? block('table', table, shared ? 'table > caption::before, dl > caption::before' : 'table > caption::before')
+    : `${table ? '' : 'body { ' + plain + ' }\n'}section:is([data-autonumbers="false"], [autonumbers="false"]) { ${plain} }
+section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { --ophx-table-increment: initial; --ophx-table-number: initial; }
+table > caption::before { counter-increment: var(--ophx-table-increment, ophx-table); content: "${captionLabel('table', table ?? fallback)}" var(--ophx-table-number, " " counter(ophx-table, ${(table ?? fallback).slice(3)})) ". "; }`
   return `
 /* ophx-captions ${table ?? 'none'} ${figure ?? 'none'} ${shared ? '' : (glossary ?? 'none') + ' '}${fallback} */
 body { counter-reset: ophx-table ophx-figure${shared ? '' : ' ophx-glossary'}; }
 section:is([data-autonumbers="false"], [autonumbers="false"]) { --ophx-caption-display: none; }
 section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { --ophx-caption-display: inline; }
-${block('table', table, shared ? 'table > caption::before, dl > caption::before' : 'table > caption::before')}${shared ? '' : '\n' + block('glossary', glossary, 'dl > dlcaption::before')}
+${tableRules}${shared ? '' : '\n' + block('glossary', glossary, 'dl > dlcaption::before')}
 ${block('figure', figure, 'figure > figcaption::before')}
 /* end ophx-captions */
 `
@@ -184,8 +171,9 @@ function managedRules(css: string) {
     const figureStyle = figure === 'none' ? null : figure
     if ((style && !styles.includes(style)) || (figureStyle && !styles.includes(figureStyle))) return
     const current = splitRules(style, figureStyle, fallback, glossaryStyle)
-    const legacy = current.replace('dl > dlcaption::before', 'dl > caption::before')
-    const suffix = [current, legacy, legacy.replace('dl > caption::before', 'dl > caption::before, dl > ophx-dl-caption::before')]
+    const previous = splitRules(style, figureStyle, fallback, glossaryStyle, true)
+    const legacy = previous.replace('dl > dlcaption::before', 'dl > caption::before')
+    const suffix = [current, previous, legacy, legacy.replace('dl > caption::before', 'dl > caption::before, dl > ophx-dl-caption::before')]
       .find(rule => css.endsWith(rule))
     if (suffix) return { style, figureStyle, glossaryStyle: glossaryStyle === undefined ? style : glossaryStyle, suffix }
     return

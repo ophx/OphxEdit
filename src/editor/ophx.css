@@ -998,8 +998,18 @@
   text-align: right;
   margin-bottom: 4px;
 }
-.ophx-caption-text[contenteditable="true"] { cursor: text; outline: none; white-space: pre-wrap; }
-.ophx-caption-text[contenteditable="true"]:empty::before { content: "\200b"; }
+.ophx-caption-text[contenteditable="true"] {
+  cursor: text;
+  outline: none;
+  white-space: pre-wrap;
+  padding-inline-end: 2px;
+}
+.ophx-caption-text[contenteditable="true"]:focus { caret-color: currentColor; }
+.ophx-caption-text[contenteditable="true"]:empty {
+  display: inline-block;
+  min-inline-size: 0.5em;
+  text-align: start;
+}
 
 .ophx-editor-surface .ophx-print-table { display: none; }
 @media print {
@@ -1162,9 +1172,9 @@
 }
 .ophx-panel__numbering select:disabled { background: #f5f7fa; color: #717d8c; cursor: default; }
 .ophx-editor-surface[lang="ru"][data-caption-style="none"],
-.ophx-editor-surface[data-caption-style^="ru-"] { --ophx-table-prefix: "Таблица "; }
+.ophx-editor-surface[data-caption-style^="ru-"] { --ophx-table-prefix: "Таблица"; }
 .ophx-editor-surface[lang="en"][data-caption-style="none"],
-.ophx-editor-surface[data-caption-style^="en-"] { --ophx-table-prefix: "Table "; }
+.ophx-editor-surface[data-caption-style^="en-"] { --ophx-table-prefix: "Table"; }
 .ophx-editor-surface[lang="ru"][data-glossary-style="none"],
 .ophx-editor-surface[data-glossary-style^="ru-"] { --ophx-glossary-prefix: "Глоссарий "; }
 .ophx-editor-surface[lang="en"][data-glossary-style="none"],
@@ -1176,7 +1186,15 @@
 .ophx-editor-surface[data-caption-style$="-roman"] { --ophx-number-style: upper-roman; }
 .ophx-editor-surface[data-figure-style$="-roman"] { --ophx-figure-number-style: upper-roman; }
 .ophx-editor-surface[data-glossary-style$="-roman"] { --ophx-glossary-number-style: upper-roman; }
-.ophx-editor-surface[data-caption-style="none"] { --ophx-table-display: none; }
+.ophx-editor-surface[data-caption-style="none"],
+.ophx-editor-surface section:is([data-autonumbers="false"], [autonumbers="false"]) {
+  --ophx-table-increment: none;
+  --ophx-table-number: "";
+}
+.ophx-editor-surface section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) {
+  --ophx-table-increment: initial;
+  --ophx-table-number: initial;
+}
 .ophx-editor-surface[data-figure-style="none"] { --ophx-figure-display: none; }
 .ophx-editor-surface[data-glossary-style="none"] { --ophx-glossary-display: none; }
 .ophx-editor-surface section:is([data-autonumbers="false"], [autonumbers="false"]) { --ophx-caption-display: none; }
@@ -1185,9 +1203,8 @@
   counter-reset: ophx-table ophx-figure ophx-glossary;
 }
 .ophx-editor-surface table > caption::before {
-  display: var(--ophx-caption-display, var(--ophx-table-display, inline));
-  counter-increment: ophx-table;
-  content: var(--ophx-table-prefix) counter(ophx-table, var(--ophx-number-style, decimal)) ". ";
+  counter-increment: var(--ophx-table-increment, ophx-table);
+  content: var(--ophx-table-prefix) var(--ophx-table-number, " " counter(ophx-table, var(--ophx-number-style, decimal))) ". ";
 }
 .ophx-editor-surface figure > figcaption::before {
   display: var(--ophx-caption-display, var(--ophx-figure-display, inline));

@@ -186,6 +186,8 @@ table th {
   text-align: left;
 }
 
+:where(table) > caption::before { content: "Таблица. "; }
+:where(table:lang(en)) > caption::before { content: "Table. "; }
 body table > caption { text-align: right; margin-bottom: 4px; }
 
 figcaption {

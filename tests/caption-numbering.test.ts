@@ -42,19 +42,37 @@ function edit(index = 0) {
 it('creates an inline caption on the targeted table and updates it while typing', async () => {
   create(table + table)
   const field = edit(1)
-  expect(field.textContent).toBe('Таблица.')
+  expect(field.textContent).toBe('')
   expect(instance.editor.view.dom.querySelector('table')!.caption).toBeNull()
-  field.textContent += ' <A> & B'
+  field.textContent = '<A> & B'
   field.dispatchEvent(new Event('input', { bubbles: true }))
   expect(document.activeElement).toBe(field)
-  expect(instance.getHTML()).toContain('<caption>Таблица. &lt;A&gt; &amp; B</caption>')
+  expect(instance.getHTML()).toContain('<caption>&lt;A&gt; &amp; B</caption>')
   const saved = await importOphx(await instance.saveOphx())
-  expect(saved.html).toContain('<caption>Таблица. &lt;A&gt; &amp; B</caption>')
+  expect(saved.html).toContain('<caption>&lt;A&gt; &amp; B</caption>')
+  expect(saved.styles['default.css']).toContain('caption::before { content: "Таблица. "; }')
   expect(saved.styles['default.css']).toContain('body table > caption { text-align: right')
   field.textContent = ''
   field.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(instance.getHTML()).toContain('<caption></caption>')
   field.blur()
-  expect(instance.getHTML()).not.toContain('caption')
+  expect(instance.getHTML()).not.toContain('<caption>')
+})
+
+it('removes a new untouched caption on blur', () => {
+  create()
+  edit().blur()
+  expect(instance.editor.view.dom.querySelector('caption')).toBeNull()
+  expect(instance.getHTML()).not.toContain('<caption>')
+})
+
+it('removes a whitespace-only caption on blur', () => {
+  create()
+  const field = edit()
+  field.textContent = '  '
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  field.blur()
+  expect(instance.getHTML()).not.toContain('<caption>')
 })
 
 it('preserves rich content when appending text and restores it on undo', () => {
@@ -153,41 +171,46 @@ it('uses each automatic prefix only once for new table and glossary captions', a
   expect(saved.html).toContain('<dl><dlcaption>Словарь</dlcaption>')
 })
 
-it('replaces the table seed with automatic numbering without losing inline formatting', async () => {
+it('removes the legacy table label and preserves formatting across numbering changes and reload', async () => {
   const select = create(table.replace('<tbody>', '<caption>Таблица. <strong>Цены</strong></caption><tbody>'))
   style(select, 'decimal')
   expect(instance.getHTML()).toContain('<caption><strong>Цены</strong></caption>')
   instance.undo()
-  expect(instance.getHTML()).toContain('<caption>Таблица. <strong>Цены</strong></caption>')
+  expect(instance.getHTML()).toContain('<caption><strong>Цены</strong></caption>')
   instance.redo()
   style(select, 'upper-roman')
   expect(instance.editor.view.dom.querySelector('caption')?.textContent).toBe('Цены')
   const archive = await instance.saveOphx()
   style(select, '')
-  expect(instance.getHTML()).toContain('<caption>Таблица. <strong>Цены</strong></caption>')
+  expect(instance.getHTML()).toContain('<caption><strong>Цены</strong></caption>')
   await instance.loadOphx(archive)
   expect(instance.getHTML()).toContain('<caption><strong>Цены</strong></caption>')
   expect(select.value).toBe('upper-roman')
   expect(document.querySelector<HTMLSelectElement>('select[name="figureStyle"]')!.value).toBe('')
 })
 
-it('leaves unnumbered sections and ordinary caption text unchanged', () => {
+it('removes the English table label followed by a nonbreaking space', () => {
+  create(table.replace('<tbody>', '<caption>Table.&nbsp;Prices</caption><tbody>'))
+  expect(instance.getHTML()).toContain('<caption>Prices</caption>')
+})
+
+it('removes legacy labels in unnumbered sections and preserves ordinary caption text', () => {
   const select = create('<section data-autonumbers="false">' +
     table.replace('<tbody>', '<caption>Таблица. Данные</caption><tbody>') + '</section>' +
     table.replace('<tbody>', '<caption>Таблица цен</caption><tbody>'))
   style(select, 'decimal')
-  expect(instance.getHTML()).toContain('<caption>Таблица. Данные</caption>')
+  expect(instance.getHTML()).toContain('<caption>Данные</caption>')
   expect(instance.getHTML()).toContain('<caption>Таблица цен</caption>')
 })
 
-it.each(['ctrlKey', 'metaKey'])('limits %s+A to the caption and saves its deletion', async modifier => {
-  create()
+it.each(['ctrlKey', 'metaKey'])('removes an existing caption on blur after %s+A and deletion', async modifier => {
+  create(table.replace('<tbody>', '<caption><strong>Цены</strong></caption><tbody>'))
   const field = edit()
   const event = new KeyboardEvent('keydown', { key: 'a', [modifier]: true, bubbles: true, cancelable: true })
   field.dispatchEvent(event)
   expect(event.defaultPrevented).toBe(true)
   const selection = document.getSelection()!
-  expect(selection.toString()).toBe('Таблица.')
+  expect(selection.toString()).toBe('Цены')
   selection.deleteFromDocument()
   field.dispatchEvent(new Event('input', { bubbles: true }))
   field.blur()
@@ -210,9 +233,9 @@ it('numbers glossary captions once and preserves the following table and inline 
   style(select, '')
   style(glossary, '')
   expect(instance.getHTML()).toContain('<dlcaption>Глоссарий. <strong>Термины</strong></dlcaption>')
-  expect(instance.getHTML()).toContain('<caption>Таблица. Цены</caption>')
+  expect(instance.getHTML()).toContain('<caption>Цены</caption>')
   const loaded = await instance.loadOphx(file)
-  expect(loaded.styles[loaded.activeStylesheet!]).toContain('table > caption::before { display: var(--ophx-caption-display, inline); counter-increment: ophx-table; content: "Таблица " counter(ophx-table, upper-roman)')
+  expect(loaded.styles[loaded.activeStylesheet!]).toContain('content: "Таблица" var(--ophx-table-number, " " counter(ophx-table, upper-roman)')
   expect(glossary.value).toBe('decimal')
   expect(loaded.styles[loaded.activeStylesheet!]).toContain('counter-increment: ophx-glossary; content: "Глоссарий " counter(ophx-glossary, decimal)')
   expect(select.value).toBe('upper-roman')

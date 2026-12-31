@@ -2,7 +2,6 @@ import { imageConversion } from './image-conversion.js'
 import { scrollRoots } from './dom-scope.js'
 import type { PasteImages } from './image-paste.js'
 import { editFigureCaption } from './figure-caption.js'
-import { blockCaptionSeed } from './caption-numbering.js'
 import { glossaryActions, glossaryRow } from './glossary.js'
 import { headingSection } from './section-menu.js'
 import { closeHistory } from '@tiptap/pm/history'
@@ -171,8 +170,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const { table, tableStart } = selectedRect(state)
     const pos = tableStart - 1
     if (table.attrs.caption == null) {
-      const prefix = blockCaptionSeed(state.doc, pos, view.dom.lang)
-      view.dispatch(closeHistory(state.tr).setNodeAttribute(pos, 'caption', prefix))
+      view.dispatch(closeHistory(state.tr).setNodeAttribute(pos, 'caption', ''))
     }
     const wrapper = view.nodeDOM(pos)
     if (!(wrapper instanceof HTMLElement)) return

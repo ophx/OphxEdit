@@ -90,14 +90,19 @@ export class OphxTableView extends TableView {
       const tr = view.state.tr
       if (first) closeHistory(tr)
       first = false
-      tr.setNodeAttribute(pos, 'caption', text || null)
-      if (!text && this.node.attrs.captionSeed) tr.setNodeAttribute(pos, 'captionSeed', null)
+      tr.setNodeAttribute(pos, 'caption', text)
       tr.setNodeAttribute(pos, 'captionContent', text && field.childElementCount ? parsed.content.toJSON() : null)
       this.writingCaption = true
       try { view.dispatch(tr) } finally { this.writingCaption = false }
     }
     field.onblur = () => {
-      if (this.node.attrs.caption == null) caption.remove()
+      if (view.isDestroyed || !view.editable || view.dom.dataset.ophxMode === 'fill' ||
+          !view.dom.contains(field) || this.node.attrs.caption?.trim()) return
+      const pos = view.posAtDOM(this.table, 0) - 1
+      if (view.state.doc.nodeAt(pos) !== this.node) return
+      view.dispatch(view.state.tr
+        .setNodeAttribute(pos, 'caption', null)
+        .setNodeAttribute(pos, 'captionContent', null))
     }
     field.onkeydown = event => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
@@ -167,7 +172,6 @@ export const OphxTable = Table.extend({
       id: { default: null, parseHTML: element => element.getAttribute('id') },
       width: { default: null, parseHTML: element => element.getAttribute('width') },
       caption: { default: null, rendered: false, parseHTML: () => null },
-      captionSeed: { default: null, rendered: false, parseHTML: () => null },
       captionContent: { default: null, rendered: false, parseHTML: () => null },
     }
   },
@@ -180,13 +184,18 @@ export const OphxTable = Table.extend({
           const caption = (element as HTMLTableElement).caption
           if (!caption) return {}
           const schema = this.editor?.schema
-          const attrs = { caption: caption.textContent ?? '' }
-          if (!schema || !caption.childElementCount) return attrs
+          // Older documents stored the CSS label as editable caption text.
+          const label = /^(?:Таблица|Table)\.[ \u00a0]*/
+          if (!schema || !caption.childElementCount) {
+            return { caption: (caption.textContent ?? '').replace(label, '') }
+          }
           // Parse through the same mark rules as a paragraph, never inject raw caption HTML.
           const parsed = ModelParser.fromSchema(schema).parse(caption, {
             topNode: schema.nodes.paragraph.create(),
           })
-          return { ...attrs, captionContent: parsed.content.toJSON() }
+          const prefix = label.exec(parsed.textContent)?.[0] ?? ''
+          const content = parsed.content.cut(prefix.length)
+          return { caption: content.textBetween(0, content.size), captionContent: content.toJSON() }
         },
       },
     ]
