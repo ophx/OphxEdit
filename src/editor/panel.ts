@@ -5,7 +5,7 @@ import { headingFormat, headingNumbers } from './heading-numbering.js'
 import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
 import { mountProperties } from './document-properties.js'
-import { captionFormat, captionInfo, numberedCaption, updateCaptionSeeds } from './caption-numbering.js'
+import { captionFormat, captionInfo, numberedCaption } from './caption-numbering.js'
 import { glossaryEntries, insertGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
 import { canEditStructure } from './extensions.js'
@@ -147,7 +147,6 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       const value = headings ? select.value : select.value ? lang + '-' + select.value : null
       const tr = closeHistory(editor.state.tr).setDocAttribute(name, value)
       if (headings) tr.setDocAttribute('headingCounters', null)
-      else updateCaptionSeeds(tr)
       editor.view.dispatch(tr)
     }
     field.append(select)

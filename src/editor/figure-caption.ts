@@ -1,16 +1,14 @@
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
-import { sectionSettings } from './section-attributes.js'
 
-export function editFigureCaption(editor: Editor, label: string) {
+export function editFigureCaption(editor: Editor) {
   const { state, view } = editor
   const { selection, schema } = state
   if (!(selection instanceof NodeSelection) || selection.node.type !== schema.nodes.image) return
   const { $from, node: image, from } = selection
   const tr = closeHistory(state.tr)
-  const numbered = sectionSettings(state.doc.resolve(from)).autonumbers ?? !!state.doc.attrs.figureStyle
-  const caption = schema.nodes.ophxFigcaption.create(null, numbered ? null : schema.text(label + '. '))
+  const caption = schema.nodes.ophxFigcaption.create()
   let caret: number
   if ($from.parent.type === schema.nodes.ophxFigure) {
     const figure = $from.parent

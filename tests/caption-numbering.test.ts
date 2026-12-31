@@ -167,7 +167,7 @@ it('uses each automatic prefix only once for new table and glossary captions', a
   const saved = await importOphx(file)
   const css = saved.styles[saved.activeStylesheet!]
   expect(css).not.toContain('Словарь')
-  expect(css).toMatch(/dl > dlcaption::before[^}]*Глоссарий [^}]*counter\(ophx-glossary, decimal\)/)
+  expect(css).toMatch(/dl > dlcaption::before[^}]*Глоссарий[^}]*counter\(ophx-glossary, decimal\)/)
   expect(saved.html).toContain('<dl><dlcaption>Словарь</dlcaption>')
 })
 
@@ -224,7 +224,7 @@ it('numbers glossary captions once and preserves the following table and inline 
     table.replace('<tbody>', '<caption>Таблица. Цены</caption><tbody>'))
   const glossary = document.querySelector<HTMLSelectElement>('select[name=glossaryStyle]')!
   style(select, 'decimal')
-  expect(instance.getHTML()).toContain('Глоссарий. <strong>Термины</strong>')
+  expect(instance.getHTML()).toContain('<dlcaption><strong>Термины</strong></dlcaption>')
   style(glossary, 'decimal')
   expect(instance.getHTML()).toContain('<dlcaption><strong>Термины</strong></dlcaption>')
   expect(instance.getHTML()).toContain('<caption>Цены</caption>')
@@ -232,15 +232,15 @@ it('numbers glossary captions once and preserves the following table and inline 
   const file = await instance.saveOphx()
   style(select, '')
   style(glossary, '')
-  expect(instance.getHTML()).toContain('<dlcaption>Глоссарий. <strong>Термины</strong></dlcaption>')
+  expect(instance.getHTML()).toContain('<dlcaption><strong>Термины</strong></dlcaption>')
   expect(instance.getHTML()).toContain('<caption>Цены</caption>')
   const loaded = await instance.loadOphx(file)
   expect(loaded.styles[loaded.activeStylesheet!]).toContain('content: "Таблица" var(--ophx-table-number, " " counter(ophx-table, upper-roman)')
   expect(glossary.value).toBe('decimal')
-  expect(loaded.styles[loaded.activeStylesheet!]).toContain('counter-increment: ophx-glossary; content: "Глоссарий " counter(ophx-glossary, decimal)')
+  expect(loaded.styles[loaded.activeStylesheet!]).toContain('content: "Глоссарий" var(--ophx-glossary-number, " " counter(ophx-glossary, decimal)')
   expect(select.value).toBe('upper-roman')
   style(glossary, '')
-  expect(instance.getHTML()).toContain('Глоссарий. <strong>Термины</strong>')
+  expect(instance.getHTML()).toContain('<dlcaption><strong>Термины</strong></dlcaption>')
   expect(document.querySelector<HTMLSelectElement>('select[name="figureStyle"]')!.value).toBe('')
 })
 
@@ -286,4 +286,41 @@ it('keeps empty and formatted dlcaption elements in native HTML without layout w
   await instance.loadOphx(file)
   const next = await readZipEntryText(await instance.saveOphx(), 'default.css')
   expect(next).toBe(css)
+})
+
+it.each([
+  ['figcaption', '<figure><figcaption>Title</figcaption></figure>'],
+  ['dlcaption', '<dl><dlcaption>Title</dlcaption><dt>A</dt><dd>B</dd></dl>'],
+])('removes an emptied %s only after leaving it', (tag, html) => {
+  create('<p>Before</p>' + html + '<p>After</p>')
+  const editor = instance.editor
+  const caption = editor.view.dom.querySelector(tag)!
+  const start = editor.view.posAtDOM(caption.querySelector('span')!, 0)
+  editor.commands.setTextSelection({ from: start, to: start + 5 })
+  editor.commands.deleteSelection()
+  expect(editor.getHTML()).toContain(`<${tag}></${tag}>`)
+  editor.commands.setTextSelection(1)
+  expect(editor.getHTML()).not.toContain(`<${tag}>`)
+})
+
+it.each([
+  ['figcaption', '<figure><figcaption></figcaption></figure>'],
+  ['dlcaption', '<dl><dlcaption></dlcaption><dt>A</dt><dd>B</dd></dl>'],
+])('removes a blank %s on editor blur', (tag, html) => {
+  create('<p>Before</p>' + html)
+  const editor = instance.editor
+  const field = editor.view.dom.querySelector(tag + ' > span')!
+  editor.commands.setTextSelection(editor.view.posAtDOM(field, 0))
+  editor.view.dom.dispatchEvent(new FocusEvent('blur'))
+  expect(editor.getHTML()).not.toContain(`<${tag}>`)
+})
+
+it('preserves title marks when importing English labels and exports plain caption CSS', async () => {
+  create('<figure><figcaption>Figure.&nbsp;<em>Map</em></figcaption></figure>' +
+    '<dl><dlcaption>Glossary. <strong>Terms</strong></dlcaption><dt>A</dt><dd>B</dd></dl>')
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.html).toContain('<figcaption><em>Map</em></figcaption>')
+  expect(saved.html).toContain('<dlcaption><strong>Terms</strong></dlcaption>')
+  expect(saved.styles['default.css']).toContain('figcaption::before { content: "Figure. "; }')
+  expect(saved.styles['default.css']).toContain('dlcaption::before { content: "Glossary. "; }')
 })

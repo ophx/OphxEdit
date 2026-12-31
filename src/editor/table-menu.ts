@@ -241,7 +241,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     if (inline) return
     command('figureCaption', t.figureCaption!, true, () => {
       close()
-      editFigureCaption(editor, locale.panel.figure!)
+      editFigureCaption(editor)
     })
     menu.append(doc.createElement('hr'))
     const heading = doc.createElement('div')

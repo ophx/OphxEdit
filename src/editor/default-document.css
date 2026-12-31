@@ -186,6 +186,10 @@ table th {
   text-align: left;
 }
 
+:where(figure) > figcaption::before { content: "Рисунок. "; }
+:where(figure:lang(en)) > figcaption::before { content: "Figure. "; }
+:where(dl) > dlcaption::before { content: "Глоссарий. "; }
+:where(dl:lang(en)) > dlcaption::before { content: "Glossary. "; }
 :where(table) > caption::before { content: "Таблица. "; }
 :where(table:lang(en)) > caption::before { content: "Table. "; }
 body table > caption { text-align: right; margin-bottom: 4px; }

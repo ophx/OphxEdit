@@ -1,3 +1,4 @@
+import { parseCaptionContent } from './caption-numbering.js'
 import { blockDecorations } from './block-decorations.js'
 import { isParagraphEdit } from './paragraph-edit.js'
 import { cleanPastedProse, guardBlankLine, guardSpaces, joinProseSpaces, emptyParagraphCleanup, skipBlankPaste } from './prose-spacing.js'
@@ -483,14 +484,20 @@ export const OphxFigure = Node.create({
 /** <figcaption> caption with inline content. */
 export const OphxFigcaption = Node.create({
   name: 'ophxFigcaption',
-  addAttributes: () => ({ captionSeed: { default: null, rendered: false } }),
+  addNodeView: () => ({ view }) => {
+    const doc = view.dom.ownerDocument
+    const dom = doc.createElement('figcaption')
+    const contentDOM = dom.appendChild(doc.createElement('span'))
+    contentDOM.className = 'ophx-figure-caption-text'
+    return { dom, contentDOM }
+  },
   addKeyboardShortcuts() {
     return { Enter: () => this.editor.isActive(this.name) }
   },
   group: 'block',
   content: 'inline*',
   parseHTML() {
-    return [{ tag: 'figcaption' }]
+    return [{ tag: 'figcaption', getContent: parseCaptionContent }]
   },
   renderHTML({ HTMLAttributes }) {
     return ['figcaption', HTMLAttributes, 0]

@@ -1,8 +1,7 @@
 import { parseHeadingCounters } from './heading-counters.js'
 import { roman } from './number-format.js'
 import { headingCss, headingFormat, headingsOff, romanHeadings, romanTitleHeadings, titleHeadings } from './heading-numbering.js'
-import type { Transaction } from '@tiptap/pm/state'
-import { Fragment, type Node } from '@tiptap/pm/model'
+import { DOMParser, type Schema, type Node } from '@tiptap/pm/model'
 import { sectionSettings } from './section-attributes.js'
 import { Extension } from '@tiptap/core'
 import type { OphxExportOptions } from './ophx-archive.js'
@@ -65,48 +64,16 @@ export function captionInfo(node: Node): { kind: CaptionKind; title: string } | 
   return null
 }
 
-export function glossaryCaptionSeed(doc: Node, pos: number, lang: string) {
-  const kind = 'glossary'
-  const numbered = sectionSettings(doc.resolve(pos)).autonumbers ?? !!captionFormat(doc, kind)
-  return numbered ? '' : captionLabel(kind, lang + '-') + '.'
-}
-
-// Keep the editor's plain prefix out of numbered content. Remember it for
-// switching back in this session, without adding private markup to OPHX.
-export function updateCaptionSeeds(tr: Transaction) {
-  const doc = tr.doc
-  doc.descendants((node, pos) => {
-    const glossary = node.type.name === 'ophxGlossaryCaption'
-    const figure = node.type.name === 'ophxFigcaption'
-    if (!figure && !glossary) return
-    const at = tr.mapping.map(pos)
-    const { captionSeed } = node.attrs
-    const kind = figure ? 'figure' : 'glossary'
-    const style = captionFormat(doc, kind)
-    const override = sectionSettings(doc.resolve(pos)).autonumbers
-    const numbered = override ?? !!style
-    const schema = node.type.schema
-    if (numbered && !captionSeed) {
-      const pattern = figure ? /^(?:Рисунок|Figure)\.[ \u00a0]*/ : /^(?:Глоссарий|Glossary|Таблица|Table)\.[ \u00a0]*/
-      const prefix = pattern.exec(node.textContent)?.[0]
-      if (!prefix) return
-      const seed = node.content.cut(0, prefix.length)
-      if (seed.textBetween(0, seed.size) !== prefix) return
-      tr.setNodeAttribute(at, 'captionSeed', seed.toJSON())
-      tr.delete(at + 1, at + 1 + prefix.length)
-    } else if (!numbered && captionSeed) {
-      tr.setNodeAttribute(at, 'captionSeed', null)
-      tr.insert(at + 1, Fragment.fromJSON(schema, captionSeed))
-    } else if (override == null && !style && captionFormat(tr.before, kind)) {
-      // Numbered captions created or reopened without a seed only had a CSS label.
-      const label = captionLabel(kind, captionFormat(tr.before, kind))
-      const pattern = figure ? /^(?:Рисунок|Figure)(?=[.\s]|$)/i : /^(?:Глоссарий|Glossary)(?=[.\s]|$)/i
-      if (!pattern.test(node.textContent.trimStart())) {
-        tr.insert(at + 1, schema.text(label + '. '))
-      }
-    }
-    return false
-  })
+// Old files included the editable label in the caption. Keep marks on the title.
+export function parseCaptionContent(element: globalThis.Node, schema: Schema) {
+  const parsed = DOMParser.fromSchema(schema).parse(element, { topNode: schema.nodes.paragraph.create() })
+  const label = element.nodeName.toLowerCase() === 'figcaption'
+    ? /^(?:Рисунок|Figure)\.[ \u00a0]*/
+    : /^(?:Глоссарий|Glossary|Таблица|Table)\.[ \u00a0]*/
+  const prefix = label.exec(parsed.textContent)?.[0]
+  if (!prefix) return parsed.content
+  const start = parsed.content.cut(0, prefix.length)
+  return start.textBetween(0, start.size) === prefix ? parsed.content.cut(prefix.length) : parsed.content
 }
 
 export function numberedCaption(kind: CaptionKind, title: string, index: number, style: string) {
@@ -134,8 +101,31 @@ figure > figcaption::before { counter-increment: ophx-figure; content: "${ru ? '
 /* end ophx-captions */\n`
 }
 
+function splitRules(table: string | null, figure: string | null, fallback: string, glossary: string | null) {
+  const captions = [
+    ['table', table, 'table > caption'],
+    ['glossary', glossary, 'dl > dlcaption'],
+    ['figure', figure, 'figure > figcaption'],
+  ] as const
+  const variables = (kind: CaptionKind, enabled: boolean) =>
+    `--ophx-${kind}-increment: ${enabled ? 'initial' : 'none'}; --ophx-${kind}-number: ${enabled ? 'initial' : '""'};`
+  const disabled = captions.filter(([, style]) => !style).map(([kind]) => variables(kind, false)).join(' ')
+  const blocks = captions.map(([kind, style, selector]) => {
+    const value = style ?? fallback
+    return `${selector}::before { counter-increment: var(--ophx-${kind}-increment, ophx-${kind}); content: "${captionLabel(kind, value)}" var(--ophx-${kind}-number, " " counter(ophx-${kind}, ${value.slice(3)})) ". "; }`
+  })
+  return `
+/* ophx-captions ${table ?? 'none'} ${figure ?? 'none'} ${glossary ?? 'none'} ${fallback} */
+body { counter-reset: ophx-table ophx-figure ophx-glossary; ${disabled} }
+section:is([data-autonumbers="false"], [autonumbers="false"]) { ${captions.map(([kind]) => variables(kind, false)).join(' ')} }
+section:is([data-autonumbers="true"], [autonumbers="true"], [autonumbers=""]) { ${captions.map(([kind]) => variables(kind, true)).join(' ')} }
+${blocks.join('\n')}
+/* end ophx-captions */
+`
+}
+
 // Undefined glossary recreates the old shared counter solely for matching archived CSS.
-function splitRules(table: string | null, figure: string | null, fallback: string, glossary?: string | null, legacyTable = false) {
+function oldSplitRules(table: string | null, figure: string | null, fallback: string, glossary?: string | null, legacyTable = false) {
   const shared = glossary === undefined
   const block = (kind: CaptionKind, style: string | null, selector: string) => {
     const value = style ?? fallback
@@ -170,10 +160,11 @@ function managedRules(css: string) {
     const style = table === 'none' ? null : table
     const figureStyle = figure === 'none' ? null : figure
     if ((style && !styles.includes(style)) || (figureStyle && !styles.includes(figureStyle))) return
-    const current = splitRules(style, figureStyle, fallback, glossaryStyle)
-    const previous = splitRules(style, figureStyle, fallback, glossaryStyle, true)
+    const current = splitRules(style, figureStyle, fallback, glossaryStyle ?? null)
+    const tableOnly = oldSplitRules(style, figureStyle, fallback, glossaryStyle)
+    const previous = oldSplitRules(style, figureStyle, fallback, glossaryStyle, true)
     const legacy = previous.replace('dl > dlcaption::before', 'dl > caption::before')
-    const suffix = [current, previous, legacy, legacy.replace('dl > caption::before', 'dl > caption::before, dl > ophx-dl-caption::before')]
+    const suffix = [current, tableOnly, previous, legacy, legacy.replace('dl > caption::before', 'dl > caption::before, dl > ophx-dl-caption::before')]
       .find(rule => css.endsWith(rule))
     if (suffix) return { style, figureStyle, glossaryStyle: glossaryStyle === undefined ? style : glossaryStyle, suffix }
     return

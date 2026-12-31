@@ -146,21 +146,21 @@ it('round trips independent table and figure formats and keeps table numbers whe
   expect(items('figure')[1].textContent).toBe('Рисунок II. Схема сети')
 })
 
-it('removes and restores the figure prefix without losing inline formatting', () => {
+it('keeps legacy figure labels out of the title across numbering changes', () => {
   const editor = create('<figure><figcaption>Рисунок. <em>Схема</em></figcaption></figure>')
   style('decimal', 'figureStyle')
   expect(editor.getHTML()).toContain('<figcaption><em>Схема</em></figcaption>')
   style('', 'figureStyle')
-  expect(editor.getHTML()).toContain('<figcaption>Рисунок. <em>Схема</em></figcaption>')
+  expect(editor.getHTML()).toContain('<figcaption><em>Схема</em></figcaption>')
 })
 
-it('keeps the figure label when disabling numbering after reopening an archive', async () => {
+it('keeps figure labels out of the HTML when disabling numbering after reopening an archive', async () => {
   const editor = create(figure + '<section data-autonumbers="false">' + figure + '</section>')
   style('upper-roman', 'figureStyle')
   await instance.loadOphx(await instance.saveOphx())
   style('', 'figureStyle')
-  expect(editor.getHTML()).toContain('<figcaption>Рисунок. Схема <em>сети</em></figcaption>')
-  expect(items('figure').map(item => item.textContent)).toEqual(['Рисунок. Схема сети', 'Схема сети'])
+  expect(editor.getHTML()).toContain('<figcaption>Схема <em>сети</em></figcaption>')
+  expect(items('figure').map(item => item.textContent)).toEqual(['Схема сети', 'Схема сети'])
   style('decimal', 'figureStyle')
   expect(items('figure')[0].textContent).toBe('Рисунок 1. Схема сети')
 })

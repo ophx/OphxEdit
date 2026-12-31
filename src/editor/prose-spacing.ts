@@ -61,18 +61,24 @@ export function joinProseSpaces(transactions: readonly Transaction[], _old: Edit
 }
 
 function blank(node: Node) {
-  return node.type.name === 'paragraph' && node.content.content.every(child =>
+  return node.type.name === 'paragraph' && blankContent(node)
+}
+
+function blankContent(node: Node) {
+  return node.content.content.every(child =>
     child.type.name === 'hardBreak' || (child.isText && !child.text?.trim()))
 }
 
 const proseContainers = new Set(['doc', 'ophxSection', 'tableCell', 'tableHeader'])
 
-// Only inspect the paragraph being left. Other empty blocks may be intentional.
+// Only inspect the paragraph or caption being left. Other empty blocks may be intentional.
 export function emptyParagraphCleanup(canEdit: () => boolean) {
   return new Plugin({
     appendTransaction(transactions, previous, state) {
       const { $head } = previous.selection
-      if ($head.parent.type.name !== 'paragraph' || !proseContainers.has($head.node(-1).type.name)) return null
+      const type = $head.parent.type.name
+      const caption = type === 'ophxFigcaption' || type === 'ophxGlossaryCaption'
+      if (!caption && (type !== 'paragraph' || !proseContainers.has($head.node(-1).type.name))) return null
       const blur = transactions.find(tr => tr.getMeta('blur'))?.getMeta('blur')
       if (focusMovedToToolbar(blur?.event)) return null
       if (!blur && !transactions.some(tr => tr.selectionSet)) return null
@@ -85,7 +91,7 @@ export function emptyParagraphCleanup(canEdit: () => boolean) {
         pos = mapped.pos
       }
       const node = state.doc.nodeAt(pos)
-      if (!node || !blank(node) || Object.values(node.attrs).some(Boolean)) return null
+      if (!node || node.type !== $head.parent.type || !blankContent(node) || Object.values(node.attrs).some(Boolean)) return null
       const end = pos + node.nodeSize
       if (!blur && state.selection.from < end && state.selection.to > pos) return null
       const $pos = state.doc.resolve(pos)

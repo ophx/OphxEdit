@@ -16,7 +16,7 @@ import { upgradeGlossaryCaptions } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryFields, glossaryList } from './glossary.js'
-import { CaptionNumbering, readCaptionStyles, readHeadingStyle, updateCaptionSeeds, withCaptionStyle } from './caption-numbering.js'
+import { CaptionNumbering, readCaptionStyles, readHeadingStyle, withCaptionStyle } from './caption-numbering.js'
 import { mountTableResize } from './table-resize.js'
 import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
@@ -216,7 +216,6 @@ export class OphxEditor {
       .setDocAttribute('captionStyle', captions.captionStyle)
       .setDocAttribute('figureStyle', captions.figureStyle)
       .setDocAttribute('glossaryStyle', captions.glossaryStyle)
-    updateCaptionSeeds(tr)
     this.editor.view.dispatch(tr)
   }
 
