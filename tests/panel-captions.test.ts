@@ -1,3 +1,4 @@
+import { defaultDocumentStyles } from '../src/editor/document-styles.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 import { importOphx } from '../src/editor/ophx-archive.js'
@@ -54,7 +55,7 @@ it('preserves section-only numbering without enabling document numbering', async
   create(figure + '<section data-autonumbers="true">' + figure + '</section>')
   const file = await instance.saveOphx({ specVersion: '0.4.7' })
   const archive = await importOphx(file)
-  expect(archive.styles[archive.activeStylesheet!]).toContain('display: var(--ophx-caption-display, none)')
+  expect(archive.styles).toEqual(defaultDocumentStyles())
   await instance.loadOphx(file)
   expect(instance.editor.state.doc.attrs.captionStyle).toBeNull()
   expect(items('figure').map(item => item.textContent)).toEqual(['Схема сети', 'Рисунок 1. Схема сети'])
@@ -122,8 +123,7 @@ it('applies section numbering and outline flags to glossaries without a global s
   expect(items('table')).toHaveLength(0)
   expect(items('glossary').map(item => item.textContent)).toEqual(['Глоссарий 2. Словарь терминов'])
   const saved = await importOphx(await instance.saveOphx())
-  expect(saved.styles[saved.activeStylesheet!]).toContain('dl > dlcaption::before')
-  expect(saved.styles[saved.activeStylesheet!]).toContain('display: var(--ophx-caption-display, none)')
+  expect(saved.styles).toEqual(defaultDocumentStyles())
 })
 
 it('round trips independent table and figure formats and keeps table numbers when figures are disabled', async () => {

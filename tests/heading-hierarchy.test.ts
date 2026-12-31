@@ -159,20 +159,20 @@ it('updates contents link numbers from destination styles without changing the s
   expect(labels().at(-1)).toBeUndefined()
   set('figureStyle', 'upper-roman')
   set('glossaryStyle', 'decimal')
+  expect(labels()).toEqual(['2.', '2.1', undefined, undefined, undefined, undefined])
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   const roman = ['II.', 'II.I', undefined, 'Таблица I.', 'Рисунок I.', 'Глоссарий 1.']
   expect(labels()).toEqual(roman)
   expect(editor.getHTML()).not.toContain('data-toc-number')
   const live = documentProperties.get(editor)!.read().styles!['default.css']
-  expect(live).toContain('content: "II.I "')
+  expect(live).not.toContain('ophx-toc-numbers')
   const saved = await instance.loadOphx(await instance.saveOphx())
   const css = saved.styles['default.css']
   expect(css).toBe(live)
   const links = Array.from(new DOMParser().parseFromString(saved.html, 'text/html').querySelectorAll('section[data-type="toc"] a'))
   expect(links).toHaveLength(roman.length)
   links.forEach((link, index) => {
-    const selector = `section[data-type="toc"] a[href="${link.getAttribute('href')}"]::before`
-    if (roman[index]) expect(css).toContain(`${selector} { content: "${roman[index]} "; }`)
-    else expect(css).not.toContain(selector)
+    expect(link.previousSibling?.textContent?.trim() || undefined).toBe(roman[index])
   })
   expect(labels()).toEqual(roman)
   expect((await importOphx(await instance.saveOphx())).styles['default.css']).toBe(css)
@@ -181,11 +181,13 @@ it('updates contents link numbers from destination styles without changing the s
   expect(labels().at(-2)).toBe('Рисунок I.')
   set('figureStyle', '')
   set('glossaryStyle', '')
+  expect(labels()).toEqual(roman)
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   expect(labels()).toEqual(Array(6).fill(undefined))
   expect((await importOphx(await instance.saveOphx())).styles['default.css']).not.toContain('ophx-toc-numbers')
 })
 
-it('promotes 1.1 to 2 and restores the nested level, caret and contents links', () => {
+it('keeps nested links until manual refresh and undoes the refresh separately', () => {
   const editor = create('<section data-autonumbers="true" data-include-toc="true"><h2>Root</h2><h3>Child</h3></section>')
   document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   const root = editor.view.dom
@@ -196,17 +198,18 @@ it('promotes 1.1 to 2 and restores the nested level, caret and contents links', 
   expect(links()).toEqual(['1.', '1.1'])
   expect(arrow('outdent').disabled).toBe(false)
   arrow('outdent').click()
-  expect(links()).toEqual(['1.', '2.'])
-  expect(root.querySelectorAll('section[data-type="toc"] > ul > li')).toHaveLength(2)
+  expect(links()).toEqual(['1.', '1.1'])
+  expect(root.querySelector('section[data-type="toc"] li li a')?.textContent).toBe('Child')
   expect(editor.state.selection.$from.parent.attrs.level).toBe(2)
   expect(editor.state.selection.$from.parent.attrs.id).toBe(id)
   expect(arrow('outdent').disabled).toBe(true)
   expect(arrow('indent').disabled).toBe(false)
-  arrow('indent').click()
-  expect(links()).toEqual(['1.', '1.1'])
-  expect(root.querySelector('section[data-type="toc"] li li a')?.textContent).toBe('Child')
-  instance.undo()
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   expect(links()).toEqual(['1.', '2.'])
+  expect(root.querySelectorAll('section[data-type="toc"] > ul > li')).toHaveLength(2)
+  instance.undo()
+  expect(links()).toEqual(['1.', '1.1'])
+  expect(child.id).toBe(id)
 })
 
 it('promotes a Roman-numbered heading following a numbered section', () => {
@@ -241,7 +244,7 @@ it('keeps the document title out of decimal and Roman numbering', async () => {
   expect(editor.getHTML()).not.toContain('<section')
 })
 
-it('preserves custom rules and exports contents numbers only in the active stylesheet', async () => {
+it('preserves the last generated labels across stylesheet changes and export', async () => {
   const editor = create('<p></p>')
   const styles = {
     'roman.css': `body { counter-reset: chapter }
@@ -265,7 +268,7 @@ it('preserves custom rules and exports contents numbers only in the active style
   expect(labels()).toEqual(expected)
   switchTo('plain.css')
   expect(format.value).toBe('')
-  expect(labels()).toEqual([null, null, null, null])
+  expect(labels()).toEqual(expected)
   instance.undo()
   expect(select.value).toBe('roman.css')
   expect(labels()).toEqual(expected)
@@ -273,10 +276,11 @@ it('preserves custom rules and exports contents numbers only in the active style
   expect(labels()).toEqual(expected)
   const restored = await instance.loadOphx(await instance.saveOphx())
   expect(restored.styles['plain.css']).toBe(styles['plain.css'])
-  expect(restored.styles['roman.css'].split('\n/* ophx-toc-numbers */')[0]).toBe(styles['roman.css'])
-  expect(restored.styles['roman.css']).toContain('content: "II.1 "')
+  expect(restored.styles).toEqual(styles)
+  expect(restored.html).toContain('II.1 <a')
   const plain = await importOphx(await instance.saveOphx({ activeStylesheet: 'plain.css' }))
   expect(plain.styles).toEqual(styles)
+  expect(plain.html).toContain('II.1 <a')
   expect(labels()).toEqual(expected)
 })
 
@@ -320,20 +324,20 @@ it('restores plain CSS verbatim when undoing heading numbering', async () => {
   expect((await instance.loadOphx(await instance.saveOphx())).styles).toEqual(styles)
 })
 
-it('removes generated CSS immediately when deleting the TOC and restores it on undo', async () => {
+it('keeps CSS unchanged across TOC deletion and undo', async () => {
   const editor = create('<p>Start</p><h2>A</h2>')
   const css = () => documentProperties.get(editor)!.read().styles!['default.css']
   const original = css()
   document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   const numbered = css()
-  expect(numbered).toContain('content: "1. "')
+  expect(numbered).toBe(original)
   expect(tocLabels(editor.view.dom)).toEqual(['1.'])
   const section = editor.view.dom.querySelector('section[data-type="toc"]')!
   const from = editor.view.posAtDOM(section, 0) - 1
   const to = from + editor.state.doc.nodeAt(from)!.nodeSize
   editor.view.dispatch(closeHistory(editor.state.tr).delete(from, to))
   expect(css()).toBe(original)
-  expect(document.querySelector('[data-ophx-toc-style]')!.textContent).toBe('')
+  expect(document.querySelector('[data-ophx-toc-style]')).toBeNull()
   instance.undo()
   expect(css()).toBe(numbered)
   expect((await importOphx(await instance.saveOphx())).styles['default.css']).toBe(numbered)

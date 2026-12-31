@@ -310,14 +310,12 @@ it.each([40, 180])('creates a paragraph only on a click above or below a glossar
   expect(editor.getHTML()).toBe(y === 40 ? '<p>Text</p>' + before : before + '<p>Text</p>')
 })
 
-it('migrates legacy glossary grid styles without changing table captions', async () => {
+it('preserves legacy glossary grid styles and table captions on export', async () => {
   create()
   const css = `dl > caption { grid-column: 1 / -1; }
 dl:not(:has(> caption))::before { content: ""; grid-row: 1; grid-column: 1; }
 table > caption { text-align: right; }`
   const html = '<dl><caption>Terms</caption><dt>A</dt><dd>B</dd></dl>'
   const doc = await importOphx(await exportOphx(html, { styles: { 'old.css': css } }))
-  expect(doc.styles['old.css']).toContain('dl > dlcaption { grid-column: 1 / -1; }')
-  expect(doc.styles['old.css']).not.toContain('grid-row: 1')
-  expect(doc.styles['old.css']).toContain('table > caption { text-align: right; }')
+  expect(doc.styles['old.css']).toBe(css)
 })

@@ -1,4 +1,4 @@
-import { parseOphxHtml, upgradeGlossaryStyles } from './glossary-markup.js'
+import { parseOphxHtml } from './glossary-markup.js'
 import { normalizeTableMarkup } from './table-markup.js'
 import { defaultDocumentStyles } from './document-styles.js'
 import { checkSectionAttributes } from './section-attributes.js'
@@ -268,9 +268,6 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   }
   const activeStylesheet = resolveActiveStylesheet(options.activeStylesheet, Object.keys(styles))
   omitBlankParagraphs(document.body)
-  if (document.querySelector('dl')) {
-    for (const name of Object.keys(styles)) styles[name] = upgradeGlossaryStyles(styles[name])
-  }
   for (const [filename, source] of Object.entries(styles)) resources.push({ name: filename, content: source })
 
   const styleLinks = activeStylesheet

@@ -7,7 +7,7 @@ import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
 import { pickerImageHandlers, toolbarImageHandlers } from './image-paste.js'
 import { editTitleGroup } from './title-group.js'
 import { isTocSection } from './toc.js'
-import { insertOrUpdateToc, updateContents } from './toc-command.js'
+import { insertOrUpdateToc } from './toc-command.js'
 import { navigateToId } from './navigation.js'
 import { documentProperties } from './document-properties.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
@@ -111,7 +111,7 @@ export function insertionActions(editor: Editor, locale: OphxLocale) {
           break
         case 'toc': insertOrUpdateToc(editor, locale); break
         case 'link': dialogs?.link(); break
-        default: runAction(action, editor, locale)
+        default: runAction(action, editor)
       }
     }
     return { ...button, run }
@@ -309,7 +309,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
       }
       if (!canEditStructure(editor)) return
       if (item.action === 'image') imageInput.click()
-      else runAction(item.action, editor, locale)
+      else runAction(item.action, editor)
     })
     buttons.set(item.action, button)
   }
@@ -874,7 +874,7 @@ function joinCodeLines(editor: Editor) {
   }).run()
 }
 
-function runAction(action: string, editor: Editor, locale: OphxLocale): void {
+function runAction(action: string, editor: Editor): void {
   if (action === 'clearFormatting') {
     if (clearSelectedFormatting(editor)) editor.view.focus()
     return
@@ -913,8 +913,8 @@ function runAction(action: string, editor: Editor, locale: OphxLocale): void {
     case 'strike': chain.toggleStrike().run(); break
     case 'bullet': toggleListMode(editor, 'bulletList'); break
     case 'ordered': toggleListMode(editor, 'orderedList'); break
-    case 'indent': hierarchyAction(editor, 1)?.(locale); break
-    case 'outdent': hierarchyAction(editor, -1)?.(locale); break
+    case 'indent': hierarchyAction(editor, 1)?.(); break
+    case 'outdent': hierarchyAction(editor, -1)?.(); break
   }
 }
 
@@ -988,9 +988,8 @@ function hierarchyAction(editor: Editor, delta: -1 | 1) {
     if (!$from.sameParent($to) || next < 2 || next > 6) return
     const pos = $from.before()
     if (isTocSection($from.node(-1))) return
-    return (locale: OphxLocale) => {
+    return () => {
       const tr = closeHistory(editor.state.tr).setNodeAttribute(pos, 'level', next)
-      updateContents(tr, locale)
       editor.view.dispatch(tr.scrollIntoView())
       editor.view.focus()
     }

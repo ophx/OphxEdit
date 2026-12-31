@@ -1,6 +1,6 @@
-import { anchorId } from './link-caption.js'
+import { DOMSerializer } from '@tiptap/pm/model'
 import { Plugin, type EditorState } from '@tiptap/pm/state'
-import { Node } from '@tiptap/core'
+import { Mark, Node } from '@tiptap/core'
 import type { Node as ModelNode } from '@tiptap/pm/model'
 
 export function isTocSection(node: ModelNode) {
@@ -11,18 +11,15 @@ export function isTocSection(node: ModelNode) {
 // or other author content between their generated headings and lists.
 export function normalizeContents(state: EditorState) {
   let first: number | undefined
-  const glossaryIds = new Set<string>()
   const duplicates: number[] = []
   state.doc.descendants((node, pos) => {
     if (isTocSection(node)) {
       if (first === undefined) first = pos
       else duplicates.push(pos)
-    } else if (node.type.name === 'ophxGlossary' && node.attrs.id) {
-      glossaryIds.add(node.attrs.id)
     }
     return !node.isTextblock && node.type.name !== 'ophxTocList'
   })
-  if (first === undefined || (!duplicates.length && !glossaryIds.size)) return null
+  if (!duplicates.length) return null
   const tr = state.tr
   for (const pos of duplicates.reverse()) {
     const section = tr.doc.nodeAt(pos)!
@@ -37,28 +34,16 @@ export function normalizeContents(state: EditorState) {
     })
     tr.replaceWith(pos, pos + section.nodeSize, keep)
   }
-  // Older editors listed glossaries as tables. Preserve unrelated links and notes.
-  if (glossaryIds.size) {
-    const contentStart = first + 1
-    const section = tr.doc.nodeAt(first)!
-    section.forEach((list, offset, index) => {
-      if (list.type.name !== 'ophxTocList' || list.attrs.dataType !== 'list-of-tables') return
-      const keep = list.content.content.filter(item => {
-        const href = item.firstChild?.attrs.href
-        return item.childCount > 1 || !href?.startsWith('#') || !glossaryIds.has(anchorId(href))
-      })
-      if (keep.length === list.childCount) return
-      const start = tr.mapping.map(contentStart + offset)
-      if (keep.length) {
-        tr.replaceWith(start, start + list.nodeSize, list.type.create(list.attrs, keep))
-      } else {
-        const prev = index > 0 ? section.child(index - 1) : null
-        const titleSize = prev?.type.name === 'heading' && prev.attrs.level === 3 ? prev.nodeSize : 0
-        tr.delete(start - titleSize, start + list.nodeSize)
-      }
-    })
-  }
   return tr.docChanged ? tr : null
+}
+
+function renderItem(node: ModelNode) {
+  // Flatten the internal line so the link remains a direct child of li.
+  const item = document.createElement('li')
+  const serializer = DOMSerializer.fromSchema(node.type.schema)
+  serializer.serializeFragment(node.child(0).content, {}, item)
+  if (node.childCount > 1) item.append(serializer.serializeNode(node.child(1)))
+  return item
 }
 
 // Ordinary listItem requires a paragraph. OPHX contents use a direct link,
@@ -124,20 +109,36 @@ export const tocNodes = [
         tag: ':is(nav, section)[data-type="toc"] > ul:is([data-type="table-of-contents"], [data-type="list-of-tables"], [data-type="list-of-figures"],[data-type="list-of-glossaries"])',
         priority: 80,
       },
-      { tag: 'ul', context: 'ophxTocItem/', priority: 80 },
+      { tag: 'ul', context: 'ophxTocItem/|ophxTocLine/', priority: 80 },
     ],
     renderHTML: ({ HTMLAttributes }) => ['ul', HTMLAttributes, 0],
   }),
   Node.create({
     name: 'ophxTocItem',
-    content: 'ophxTocLink ophxTocList?',
-    parseHTML: () => [{ tag: 'li', context: 'ophxTocList/', priority: 80 }],
-    renderHTML: () => ['li', 0],
+    content: 'ophxTocLine ophxTocList?',
+    parseHTML: () => [{
+      tag: 'li', context: 'ophxTocList/', priority: 80,
+      contentElement(item) {
+        const suffix = item.querySelector(':scope > a')?.nextSibling?.nodeValue
+        if (!suffix || !/^\s*\.{2,}\s*\d+\s*$/.test(suffix)) return item
+        const copy = item.cloneNode(true) as HTMLElement
+        copy.querySelector(':scope > a')!.nextSibling!.remove()
+        return copy
+      },
+    }],
+    renderHTML: ({ node }) => renderItem(node),
+    addNodeView() {
+      // ProseMirror cannot patch child content without a contentDOM.
+      return ({ node }) => ({ dom: renderItem(node), update: next => node.eq(next) })
+    },
   }),
   Node.create({
-    name: 'ophxTocLink',
+    name: 'ophxTocLine',
     content: 'text*',
-    marks: '',
+    marks: 'ophxTocLink',
+  }),
+  Mark.create({
+    name: 'ophxTocLink',
     addAttributes: () => ({
       href: { default: null },
       title: { default: null },
@@ -148,7 +149,8 @@ export const tocNodes = [
     parseHTML: () => [
       // Earlier editor builds wrapped the link in a paragraph.
       { tag: 'p', context: 'ophxTocItem/', priority: 80, skip: true },
-      { tag: 'a', context: 'ophxTocItem/', priority: 80 },
+      // Match before Tiptap Link adds its default target and rel.
+      { tag: 'a', context: 'ophxTocItem/|ophxTocLine/', priority: 1100 },
     ],
     renderHTML: ({ HTMLAttributes }) => ['a', HTMLAttributes, 0],
   }),

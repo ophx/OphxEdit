@@ -1,7 +1,7 @@
-import type { Transaction } from '@tiptap/pm/state'
+import { tocLabels } from './toc-numbering.js'
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
-import type { Node as ModelNode } from '@tiptap/pm/model'
+import type { Mark, Node as ModelNode } from '@tiptap/pm/model'
 import { captionInfo } from './caption-numbering.js'
 import { canEditStructure } from './extensions.js'
 import type { OphxLocale } from './i18n.js'
@@ -11,20 +11,14 @@ import { isTocSection } from './toc.js'
 
 interface Entry {
   level: number
-  link: ModelNode
+  line: ModelNode
   children: Entry[]
 }
 
 export function insertOrUpdateToc(editor: Editor, locale: OphxLocale) {
   if (!canEditStructure(editor)) return
   const tr = closeHistory(editor.state.tr)
-  const at = updateContents(tr, locale, true)
-  if (tr.docChanged) editor.view.dispatch(tr)
-  if (at !== undefined) navigateTo(editor, at + 1)
-}
-
-// Apply section settings and refresh an existing outline in the same undo step.
-export function updateContents(tr: Transaction, locale: OphxLocale, create = false) {
+  const labels = tocLabels(tr.doc, editor.view.dom.lang)
   const { doc, selection } = tr
   const { schema } = doc.type
   const ids = new Map<string, number>()
@@ -33,12 +27,12 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
     if (isTocSection(node)) existing ??= pos
     if (node.attrs.id && !ids.has(node.attrs.id)) ids.set(node.attrs.id, pos)
   })
-  if (existing === undefined && !create) return
 
   const current = existing === undefined ? null : doc.nodeAt(existing)
-  const links = new Map<string, ModelNode>()
+  const linksByHref = new Map<string, Mark>()
   current?.descendants(node => {
-    if (node.type === schema.nodes.ophxTocLink) links.set(node.attrs.href, node)
+    const link = schema.marks.ophxTocLink.isInSet(node.marks)
+    if (link) linksByHref.set(link.attrs.href, link)
   })
 
   const root: Entry[] = []
@@ -63,8 +57,11 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
     }
     const label = caption?.title || node.textContent.trim() || locale.toolbar.untitled
     const href = '#' + id
-    const link = schema.nodes.ophxTocLink.createChecked(links.get(href)?.attrs ?? { href }, schema.text(label))
-    const entry: Entry = { level, link, children: [] }
+    const link = linksByHref.get(href) ?? schema.marks.ophxTocLink.create({ href })
+    const text = schema.text(label, [link])
+    const prefix = labels.get(pos)
+    const line = schema.nodes.ophxTocLine.createChecked(null, prefix ? [schema.text(prefix + ' '), text] : [text])
+    const entry: Entry = { level, line, children: [] }
     if (caption) {
       lists[caption.kind].push(entry)
       return
@@ -76,8 +73,8 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
   })
 
   function list(entries: Entry[], dataType?: string): ModelNode {
-    const items = entries.map(({ link, children }) =>
-      schema.nodes.ophxTocItem.createChecked(null, children.length ? [link, list(children)] : [link]))
+    const items = entries.map(({ line, children }) =>
+      schema.nodes.ophxTocItem.createChecked(null, children.length ? [line, list(children)] : [line]))
     return schema.nodes.ophxTocList.createChecked(dataType ? { dataType } : null, items)
   }
 
@@ -116,5 +113,6 @@ export function updateContents(tr: Transaction, locale: OphxLocale, create = fal
   const at = existing ?? (depth === $from.depth ? $from.pos : $from.after(depth + 1))
   if (!current) tr.insert(at, section)
   else if (!current.eq(section)) tr.replaceWith(at + 1, at + current.nodeSize - 1, blocks)
-  return at
+  if (tr.docChanged) editor.view.dispatch(tr)
+  navigateTo(editor, at + 1)
 }

@@ -87,19 +87,19 @@ it('round trips the selected style without duplicating prefixes or changing othe
   const figure = document.querySelector<HTMLSelectElement>('select[name="figureStyle"]')!
   style(figure, 'upper-roman')
   const styles = { 'a.css': 'body {}', 'b.css': 'p {}' }
-  const file = await instance.saveOphx({ specVersion: '0.4.7', styles, activeStylesheet: 'b.css' })
+  const override = await instance.saveOphx({ specVersion: '0.4.7', styles, activeStylesheet: 'b.css' })
+  expect((await importOphx(override)).styles).toEqual(styles)
+  const file = await instance.saveOphx({ specVersion: '0.4.7' })
   style(select, '')
   await instance.loadOphx(file)
   expect(select.value).toBe('upper-roman')
   expect(figure.value).toBe('upper-roman')
   const saved = await importOphx(await instance.saveOphx())
-  expect(saved.styles['a.css']).toBe(styles['a.css'])
-  expect(saved.styles['b.css'].match(/counter-reset/g)).toHaveLength(1)
-  expect(saved.styles['b.css']).toContain('counter(ophx-figure, upper-roman)')
+  expect(saved.styles['default.css']).toContain('counter(ophx-figure, upper-roman)')
   expect(saved.html).toContain('<caption>Title</caption>')
   style(select, '')
   style(figure, '')
-  expect((await importOphx(await instance.saveOphx())).styles).toEqual(styles)
+  expect((await importOphx(await instance.saveOphx())).styles['default.css']).not.toContain('counter(ophx-figure, upper-roman)')
 })
 
 it('supports undo and respects fill and view modes', () => {

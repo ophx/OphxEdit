@@ -527,7 +527,7 @@ it('inserts standalone contents from a blank line without a toolbar or headings'
   expect(editor.view.dom.querySelector('ul')).toBeNull()
 })
 
-it('refreshes the existing contents immediately when explicitly including the first section heading', async () => {
+it('refreshes section inclusion only on the contents command', async () => {
   const toolbar = document.body.appendChild(document.createElement('div'))
   const panel = document.body.appendChild(document.createElement('div'))
   const editor = create({ toolbar, panel, content: '<section data-include-toc="false"><h2>Title</h2></section>' +
@@ -535,6 +535,8 @@ it('refreshes the existing contents immediately when explicitly including the fi
   const labels = () => Array.from(editor.view.dom.querySelectorAll('section[data-type="toc"] a'), a => a.textContent)
   openHeading()
   button('includeToc').click()
+  expect(labels()).toEqual([])
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   expect(labels()).toEqual(['Title', 'Intro'])
   expect(panel.querySelector('.ophx-panel__heading')?.textContent).toBe('Title')
   const id = editor.view.dom.querySelector('h2')!.id
@@ -545,6 +547,8 @@ it('refreshes the existing contents immediately when explicitly including the fi
   expect(editor.state.selection.$from.parent.textContent).toBe('Title')
   openHeading()
   button('includeToc').click()
+  expect(labels()).toEqual(['Title', 'Intro'])
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   expect(labels()).toEqual(['Intro'])
   const excluded = panel.querySelector<HTMLButtonElement>('.ophx-panel__heading')!
   expect(excluded.textContent).toBe('Title')
@@ -566,6 +570,7 @@ it('numbers an explicitly enabled H2 and its children in the document and both o
       el => el.getAttribute('data-heading-number'))
     expect(numbers(editor.view.dom)).toEqual(expected)
     expect(numbers(panel)).toEqual(expected)
+    toolbar.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
     expect(tocLabels(editor.view.dom).filter(Boolean)).toEqual(expected)
   }
   check(['1.', '1.1', '1.1.1', '2.'])
@@ -1032,7 +1037,7 @@ it('converts an inline icon to a figure between formatted paragraphs and back', 
   expect(editor.getHTML()).toBe(before)
 })
 
-it.each([true, false])('keeps caption text and removes the converted figure from contents (caption first: %s)', async first => {
+it.each([true, false])('keeps caption text and lists the converted figure until refresh (caption first: %s)', async first => {
   const caption = '<figcaption><strong>Map</strong></figcaption>'
   const toolbar = document.body.appendChild(document.createElement('div'))
   const editor = create({ toolbar, content: '<p>Start</p><figure>' + (first ? caption + picture : picture + caption) + '</figure>' })
@@ -1040,10 +1045,13 @@ it.each([true, false])('keeps caption text and removes the converted figure from
   expect(editor.getHTML()).toContain('list-of-figures')
   expect(imageMenu(editor)).toBe(true)
   button('convertToIcon').click()
-  expect(editor.getHTML()).not.toContain('list-of-figures')
+  expect(editor.getHTML()).toContain('list-of-figures')
   expect(editor.getHTML()).toContain('<p><strong>Map</strong></p>')
   expect(editor.state.selection.$from.nodeBefore?.type.name).toBe('inlineImage')
   await instance.loadOphx(await instance.saveOphx())
+  expect(editor.getHTML()).toContain('list-of-figures')
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  expect(editor.getHTML()).not.toContain('list-of-figures')
   expect(editor.view.dom.querySelector('p img[src]')?.getAttribute('alt')).toBe('Map')
   expect(editor.getHTML()).not.toContain('<figure')
 })

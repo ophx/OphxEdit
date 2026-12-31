@@ -2,10 +2,8 @@ import { Fragment, type Node } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
 import { NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { iconAttributes } from './image-paste.js'
-import { updateContents } from './toc-command.js'
-import type { OphxLocale } from './i18n.js'
 
-export function imageConversion(state: EditorState, locale: OphxLocale) {
+export function imageConversion(state: EditorState) {
   const { selection, schema } = state
   if (!(selection instanceof NodeSelection)) return null
   const { node, $from, from, to } = selection
@@ -32,7 +30,6 @@ export function imageConversion(state: EditorState, locale: OphxLocale) {
     return () => {
       const tr = closeHistory(state.tr).replaceWith($from.before(), $from.after(), blocks)
       tr.setSelection(NodeSelection.create(tr.doc, pos + 1))
-      if (parent.type === schema.nodes.heading) updateContents(tr, locale)
       return tr
     }
   } else if (node.type === image) {
@@ -55,7 +52,6 @@ export function imageConversion(state: EditorState, locale: OphxLocale) {
     return () => {
       const tr = closeHistory(state.tr).replaceWith(start, end, blocks)
       tr.setSelection(TextSelection.create(tr.doc, caret))
-      if (wrapped) updateContents(tr, locale)
       return tr
     }
   }

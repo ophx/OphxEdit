@@ -302,7 +302,7 @@ it('leaves an editable paragraph after clearing a sole contents title', () => {
   expect(editor.getHTML()).toBe('<p>Текст</p>')
 })
 
-it('removes only glossary entries from imported table lists and drops empty groups', async () => {
+it('keeps old glossary links in table lists until manual refresh', async () => {
   create()
   const glossary = '<dl id="terms"><caption>Термины</caption><dt>A</dt><dd>B</dd></dl>'
   const link = '<li><a href="#terms">Термины</a></li>'
@@ -311,11 +311,10 @@ it('removes only glossary entries from imported table lists and drops empty grou
   const saved = await importOphx(await instance.saveOphx())
   expect(saved.html).toContain('href="#data"')
   expect(saved.html).toContain('href="#terms">Словарь')
-  expect(saved.html).not.toContain('href="#terms">Термины')
-  instance.setContent(contents.replace('#data', '#terms') + glossary)
+  expect(saved.html).toContain('href="#terms">Термины')
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
   expect(instance.getHTML()).not.toContain('list-of-tables')
-  expect(instance.getHTML()).not.toContain('Таблицы')
-  expect(instance.getHTML()).toContain('list-of-figures')
+  expect(instance.getHTML()).toContain('list-of-glossaries')
 })
 
 it('refreshes an old outline with one glossary list and follows its links after reload', async () => {
@@ -334,4 +333,77 @@ it('refreshes an old outline with one glossary list and follows its links after 
   expect(links[0].textContent).toBe('Словарь')
   links[0].click()
   expect(editor.state.selection.$from.parent.type.name).toBe('ophxGlossaryCaption')
+})
+
+it('keeps section numbers before links without page suffixes across reloads', async () => {
+  create('<p>Start</p><h2 id="intro">Введение</h2><h3 id="part">Детали</h3>')
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  let file = await instance.saveOphx()
+  for (let i = 0; i < 2; i++) {
+    const saved = await instance.loadOphx(file)
+    expect(saved.html).toContain('<li>1. <a href="#intro">Введение</a><ul>')
+    expect(saved.html).toContain('<li>1.1 <a href="#part">Детали</a></li>')
+    expect(saved.styles['default.css']).not.toContain('ophx-toc-numbers')
+    const live = instance.editor.view.dom.querySelector('section[data-type="toc"] li')!
+    expect(live.firstChild?.nodeValue).toBe('1. ')
+    expect(live.querySelector('a')?.nextSibling?.nodeName).toBe('UL')
+    expect(live.outerHTML).toBe(new DOMParser().parseFromString(saved.html, 'text/html').querySelector('li')!.outerHTML)
+    expect(document.querySelector('[data-ophx-toc-style]')).toBeNull()
+    expect(instance.getHTML()).toContain('Введение</a><ul>')
+    file = await instance.saveOphx()
+  }
+})
+
+it('keeps stored section numbers until refresh and drops obsolete page suffixes', async () => {
+  create()
+  const styles = { 'a.css': 'h2 { color: red }', 'b.css': 'dl > caption { color: blue }' }
+  const html = '<section data-type="toc"><ul data-type="table-of-contents">' +
+    '<li>99. <a href="#intro">Intro</a>.....12</li></ul></section>' +
+    '<section data-autonumbers="true"><h2 id="intro">Intro</h2></section>'
+  instance.setContent(html, { styles })
+  const before = instance.getHTML()
+  expect(before).toContain('<li>99. <a href="#intro">Intro</a></li>')
+  const saved = await importOphx(await instance.saveOphx())
+  expect(saved.html).toContain('Intro</a></li>')
+  expect(saved.styles).toEqual(styles)
+  expect(instance.getHTML()).toBe(before)
+  await instance.loadOphx(await instance.saveOphx())
+  expect(instance.getHTML()).toContain('99. <a href="#intro">Intro</a>')
+  document.querySelector<HTMLButtonElement>('[data-action="toc"]')!.click()
+  expect(instance.getHTML()).toContain('1. <a href="#intro">Intro</a>')
+})
+
+it('keeps titles and membership through edits and save until the user refreshes', async () => {
+  const root = create('<p>Start</p><h2 id="intro">Intro</h2>')
+  vi.spyOn(instance.editor.view, "coordsAtPos").mockReturnValue(new DOMRect(0, 0, 1, 18))
+  const refresh = document.querySelector<HTMLButtonElement>('[data-action="toc"]')!
+  refresh.click()
+  const outline = () => root.querySelector('section[data-type="toc"] > ul')!.innerHTML
+  const snapshot = outline()
+  const editor = instance.editor
+  const pos = editor.view.posAtDOM(root.querySelector('#intro')!, 0)
+  editor.view.dispatch(editor.state.tr.insertText('New title', pos, pos + 5))
+  editor.commands.insertContentAt(editor.state.doc.content.size, '<h2>Next</h2>')
+  expect(outline()).toBe(snapshot)
+  await instance.loadOphx(await instance.saveOphx())
+  expect(outline()).toBe(snapshot)
+  refresh.click()
+  expect(Array.from(root.querySelectorAll('section[data-type="toc"] a'), a => a.textContent))
+    .toEqual(['New title', 'Next'])
+  instance.undo()
+  expect(outline()).toBe(snapshot)
+})
+
+it('round trips numbers as text and links as marks in current JSON', () => {
+  create('<section data-type="toc"><ul data-type="table-of-contents">' +
+    '<li>2.3 <a href="#intro">Intro</a></li></ul></section>')
+  const json = instance.getJSON()
+  const item = json.content![0].content![0].content![0]
+  expect(item.attrs?.prefix).toBeUndefined()
+  expect(item.content).toMatchObject([{ type: 'ophxTocLine', content: [
+    { type: 'text', text: '2.3 ' },
+    { type: 'text', text: 'Intro', marks: [{ type: 'ophxTocLink', attrs: { href: '#intro' } }] },
+  ] }])
+  instance.setContent(json)
+  expect(instance.getHTML()).toContain('<li>2.3 <a href="#intro">Intro</a></li>')
 })

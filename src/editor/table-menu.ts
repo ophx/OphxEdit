@@ -2,7 +2,6 @@ import { imageConversion } from './image-conversion.js'
 import { scrollRoots } from './dom-scope.js'
 import type { PasteImages } from './image-paste.js'
 import { editFigureCaption } from './figure-caption.js'
-import { updateContents } from './toc-command.js'
 import { blockCaptionSeed } from './caption-numbering.js'
 import { glossaryActions, glossaryRow } from './glossary.js'
 import { headingSection } from './section-menu.js'
@@ -198,7 +197,6 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       if (!current) return
       if (action === 'section' ? !current.canToggle : !current.canEditFlags) return
       const tr = action === 'section' ? current.toggle() : current[action].toggle()
-      if (action === 'includeToc') updateContents(tr, locale)
       editor.view.dispatch(tr)
       editor.view.focus()
     }
@@ -234,7 +232,7 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
     const alignment = figure?.attrs['data-align'] ?? node.attrs.alignment
     menu.append(doc.createElement('hr'))
     const inline = node.type.name === 'inlineImage'
-    const convert = imageConversion(editor.state, locale)
+    const convert = imageConversion(editor.state)
     command(inline ? 'convertToFigure' : 'convertToIcon', inline ? t.convertToFigure! : t.convertToIcon!,
       !!convert, () => {
         close()

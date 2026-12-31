@@ -17,11 +17,11 @@ Choose **Editor style** in the **Document stylesheet** menu to add and apply the
 
 The editor keeps active and alternative stylesheets and previews fonts, colors, alignment, spacing, dimensions, borders and list markers. CSS variables and selectors are scoped to the document. The preview skips external resources, pseudo-elements, `@media` rules and custom CSS counters from the file. The editor creates and links `default.css` for new documents. It keeps the linked stylesheet on open. If no stylesheet is linked, it uses the existing `default.css` or creates one from the built-in style. Alternative files are preserved. In `editor.saveOphx()`, `activeStylesheet: null` selects `default.css`. To export without a stylesheet link, use `exportOphx()` with `activeStylesheet: null`.
 
-The active stylesheet controls H2–H6 numbering. Without recognized rules, numbers are hidden by default. Choosing a format in the side panel updates only the active file. Switching styles recalculates labels in the document, table of contents and outline.
+The active stylesheet controls H2–H6 numbering. Without recognized rules, numbers are hidden by default. Choosing a format in the side panel updates only the active file. Switching styles recalculates document and sidebar labels. Only the Table of Contents command refreshes entries, titles and numbers. Saving and reopening preserve the last generated contents.
 
 The editor reads simple rules for `body`, `h2`–`h6` and heading `::before` separately. It supports `counter-reset`, `counter-increment`, `counter-set` and `content` with `counter()` in `decimal`, `upper-roman` and `lower-roman` formats. Numbering does not emulate complex selectors or the full CSS cascade.
 
-The editor updates TOC link numbers in the active stylesheet while you edit. Each numbered link gets a `::before` rule with its current label. A normal save writes this CSS to the archive. Extract the linked stylesheet alongside `document.html` to see the numbers in a browser. Editing the HTML outside the editor does not recalculate TOC labels.
+The editor and saved HTML use the same plain text before each TOC link. No per-link CSS rules are generated.
 
 The active stylesheet can hide a contents list and its heading with two selectors. The links remain in the archive. This example hides the list of tables.
 
