@@ -1111,7 +1111,7 @@ it('discards legacy wrapping but keeps the figure alignment and caption', async 
   const html = await readZipEntryText(file, 'document.html')
   expect(html).not.toContain('data-ophx-wrap')
   expect(html).toContain('<figure data-align="right">')
-  expect(html).toContain('<figcaption>Map</figcaption></figure><p>After</p>')
+  expect(html).toMatch(/<figcaption>Map<\/figcaption>\s*<\/figure>\s*<p>After<\/p>/)
   expect(await readZipEntryText(file, 'default.css')).not.toContain('data-ophx-wrap')
 })
 

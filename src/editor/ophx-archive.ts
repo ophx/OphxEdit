@@ -131,6 +131,31 @@ function omitBlankParagraphs(body: HTMLElement) {
   }
 }
 
+// Only indent structural children. Whitespace in inline runs and code is document data.
+const containers = new Set(['body', 'section', 'hgroup', 'blockquote', 'div', 'ul', 'ol', 'li',
+  'table', 'colgroup', 'thead', 'tbody', 'tr', 'td', 'th', 'dl', 'figure'])
+const blocks = new Set([...containers, 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'hr',
+  'caption', 'col', 'dlcaption', 'dthd', 'ddhd', 'dt', 'dd', 'figcaption'])
+
+function formatBlocks(parent: Element, indent: string, pretty: boolean) {
+  if (!containers.has(parent.localName) || !parent.childElementCount || parent.hasAttribute('data-ophx-field')) return
+  const children = Array.from(parent.children)
+  if (children.length === 1 && children[0].localName === 'p' && ['li', 'th', 'td'].includes(parent.localName)) return
+  const nested = indent + '  '
+  for (const child of children) formatBlocks(child, nested, pretty)
+  if (children.some(child => !blocks.has(child.localName) &&
+      !(parent.localName === 'figure' && ['img', 'video'].includes(child.localName)))) return
+  const gaps = Array.from(parent.childNodes).filter(node => node.nodeType !== 1)
+  if (gaps.some(node => node.nodeType !== 3 || /[^ \t\r\n]/.test(node.textContent ?? ''))) return
+  for (const gap of gaps) {
+    if (pretty || gap.textContent === '\n' + nested || gap.textContent === '\n' + indent) gap.remove()
+  }
+  if (pretty) {
+    for (const child of children) child.before('\n' + nested)
+    parent.append('\n' + indent)
+  }
+}
+
 /** Creates a versioned archive, defaulting to 0.4.7. */
 export async function exportOphx(html: string, options: OphxExportOptions = {}): Promise<Blob> {
   const version = options.specVersion ?? OPHX_SPEC_VERSION
@@ -277,7 +302,14 @@ export async function exportOphx(html: string, options: OphxExportOptions = {}):
   const bodyEditable = options.bodyContentEditable
     ? ` contenteditable="${options.bodyContentEditable}"`
     : ''
-  const serializedHtml = `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${styleLinks}</head><body${bodyEditable}>${document.body.innerHTML}</body></html>`
+  formatBlocks(document.body, '  ', true)
+  const serializedHtml = `<!doctype html>
+<html lang="${escapeHtml(language)}">
+  <head>
+    <meta charset="utf-8">
+    <title>${escapeHtml(title)}</title>${styleLinks ? '\n    ' + styleLinks : ''}
+  </head>
+  <body${bodyEditable}>${document.body.innerHTML}</body></html>`
 
   // The Rust writer places metadata before document.html.
   const { default: JSZip } = await import('jszip')
@@ -493,6 +525,7 @@ async function parseDocument(source: string, zip: JSZip, mode: 'versioned' | 'le
   // children would turn inherited state into permanent per-block overrides.
   sanitizeDocument(document)
 
+  formatBlocks(document.body, '  ', false)
   const styleEntries = Object.entries(styles)
   return {
     html: document.body.innerHTML,

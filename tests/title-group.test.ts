@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { readZipEntryText } from './helpers/zip.js'
+import { importOphx } from '../src/editor/ophx-archive.js'
 import { OphxEditor } from '../src/editor/ophx-editor.js'
 
 let instance: OphxEditor
@@ -62,11 +62,11 @@ it('creates a subtitle on Enter, refocuses it and exits to a new paragraph', asy
   expect(editor.state.selection.eq(selection)).toBe(true)
   expect(instance.currentRevision).toBe(revision)
   const saved = '<hgroup><h1>Title</h1><p>Subtitle</p></hgroup><h2>Part</h2>'
-  expect(await readZipEntryText(archive, 'document.html')).toContain('<body>' + saved + '</body>')
+  expect((await importOphx(archive)).html).toBe(saved)
   await instance.loadOphx(archive)
   // Tiptap adds a trailing editing paragraph after the heading when reopening.
   expect(editor.getHTML()).toBe(saved + '<p></p>')
-  expect(await readZipEntryText(await instance.saveOphx(), 'document.html')).toContain('<body>' + saved + '</body>')
+  expect((await importOphx(await instance.saveOphx())).html).toBe(saved)
   expect(editor.view.dom.querySelector('hgroup button')).toBeNull()
   expect(editor.view.dom.querySelector('h2')?.dataset.headingNumber).toBe('1.')
   expect(document.querySelectorAll('#panel .ophx-panel__heading')).toHaveLength(1)
@@ -144,6 +144,6 @@ it('applies H2 to the empty paragraph after a table without changing its last ce
   open()
   option('2').click()
   editor.commands.insertContent('Title')
-  const html = await readZipEntryText(await instance.saveOphx(), 'document.html')
+  const html = (await importOphx(await instance.saveOphx())).html
   expect(html).toContain(table + '<h2>Title</h2>')
 })

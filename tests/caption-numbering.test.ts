@@ -161,7 +161,7 @@ it('uses each automatic prefix only once for new table and glossary captions', a
   const file = await instance.saveOphx()
   const html = await readZipEntryText(file, 'document.html')
   const browser = new DOMParser().parseFromString(html, 'text/html')
-  expect(html).toContain('<dl><dlcaption>Словарь</dlcaption>')
+  expect(html).toMatch(/<dl>\s*<dlcaption>Словарь<\/dlcaption>/)
   expect(html).not.toContain('ophx-dl-caption')
   expect(browser.querySelector('dl > dlcaption')?.textContent).toBe('Словарь')
   const saved = await importOphx(file)

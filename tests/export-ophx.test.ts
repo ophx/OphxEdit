@@ -48,7 +48,14 @@ describe('empty paragraphs in exported document.html', () => {
   async function body(html: string, specVersion = OPHX_SPEC_VERSION) {
     const file = await exportOphx(html, { specVersion })
     const saved = await readZipEntryText(file, 'document.html')
-    return new DOMParser().parseFromString(saved, 'text/html').body
+    const body = new DOMParser().parseFromString(saved, 'text/html').body
+    // Compare the exported structure independently of indentation between blocks.
+    for (const parent of [body, ...body.querySelectorAll('hgroup, section, blockquote, td')]) {
+      for (const node of Array.from(parent.childNodes)) {
+        if (node.nodeType === 3 && !node.textContent?.trim()) node.remove()
+      }
+    }
+    return body
   }
 
   it.each(['0.2.0', '0.3.0', '0.4.6', '0.4.7'] as const)('omits blank lines in %s', async version => {
@@ -78,4 +85,16 @@ describe('empty paragraphs in exported document.html', () => {
       '<p><img src="https://example.org/icon.png" alt="icon"></p><pre>A\n\n  B</pre>'
     expect((await body(html + '<p></p>')).innerHTML).toBe(html)
   })
+})
+
+it('indents structural HTML without reformatting inline text or escaped code', async () => {
+  const prose = '<p>До <strong>текста</strong>! <em>A</em><em>B</em></p>'
+  const code = '<pre><code class="language-html">&lt;ul&gt;\n  &lt;li&gt;A&lt;/li&gt;\n&lt;/ul&gt;\n</code></pre>'
+  const source = '<section>' + prose + code + '</section>'
+  const first = await exportOphx(source)
+  const html = await readZipEntryText(first, 'document.html')
+  expect(html).toContain('    <section>\n      ' + prose + '\n      ' + code + '\n    </section>')
+  const loaded = await importOphx(first)
+  expect(loaded.html).toBe(source)
+  expect(await readZipEntryText(await exportOphx(loaded.html), 'document.html')).toBe(html)
 })
