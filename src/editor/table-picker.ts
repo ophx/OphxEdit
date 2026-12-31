@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type { OphxLocale } from './i18n.js'
-import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
+import { defaultPopoverContainer, scrollRoots, toolbarOwners } from './dom-scope.js'
 import { canEditStructure } from './extensions.js'
 import { applyColumnWidths } from './table-resize.js'
 
@@ -55,6 +55,7 @@ export function mountTablePicker(
   header.parentElement!.append(' ', labels.headerRow)
   submit.textContent = labels.insertTable
   container.append(form)
+  toolbarOwners.set(form, editor.view.dom)
   button?.setAttribute('aria-haspopup', 'dialog')
   button?.setAttribute('aria-expanded', 'false')
 

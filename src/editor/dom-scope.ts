@@ -17,3 +17,20 @@ export function scrollRoots(element: HTMLElement): (Document | ShadowRoot)[] {
   roots.push(element.ownerDocument)
   return roots
 }
+
+// Floating toolbar dialogs can live outside the toolbar, even in a shared container.
+export const toolbarOwners = new WeakMap<Element, HTMLElement>()
+
+// A native file dialog has no relatedTarget. Ignore only its first blur.
+export const pendingImagePickers = new WeakSet<HTMLElement>()
+
+export function focusMovedToToolbar(event?: FocusEvent) {
+  const target = event?.relatedTarget
+  if (event?.target instanceof HTMLElement && pendingImagePickers.delete(event.target) && !target) return true
+  if (!(target instanceof Element) || target.matches('input[type="search"]')) return false
+  for (let node: Element | null = target; node; node = node.parentElement) {
+    const owner = toolbarOwners.get(node)
+    if (owner) return owner === event?.target
+  }
+  return false
+}

@@ -553,6 +553,37 @@ it.each([1, 5])('removes a new paragraph at %i after typing and erasing its text
   expect(editor.getHTML()).toBe('<p>Text</p>')
 })
 
+it('keeps the insertion point in a blank paragraph for its own toolbar and dialogs', () => {
+  const { root, editor, search } = create()
+  editor.commands.setTextSelection(5)
+  press(root, 'Enter')
+  const before = editor.state.doc
+  const caret = editor.state.selection.from
+  for (const target of [
+    search.closest('.ophx-toolbar')!.querySelector('button')!,
+    document.querySelector('.ophx-link-popover__input')!,
+    document.querySelector('.ophx-label-popover input')!,
+  ]) {
+    expect(target).toBeTruthy()
+    root.dispatchEvent(new FocusEvent('blur', { relatedTarget: target }))
+    expect(editor.state.doc.eq(before)).toBe(true)
+    expect(editor.state.selection.from).toBe(caret)
+  }
+  const other = create()
+  const otherButton = other.search.closest('.ophx-toolbar')!.querySelector('button')!
+  root.dispatchEvent(new FocusEvent('blur', { relatedTarget: otherButton }))
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+})
+
+it('removes the unused paragraph when focus moves to the toolbar search field', () => {
+  const { root, editor, search } = create()
+  editor.commands.setTextSelection(5)
+  press(root, 'Enter')
+  expect(editor.state.doc.childCount).toBe(2)
+  root.dispatchEvent(new FocusEvent('blur', { relatedTarget: search }))
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+})
+
 it('removes an existing empty paragraph on blur without touching other blank lines', () => {
   const { root, editor } = create('<p>Text</p><p></p><p>More</p><p></p>')
   editor.commands.setTextSelection(7)

@@ -1,3 +1,4 @@
+import { focusMovedToToolbar } from './dom-scope.js'
 import { Fragment, Slice, type Node, type ResolvedPos } from '@tiptap/pm/model'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
@@ -72,7 +73,8 @@ export function emptyParagraphCleanup(canEdit: () => boolean) {
     appendTransaction(transactions, previous, state) {
       const { $head } = previous.selection
       if ($head.parent.type.name !== 'paragraph' || !proseContainers.has($head.node(-1).type.name)) return null
-      const blur = transactions.some(tr => tr.getMeta('blur'))
+      const blur = transactions.find(tr => tr.getMeta('blur'))?.getMeta('blur')
+      if (focusMovedToToolbar(blur?.event)) return null
       if (!blur && !transactions.some(tr => tr.selectionSet)) return null
       if (!canEdit() || transactions.some(tr => tr.getMeta('ophxReplaceDocument') || isHistoryTransaction(tr))) return null
 

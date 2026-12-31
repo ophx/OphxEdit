@@ -210,6 +210,36 @@ function mockDimensions(...sizes: [number, number][]) {
   vi.stubGlobal('Image', class extends Image { decode = decode })
 }
 
+function openImagePickerOnNewLine() {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, content: '<p>Before</p><p>After</p>' })
+  editor.commands.setTextSelection(7)
+  editor.view.focus()
+  editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  const input = toolbar.querySelector<HTMLInputElement>('input[type=file]')!
+  toolbar.querySelector<HTMLButtonElement>('[data-action="image"]')!.click()
+  // Native file dialogs can blur the editor without a DOM focus target.
+  editor.view.dom.blur()
+  expect(editor.getHTML()).toBe('<p>Before</p><p></p><p>After</p>')
+  return { editor, input }
+}
+
+it('inserts a picked illustration on the line created with Enter', async () => {
+  const { editor, input } = openImagePickerOnNewLine()
+  mockDimensions([800, 600])
+  Object.defineProperty(input, 'files', { value: [png] })
+  input.dispatchEvent(new Event('change'))
+  await vi.waitFor(() => expect(editor.getHTML()).toMatch(/^<p>Before<\/p><figure><img [^>]+><\/figure><p>After<\/p>$/))
+})
+
+it('restores normal blank paragraph cleanup after cancelling the image picker', () => {
+  const { editor, input } = openImagePickerOnNewLine()
+  input.dispatchEvent(new Event('cancel'))
+  editor.view.focus()
+  editor.view.dom.blur()
+  expect(editor.getHTML()).toBe('<p>Before</p><p>After</p>')
+})
+
 it.each(['paste', 'drop', 'picker'])('inserts a 64px icon in place via %s and keeps typing after it', async method => {
   const toolbar = document.body.appendChild(document.createElement('div'))
   const editor = create({ toolbar })

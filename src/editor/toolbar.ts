@@ -3,7 +3,7 @@ import { editorStylesheetName } from './document-styles.js'
 import { canClearFormatting, clearSelectedFormatting } from './text-formatting.js'
 import { mountTablePicker } from './table-picker.js'
 import { isParagraphEdit } from './paragraph-edit.js'
-import { defaultPopoverContainer, scrollRoots } from './dom-scope.js'
+import { defaultPopoverContainer, pendingImagePickers, scrollRoots, toolbarOwners } from './dom-scope.js'
 import { pickerImageHandlers, toolbarImageHandlers } from './image-paste.js'
 import { editTitleGroup } from './title-group.js'
 import { isTocSection } from './toc.js'
@@ -65,7 +65,11 @@ function createImageInput(editor: Editor, onInsertImage?: ToolbarOptions['onInse
   imageInput.type = 'file'
   imageInput.accept = 'image/*'
   imageInput.hidden = true
+  const surface = editor.view.dom
+  imageInput.addEventListener('click', () => pendingImagePickers.add(surface))
+  imageInput.addEventListener('cancel', () => pendingImagePickers.delete(surface))
   imageInput.addEventListener('change', () => {
+    pendingImagePickers.delete(surface)
     const file = imageInput.files?.[0]
     if (file && !editor.isDestroyed && canEditStructure(editor)) {
       const insert = pickerImageHandlers.get(editor)
@@ -138,6 +142,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   const tools = ownerDocument.createElement('div')
   tools.className = 'ophx-toolbar__tools'
   host.append(tools)
+  toolbarOwners.set(host, editor.view.dom)
 
   const setPopupVisible = (node: HTMLElement, visible: boolean) => {
     node.style.display = visible ? '' : 'none'
@@ -346,6 +351,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     </div>
   `
   popoverContainer.append(linkPopover)
+  toolbarOwners.set(linkPopover, editor.view.dom)
 
   const linkInput = linkPopover.querySelector<HTMLInputElement>('.ophx-link-popover__input')!
   const captionInput = linkPopover.querySelector<HTMLInputElement>('[name="caption"]')!
@@ -524,6 +530,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     </div>
   `
   popoverContainer.append(labelPopover)
+  toolbarOwners.set(labelPopover, editor.view.dom)
 
   const labelInput = labelPopover.querySelector<HTMLInputElement>('#ophx-label-name')!
   const labelChip = labelPopover.querySelector<HTMLElement>('.ophx-label-popover__chip')!
@@ -775,6 +782,7 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     closeLabelPopover()
     labelPopover.remove()
     host.replaceChildren()
+    toolbarOwners.delete(host)
     host.classList.remove('ophx-toolbar')
   }
 }

@@ -1114,3 +1114,20 @@ it('discards legacy wrapping but keeps the figure alignment and caption', async 
   expect(html).toContain('<figcaption>Map</figcaption></figure><p>After</p>')
   expect(await readZipEntryText(file, 'default.css')).not.toContain('data-ophx-wrap')
 })
+
+it('inserts a separate table in the empty paragraph created before another table', () => {
+  const toolbar = document.body.appendChild(document.createElement('div'))
+  const editor = create({ toolbar, content: '<p>Text</p>' + table })
+  const original = editor.state.doc.child(1)
+  editor.commands.setTextSelection(5)
+  editor.view.focus()
+  editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  expect(editor.state.doc.child(1).type.name).toBe('paragraph')
+  toolbar.querySelector<HTMLButtonElement>('[data-action="table"]')!.click()
+  document.querySelectorAll<HTMLButtonElement>('.ophx-table-popover__grid button')[12].click()
+  const { doc, selection } = editor.state
+  expect(doc.child(1).type.name).toBe('table')
+  expect(doc.child(1).firstChild!.childCount).toBe(3)
+  expect(doc.child(2).eq(original)).toBe(true)
+  expect(selection.$from.index(0)).toBe(1)
+})
