@@ -78,10 +78,15 @@ export class OphxTableView extends TableView {
     caption.append(field)
     let first = true
     field.onfocus = () => { first = true }
-    field.oninput = () => {
+    field.oninput = event => {
       if (!view.editable || view.dom.dataset.ophxMode === 'fill') return
       const pos = view.posAtDOM(this.table, 0) - 1
       if (view.state.doc.nodeAt(pos) !== this.node) return
+      // WebKit leaves a placeholder break after deletion, moving the caret before caption::before.
+      if (!(event as InputEvent).isComposing && field.childNodes.length === 1 && field.firstChild?.nodeName === 'BR') {
+        field.replaceChildren()
+        if (field.matches(':focus')) field.ownerDocument.getSelection()?.collapse(field, 0)
+      }
       const schema = view.state.schema
       const parsed = ModelParser.fromSchema(schema).parse(field, {
         topNode: schema.nodes.paragraph.create(), preserveWhitespace: true,

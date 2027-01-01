@@ -203,6 +203,20 @@ it('removes legacy labels in unnumbered sections and preserves ordinary caption 
   expect(instance.getHTML()).toContain('<caption>Таблица цен</caption>')
 })
 
+it('keeps the caret in the empty table caption after WebKit inserts a placeholder break', () => {
+  create(table.replace('<tbody>', '<caption>Цены</caption><tbody>'))
+  const field = edit()
+  field.replaceChildren(document.createElement('br'))
+  field.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }))
+  expect(field.childNodes).toHaveLength(0)
+  expect(document.activeElement).toBe(field)
+  expect(document.getSelection()?.anchorNode).toBe(field)
+  expect(document.getSelection()?.anchorOffset).toBe(0)
+  field.textContent = 'Итог'
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(instance.getHTML()).toContain('<caption>Итог</caption>')
+})
+
 it.each(['ctrlKey', 'metaKey'])('removes an existing caption on blur after %s+A and deletion', async modifier => {
   create(table.replace('<tbody>', '<caption><strong>Цены</strong></caption><tbody>'))
   const field = edit()
