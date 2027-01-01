@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.6 (2027-01-02)
+
+### Added
+
+- Open the link dialog with Ctrl+K or ⌘K. The shortcut works with Russian and English keyboard layouts and appears in the toolbar tooltip and shortcut reference.
+- Choose the built-in editor stylesheet or a document stylesheet in the Style panel.
+- Open earlier OPHX versions and preserve their version numbers in drafts and saved documents.
+
+### Changed
+
+- Refresh document contents on demand. Use the Contents command after editing headings or captions.
+- Export readable `document.html` while preserving significant whitespace and code blocks.
+- Write glossary captions as `<dlcaption>` and continue reading legacy `<dl><caption>` markup.
+- Render caption labels through CSS and remove empty captions on blur.
+- Update toolbar and search icons, simplify the table deletion menu and remove the Attributes tab. Element tooltips remain available.
+
+### Fixed
+
+- Preserve empty paragraphs while using the toolbar or inserting an image.
+- Use document styles for inline icons without rewriting the stylesheet.
+- Correct glossary caption caret placement, multiline borders and numbering in standalone HTML.
+
 ## 0.9.5 (2026-12-25)
 
 ### Added
