@@ -430,7 +430,6 @@
   flex: none;
   max-width: calc(100% - 34px);
 }
-.ophx-toolbar__stylesheet,
 .ophx-toolbar__style,
 .ophx-toolbar__button {
   box-sizing: border-box;
@@ -442,7 +441,6 @@
   cursor: pointer;
   transition: background-color .12s, border-color .12s;
 }
-.ophx-toolbar__stylesheet,
 .ophx-toolbar__style {
   appearance: none;
   min-width: 0;
@@ -452,21 +450,11 @@
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' stroke='%235d6475' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E") right 6px center no-repeat;
   text-overflow: ellipsis;
 }
-.ophx-toolbar__stylesheet { width: 144px; }
 .ophx-toolbar__style-wrap {
   position: relative;
   min-width: 0;
   width: 128px;
   display: inline-flex;
-}
-.ophx-toolbar__stylesheet + .ophx-toolbar__style-wrap { margin-left: 17px; }
-.ophx-toolbar__stylesheet + .ophx-toolbar__style-wrap::before {
-  content: "";
-  position: absolute;
-  left: -9px;
-  top: 3px;
-  height: 20px;
-  border-left: 1px solid #dce1e6;
 }
 .ophx-toolbar__style {
   display: inline-flex;
@@ -474,9 +462,7 @@
   width: 100%;
   text-align: left;
 }
-.ophx-toolbar__stylesheet:hover,
 .ophx-toolbar__style:hover { border-color: #aab4c3; }
-.ophx-toolbar__stylesheet:focus-visible,
 .ophx-toolbar__style:focus-visible,
 .ophx-toolbar__style-option:focus-visible {
   border-color: #a9b4ff;
@@ -571,7 +557,6 @@
   background: #eef2fb;
   border-color: #d7dff4;
 }
-.ophx-toolbar__stylesheet:disabled,
 .ophx-toolbar__button:disabled,
 .ophx-toolbar__style:disabled { opacity: 0.38; cursor: default; }
 .ophx-toolbar__button:focus-visible { outline: 2px solid #1e88c4; outline-offset: 2px; }
@@ -1134,6 +1119,7 @@
   pointer-events: none;
 }
 .ophx-panel__numbering select {
+  text-overflow: ellipsis;
   display: block;
   appearance: none;
   box-sizing: border-box;

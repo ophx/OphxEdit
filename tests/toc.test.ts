@@ -19,9 +19,10 @@ const contents = `<section data-type="toc">
 
 let instance: OphxEditor
 function create(content = '<p></p>') {
+  const panel = document.body.appendChild(document.createElement('div'))
   const toolbar = document.body.appendChild(document.createElement('div'))
   const element = document.body.appendChild(document.createElement('div'))
-  instance = new OphxEditor({ element, toolbar, content, locale: 'ru', editableStorageKey: null })
+  instance = new OphxEditor({ element, toolbar, panel, content, locale: 'ru', editableStorageKey: null })
   return instance.editor.view.dom
 }
 afterEach(() => {
@@ -210,7 +211,7 @@ it('applies display rules only to outline groups and preserves hidden links acro
   expect(display('p')).not.toBe('none')
   expect(display('ul:not([data-type])')).not.toBe('none')
   const saved = await instance.saveOphx()
-  const select = document.querySelector<HTMLSelectElement>('.ophx-toolbar__stylesheet')!
+  const select = document.querySelector<HTMLSelectElement>('select[name=stylesheet]')!
   select.value = 'full.css'
   select.dispatchEvent(new Event('change'))
   expect(display(tables)).not.toBe('none')

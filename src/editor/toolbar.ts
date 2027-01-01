@@ -1,5 +1,4 @@
 import { toolbarIcons } from './toolbar-icons.js'
-import { editorStylesheetName } from './document-styles.js'
 import { canClearFormatting, clearSelectedFormatting } from './text-formatting.js'
 import { mountTablePicker } from './table-picker.js'
 import { isParagraphEdit } from './paragraph-edit.js'
@@ -9,7 +8,6 @@ import { editTitleGroup } from './title-group.js'
 import { isTocSection } from './toc.js'
 import { insertOrUpdateToc } from './toc-command.js'
 import { navigateToId } from './navigation.js'
-import { documentProperties } from './document-properties.js'
 import { mountToolbarLayout } from './toolbar-layout.js'
 import { insertGlossary } from './glossary.js'
 import { editorShortcuts } from './shortcuts.js'
@@ -244,44 +242,8 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
   ownerDocument.addEventListener('click', outsideMenus)
 
   formatWrap.append(formatButton, formatMenu)
-  const properties = documentProperties.get(editor)
   const selectors = ownerDocument.createElement('div')
   selectors.className = 'ophx-toolbar__selectors'
-  const stylesheet = ownerDocument.createElement('select')
-  stylesheet.className = 'ophx-toolbar__stylesheet'
-  stylesheet.setAttribute('aria-label', locale.toolbar.stylesheet ?? 'CSS')
-  const editorStyle = ownerDocument.createElement('option')
-  editorStyle.textContent = locale.toolbar.editorStylesheet ?? 'Editor style'
-  const refreshStyles = () => {
-    if (!properties) return
-    const { styles, activeStylesheet } = properties.read()
-    stylesheet.replaceChildren()
-    editorStyle.value = editorStylesheetName(styles ?? {}) ?? 'add-default'
-    for (const name of Object.keys(styles ?? {})) {
-      if (name === editorStyle.value) continue
-      const option = ownerDocument.createElement('option')
-      option.value = name
-      option.textContent = name
-      stylesheet.append(option)
-    }
-    stylesheet.append(editorStyle)
-    stylesheet.value = activeStylesheet ?? ''
-    stylesheet.title = stylesheet.selectedOptions[0]?.textContent ?? ''
-  }
-  if (properties) {
-    refreshStyles()
-    stylesheet.addEventListener('change', () => {
-      const activeStylesheet = stylesheet.value
-      if (!canEditStructure(editor)) return refreshStyles()
-      if (activeStylesheet === 'add-default') {
-        properties.addDefaultStylesheet()
-      } else if (activeStylesheet && activeStylesheet !== properties.read().activeStylesheet) {
-        properties.write({ activeStylesheet })
-      }
-    })
-    editor.view.dom.addEventListener('ophx:propertieschange', refreshStyles)
-    selectors.append(stylesheet)
-  }
   selectors.append(formatWrap)
   tools.append(selectors)
 
@@ -697,7 +659,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
 
   const refresh = () => {
     const editable = canEditStructure(editor)
-    stylesheet.disabled = !editable
     formatButton.disabled = !editable
     for (const [action, button] of buttons) {
       button.disabled = !editable
@@ -765,7 +726,6 @@ export function mountToolbar(host: HTMLElement, editor: Editor, options: Toolbar
     insertDialogs.delete(editor)
     editor.view.dom.removeEventListener('keydown', closeStyleOnEscape)
     ownerDocument.removeEventListener('click', outsideMenus)
-    editor.view.dom.removeEventListener('ophx:propertieschange', refreshStyles)
     layout.destroy()
     editor.off('transaction', handleTransaction)
     editor.view.dom.removeEventListener('ophx:editablechange', refresh)

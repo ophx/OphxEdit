@@ -4,7 +4,8 @@ import { navigateTo } from './navigation.js'
 import { headingFormat, headingNumbers } from './heading-numbering.js'
 import { mountPanelResize } from './panel-resize.js'
 import { editorShortcuts } from './shortcuts.js'
-import { mountProperties } from './document-properties.js'
+import { editorStylesheetName } from './document-styles.js'
+import { documentProperties, mountProperties } from './document-properties.js'
 import { captionFormat, captionInfo, numberedCaption } from './caption-numbering.js'
 import { glossaryEntries, insertGlossary } from './glossary.js'
 import { closeHistory } from '@tiptap/pm/history'
@@ -122,12 +123,53 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
   const stylePane = ownerDocument.createElement('div')
   stylePane.className = 'ophx-panel__pane'
   stylePane.dataset.pane = 'style'
-  function numberingSelect(name: 'headingNumbering' | 'captionStyle' | 'figureStyle' | 'glossaryStyle', title: string) {
+  function styleSelect(title: string) {
     const label = ownerDocument.createElement('label')
     label.textContent = title
     const field = ownerDocument.createElement('span')
     field.className = 'ophx-panel__numbering'
     const select = ownerDocument.createElement('select')
+    field.append(select)
+    label.append(field)
+    stylePane.append(label)
+    return select
+  }
+  const styleProperties = documentProperties.get(editor)
+  const stylesheet = styleProperties ? styleSelect(locale.toolbar.stylesheet ?? 'CSS') : null
+  if (stylesheet) stylesheet.name = 'stylesheet'
+  const editorStyle = ownerDocument.createElement('option')
+  editorStyle.textContent = locale.toolbar.editorStylesheet ?? 'Editor style'
+  const refreshStyles = () => {
+    if (!styleProperties || !stylesheet) return
+    const { styles, activeStylesheet } = styleProperties.read()
+    stylesheet.replaceChildren()
+    editorStyle.value = editorStylesheetName(styles ?? {}) ?? 'add-default'
+    for (const name of Object.keys(styles ?? {})) {
+      if (name === editorStyle.value) continue
+      const option = ownerDocument.createElement('option')
+      option.value = name
+      option.textContent = name
+      stylesheet.append(option)
+    }
+    stylesheet.append(editorStyle)
+    stylesheet.value = activeStylesheet ?? ''
+    stylesheet.title = stylesheet.selectedOptions[0]?.textContent ?? ''
+  }
+  if (styleProperties && stylesheet) {
+    refreshStyles()
+    stylesheet.addEventListener('change', () => {
+      const activeStylesheet = stylesheet.value
+      if (!canEditStructure(editor)) return refreshStyles()
+      if (activeStylesheet === 'add-default') {
+        styleProperties.addDefaultStylesheet()
+      } else if (activeStylesheet && activeStylesheet !== styleProperties.read().activeStylesheet) {
+        styleProperties.write({ activeStylesheet })
+      }
+    })
+    editor.view.dom.addEventListener('ophx:propertieschange', refreshStyles)
+  }
+  function numberingSelect(name: 'headingNumbering' | 'captionStyle' | 'figureStyle' | 'glossaryStyle', title: string) {
+    const select = styleSelect(title)
     select.name = name
     const t = locale.toolbar
     const headings = name === 'headingNumbering'
@@ -149,9 +191,6 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
       if (headings) tr.setDocAttribute('headingCounters', null)
       editor.view.dispatch(tr)
     }
-    field.append(select)
-    label.append(field)
-    stylePane.append(label)
     return select
   }
   const headingSelect = numberingSelect('headingNumbering', locale.toolbar.headingNumbering!)
@@ -165,6 +204,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     figureSelect.value = attrs.figureStyle?.slice(3) ?? ''
     glossarySelect.value = attrs.glossaryStyle?.slice(3) ?? ''
     glossarySelect.disabled = figureSelect.disabled = captionSelect.disabled = !canEditStructure(editor)
+    if (stylesheet) stylesheet.disabled = captionSelect.disabled
     headingSelect.disabled = captionSelect.disabled || !attrs.stylesheet
   }
   syncStyle()
@@ -493,6 +533,7 @@ export function mountPanel(host: HTMLElement, editor: Editor, options: PanelOpti
     delete host.dataset.collapsed
     unmountHints()
     unmountProperties()
+    editor.view.dom.removeEventListener('ophx:propertieschange', refreshStyles)
     editor.off('transaction', syncStyle)
     editor.off('transaction', refresh)
     host.classList.remove('ophx-panel')

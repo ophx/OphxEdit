@@ -17,7 +17,10 @@ it('previews archive alternatives and saves the selected style', async () => {
     const input = document.querySelector<HTMLInputElement>('#file-input')!
     Object.defineProperty(input, 'files', { value: [toOphxFile(blob, 'example.ophx')] })
     input.dispatchEvent(new Event('change'))
-    const picker = () => document.querySelector<HTMLSelectElement>('#toolbar .ophx-toolbar__stylesheet')!
+    const picker = () => document.querySelector<HTMLSelectElement>('#panel [data-pane=style] select[name=stylesheet]')!
+    expect(document.querySelector('#toolbar select')).toBeNull()
+    expect(document.querySelector('#toolbar .ophx-toolbar__style')).toBeTruthy()
+    document.querySelector<HTMLButtonElement>('#panel [data-tab=style]')!.click()
     let select = picker()
     await vi.waitFor(() => expect(Array.from(select.options, o => o.value)).toEqual([...Object.keys(styles), 'add-default']))
     const titleField = () => document.querySelector<HTMLInputElement>('#panel input[name=title]')!
@@ -59,12 +62,12 @@ it('previews archive alternatives and saves the selected style', async () => {
   }
 })
 
-it('isolates toolbar styles, tracks changes and resets the selection on replacement', async () => {
-  document.body.innerHTML = '<div id="bar"></div><div id="first"></div><div id="second"></div><p>Host</p>'
-  const first = new OphxEditor({ element: '#first', toolbar: '#bar', content: '<p>First</p>' })
+it('isolates panel styles, tracks changes and resets the selection on replacement', async () => {
+  document.body.innerHTML = '<div id="panel"></div><div id="first"></div><div id="second"></div><p>Host</p>'
+  const first = new OphxEditor({ element: '#first', panel: '#panel', content: '<p>First</p>' })
   const second = new OphxEditor({ element: '#second', content: '<p>Second</p>' })
   try {
-    const select = document.querySelector<HTMLSelectElement>('#bar .ophx-toolbar__stylesheet')!
+    const select = document.querySelector<HTMLSelectElement>('#panel select[name=stylesheet]')!
     expect(select.value).toBe('default.css')
     const styles = { 'a.css': '', 'b.css': 'body, p { color: red }' }
     await first.loadOphx(await exportOphx('<p>First</p>', { styles, activeStylesheet: null }))
@@ -103,9 +106,9 @@ it('leaves numbering to the selected heading style in all demo contracts', async
 })
 
 it('adds the built-in stylesheet to an old archive without overwriting existing styles', async () => {
-  document.body.innerHTML = '<div id="bar"></div><div id="editor"></div>'
-  const instance = new OphxEditor({ element: '#editor', toolbar: '#bar', locale: 'ru' })
-  const select = document.querySelector<HTMLSelectElement>('#bar .ophx-toolbar__stylesheet')!
+  document.body.innerHTML = '<div id="panel"></div><div id="editor"></div>'
+  const instance = new OphxEditor({ element: '#editor', panel: '#panel', locale: 'ru' })
+  const select = document.querySelector<HTMLSelectElement>('#panel select[name=stylesheet]')!
   const pick = (name: string) => {
     select.value = name
     select.dispatchEvent(new Event('change'))

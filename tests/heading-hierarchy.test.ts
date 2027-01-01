@@ -254,7 +254,7 @@ it('preserves the last generated labels across stylesheet changes and export', a
     'plain.css': 'h2 { color: red }',
   }
   instance.setContent('<p>Start</p><h2>A</h2><h3>B</h3><h2>C</h2><h3>D</h3>', { styles })
-  const select = document.querySelector<HTMLSelectElement>('.ophx-toolbar__stylesheet')!
+  const select = document.querySelector<HTMLSelectElement>('select[name=stylesheet]')!
   const format = document.querySelector<HTMLSelectElement>('select[name=headingNumbering]')!
   const switchTo = (name: string) => {
     select.value = name
@@ -293,7 +293,7 @@ it('saves heading changes per file and restores the active CSS on reload', async
     field.value = value
     field.dispatchEvent(new Event('change'))
   }
-  const style = '.ophx-toolbar__stylesheet'
+  const style = 'select[name=stylesheet]'
   const format = 'select[name=headingNumbering]'
   expect(numbers()).toEqual([undefined, undefined])
   choose(format, 'decimal')
