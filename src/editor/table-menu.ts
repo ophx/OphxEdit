@@ -290,10 +290,6 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
   }
 
   function appendTableActions(targetRow?: number) {
-    const rect = selectedRect(editor.state)
-    const rows = rect.bottom - rect.top
-    const columns = rect.right - rect.left
-    const count = (label: string, n: number) => n > 1 ? label + ' × ' + n : label
     const header = headerState(editor.state, targetRow)!
     menu.append(doc.createElement('hr'))
     command('toggleHeaderRow', t.headerRow, header.available, () => {
@@ -310,8 +306,8 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
       item('addColumnBefore', t.addColumnBefore!, true),
       item('addColumnAfter', t.addColumn, true))
     submenu(t.deleteGroup!,
-      item('deleteRow', count(t.deleteRow, rows), editor.can().deleteRow()),
-      item('deleteColumn', count(t.deleteColumn, columns), editor.can().deleteColumn()),
+      item('deleteColumn', t.cols, editor.can().deleteColumn()),
+      item('deleteRow', t.rows, editor.can().deleteRow()),
       item('deleteTable', t.deleteTable!, editor.can().deleteTable()))
   }
 

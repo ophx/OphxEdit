@@ -64,7 +64,7 @@ it('opens under the pointer and targets the clicked cell rather than the old car
   expect(open(3)).toBe(true)
   expect(menu()!.style.left).toBe('97px')
   expect(menu()!.style.top).toBe('81px')
-  expect(button('deleteRow').textContent).toBe('Удалить строку')
+  expect(button('deleteRow').textContent).toBe('Строки')
   button('deleteRow').click()
   expect(rows()).toEqual([['A', 'B']])
   expect(menu()).toBeNull()
@@ -116,7 +116,7 @@ it('updates the header checkbox and closes on Escape or an outside pointer', () 
   expect(button('toggleHeaderRow').getAttribute('aria-checked')).toBe('false')
   open(1)
   expect(button('toggleHeaderRow').getAttribute('aria-checked')).toBe('true')
-  expect(button('deleteTable').textContent).toBe('Delete table')
+  expect(button('deleteTable').textContent).toBe('Table')
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   expect(menu()).toBeNull()
   open()
@@ -230,7 +230,7 @@ it('navigates into and out of a submenu with the keyboard', () => {
   const trigger = document.activeElement!
   expect(trigger.textContent).toBe('Удалить')
   key(trigger, 'ArrowRight')
-  expect(document.activeElement).toBe(button('deleteRow'))
+  expect(document.activeElement).toBe(button('deleteColumn'))
   key(document.activeElement!, 'ArrowLeft')
   expect(document.activeElement).toBe(trigger)
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
@@ -737,8 +737,7 @@ it.each([
   select(10, 5)
   open(6)
   expect(button('deleteTable').disabled).toBe(true)
-  if (action.startsWith('add')) expect(button(action).textContent).not.toContain('×')
-  else expect(button(action).textContent).toContain('× 2')
+  expect(button(action).textContent).not.toContain('×')
   button(action).click()
   const result = () => rows().map(row => row.map(value => value || '-').join(''))
   expect(result()).toEqual(expected)
@@ -749,13 +748,27 @@ it.each([
   expect(result()).toEqual(expected)
 })
 
-it('counts axes independently and blocks deleting the whole table from a partial range', () => {
+it.each([
+  ['columns', 1, 14, 'deleteColumn'],
+  ['rows', 4, 11, 'deleteRow'],
+  ['table', 0, 15, 'deleteTable'],
+] as const)('enables only the matching delete command for selected %s', (_, from, to, enabled) => {
+  create({ content: grid })
+  select(from, to)
+  open(from)
+  const commands = Array.from(button('deleteColumn').parentElement!.querySelectorAll('button'))
+  expect(commands.map(command => command.textContent)).toEqual(['Столбцы', 'Строки', 'Таблицу'])
+  expect(commands.filter(command => !command.disabled)).toEqual([button(enabled)])
+})
+
+it('allows deleting either axis but not the whole table from a partial range', () => {
   const editor = create({ content: grid })
   select(0, 9)
   expect(editor.commands.deleteTable()).toBe(false)
   open()
-  expect(button('deleteRow').textContent).toContain('× 3')
-  expect(button('deleteColumn').textContent).toContain('× 2')
+  expect(button('deleteRow').disabled).toBe(false)
+  expect(button('deleteColumn').disabled).toBe(false)
+  expect(button('deleteTable').disabled).toBe(true)
   button('addRowAfter').click()
   expect(rows()).toHaveLength(5)
   select(0, 19)
