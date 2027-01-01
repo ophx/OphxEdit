@@ -1,5 +1,3 @@
-import { withoutBrowserGlossaries } from './glossary-markup.js'
-import { withoutIconFallback } from './document-styles.js'
 import type { Node } from '@tiptap/pm/model'
 import { captionFormat, captionInfo, numberedCaption } from './caption-numbering.js'
 import { headingNumbers } from './heading-numbering.js'
@@ -26,9 +24,4 @@ export function tocLabels(doc: Node, lang: string) {
     return !node.isTextblock
   })
   return prefixes
-}
-
-// Read legacy generated suffixes without changing the archived source.
-export function numberingCss(css: string) {
-  return withoutIconFallback(withoutBrowserGlossaries(css))
 }

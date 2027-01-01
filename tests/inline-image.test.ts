@@ -77,7 +77,7 @@ it('keeps a leading icon and its label in a single paragraph across OPHX reloads
   check()
 })
 
-it('sizes existing inline icons when the linked default.css has no image styles', async () => {
+it('preserves active and alternative styles when reopening imported icons', async () => {
   create()
   const styles = { 'default.css': 'body { font-size: 14px }', 'print.css': 'p { color: black }' }
   const html = '<p>Text <img src="mark.png" width="280"> after</p>' +
@@ -85,13 +85,27 @@ it('sizes existing inline icons when the linked default.css has no image styles'
   await instance.loadOphx(await exportOphx(html, { styles, assets: { 'mark.png': bytes } }))
   const saved = await instance.loadOphx(await instance.saveOphx())
   expect(saved.activeStylesheet).toBe('default.css')
-  expect(saved.styles['print.css']).toBe(styles['print.css'])
-  const css = saved.styles['default.css']
-  expect(css).toContain(styles['default.css'])
+  expect(saved.styles).toEqual(styles)
+  expect((await importOphx(await instance.saveOphx())).styles).toEqual(styles)
+})
+
+it('keeps CSS unchanged when inserting and removing an inline icon', async () => {
+  const editor = create()
+  const styles = { 'main.css': 'p { color: red }\r\n', 'print.css': 'p { color: black }' }
+  await instance.loadOphx(await exportOphx('<p>Text</p>', { styles }))
+  editor.commands.insertContentAt(1, { type: 'inlineImage', attrs: { src: 'https://example.org/icon.png' } })
+  expect(editor.state.doc.firstChild!.firstChild!.type.name).toBe('inlineImage')
+  expect((await importOphx(await instance.saveOphx())).styles).toEqual(styles)
+  editor.commands.deleteRange({ from: 1, to: 2 })
+  expect(editor.getHTML()).toBe('<p>Text</p>')
+  expect((await importOphx(await instance.saveOphx())).styles).toEqual(styles)
+})
+
+it('ships inline icon sizing in the default stylesheet even without icons', async () => {
+  create('<p>Text</p>')
+  const css = await readZipEntryText(await instance.saveOphx(), 'default.css')
   expect(css).toContain('img:not(figure > img)')
-  expect(css).toContain('width: auto')
   expect(css).toContain('height: 1em')
-  expect((await importOphx(await instance.saveOphx())).styles).toEqual(saved.styles)
 })
 
 it('places the caret on either side of a leading icon and joins paragraphs on Backspace', () => {

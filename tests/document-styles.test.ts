@@ -131,3 +131,32 @@ it('uses OPHX document typography and compact table cells with the built-in styl
   expect(view.css()).toContain('font:revert')
   view.destroy()
 })
+
+it('applies image presentation from the active sheet only to document icons', () => {
+  const view = preview()
+  view.surface.innerHTML = '<p><img width="32"><img class="ProseMirror-separator"></p><div class="ophx-image-node"><img></div>'
+  const [icon, separator, figure] = view.surface.querySelectorAll('img')
+  view.update('p, img { display: inline-block } p img { height: 24px !important; object-fit: cover; object-position: 25% 75% }')
+  const style = getComputedStyle(icon)
+  expect(style.display).toBe('inline-block')
+  expect(style.height).toBe('24px')
+  expect(style.objectFit).toBe('cover')
+  expect(style.objectPosition).toBe('25% 75%')
+  expect(view.css()).toContain('24px !important')
+  for (const other of [separator, figure, view.surface.querySelector('p')!]) {
+    expect(getComputedStyle(other).display).not.toBe('inline-block')
+  }
+  view.update('p { color: blue }')
+  expect(getComputedStyle(icon).height).not.toBe('24px')
+  expect(icon.getAttribute('width')).toBe('32')
+})
+
+it('uses the document template for default inline icon sizing', () => {
+  const view = preview()
+  view.surface.innerHTML = '<p><img></p>'
+  view.update(defaultDocumentStyles()['default.css'])
+  const style = getComputedStyle(view.surface.querySelector('img')!)
+  expect(style.height).toBe(style.fontSize)
+  expect(style.objectFit).toBe('contain')
+  expect(view.css()).toMatch(/img:not\(figure > img\)[^{]*\{[^}]*vertical-align:\s*middle/)
+})

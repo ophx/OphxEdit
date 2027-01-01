@@ -4,7 +4,6 @@ import { normalizeClipboardHTML } from './clipboard-html.js'
 import { tableClipboardSlice, tableClipboardText } from './table-clipboard.js'
 import { pickerImageHandlers, imageFiles, mountImageDrop, pasteImages } from './image-paste.js'
 import { OphxDocumentRoot, OphxDocumentTitle, OphxHgroup } from './title-group.js'
-import { numberingCss } from './toc-numbering.js'
 import { focusSection } from './section-focus.js'
 import { navigateToId } from './navigation.js'
 import { anchorId } from './link-caption.js'
@@ -12,7 +11,7 @@ import { normalizeContents, tocNodes } from './toc.js'
 import { EditorState, type Transaction } from '@tiptap/pm/state'
 import { Schema } from '@tiptap/pm/model'
 import { closeHistory, history } from '@tiptap/pm/history'
-import { upgradeGlossaryCaptions } from './glossary-markup.js'
+import { upgradeGlossaryCaptions, withoutBrowserGlossaries } from './glossary-markup.js'
 import { documentProperties } from './document-properties.js'
 import { mountGlossarySuggestions } from './glossary-suggestions.js'
 import { glossaryFields, glossaryList } from './glossary.js'
@@ -22,7 +21,7 @@ import { mountTableMenu } from './table-menu.js'
 import { mountTablePrinting } from './table-header.js'
 import { clearSelectedFormatting, OphxAbbreviation, OphxCode, OphxCodeBlock, TextSources, inlineTextMarks } from './text-formatting.js'
 import { VideoPreview } from './video-preview.js'
-import { defaultDocumentStyles, mountDocumentPreview, sourceStyles, withIconFallback } from './document-styles.js'
+import { defaultDocumentStyles, mountDocumentPreview } from './document-styles.js'
 import { Editor, type Content, type EditorOptions } from '@tiptap/core'
 import { StarterKit } from '@tiptap/starter-kit'
 import { Underline } from '@tiptap/extension-underline'
@@ -191,22 +190,9 @@ export class OphxEditor {
   private readonly preview: ReturnType<typeof mountDocumentPreview>
   private archiveDefaults: OphxExportOptions
 
-  private documentStyles(options: OphxExportOptions) {
-    const styles = { ...options.styles }
-    const name = options.activeStylesheet
-    if (!name || !Object.hasOwn(styles, name)) return styles
-    let hasIcon = false
-    this.editor.state.doc.descendants(node => {
-      if (node.type.name === 'inlineImage') hasIcon = true
-      return !hasIcon
-    })
-    if (hasIcon) styles[name] = withIconFallback(styles[name])
-    return styles
-  }
-
   private selectStylesheet(name: string) {
     if (!Object.hasOwn(this.archiveDefaults.styles ?? {}, name)) return
-    const css = numberingCss(this.archiveDefaults.styles![name])
+    const css = withoutBrowserGlossaries(this.archiveDefaults.styles![name])
     const { format, counters } = readHeadingStyle(css)
     const captions = readCaptionStyles(css)
     const tr = closeHistory(this.editor.state.tr)
@@ -285,7 +271,7 @@ export class OphxEditor {
   }
 
   constructor(options: OphxEditorOptions) {
-    const styles: Record<string, string> = options.styles && Object.keys(options.styles).length ? sourceStyles(options.styles) : defaultDocumentStyles()
+    const styles: Record<string, string> = options.styles && Object.keys(options.styles).length ? { ...options.styles } : defaultDocumentStyles()
     this.initialStyles = { styles, activeStylesheet: Object.keys(styles)[0] }
     this.archiveDefaults = this.initialStyles
     this.locale = resolveLocale(options.locale, options.translations)
@@ -467,7 +453,7 @@ export class OphxEditor {
     const normalized = normalizeContents(this.editor.state)
     if (normalized) this.editor.view.dispatch(normalized.setMeta('addToHistory', false).setMeta('preventUpdate', true))
     const initialName = this.initialStyles.activeStylesheet!
-    const initialCss = numberingCss(styles[initialName])
+    const initialCss = withoutBrowserGlossaries(styles[initialName])
     const initialHeading = readHeadingStyle(initialCss)
     const initial = this.editor.state.tr.setDocAttribute('stylesheet', initialName)
     if (options.styles && Object.keys(options.styles).length) {
@@ -498,7 +484,7 @@ export class OphxEditor {
     this.preview = mountDocumentPreview(this.editor.view.dom)
     this.refreshStyles()
     documentProperties.set(this.editor, {
-      read: () => ({ ...this.archiveDefaults, styles: this.documentStyles(this.archiveDefaults) }),
+      read: () => ({ ...this.archiveDefaults, styles: { ...this.archiveDefaults.styles } }),
       addDefaultStylesheet: () => {
         const styles = this.archiveDefaults.styles ?? {}
         const names = new Set(Object.keys(styles).map(name => name.toLowerCase()))
@@ -715,7 +701,7 @@ export class OphxEditor {
   }
 
   setContent(content: Content, options: OphxSetContentOptions = {}): void {
-    const styles = options.styles && sourceStyles(options.styles)
+    const styles = options.styles && { ...options.styles }
     const names = Object.keys(styles ?? {})
     const active = options.activeStylesheet === undefined ? names[0] : options.activeStylesheet
     if (active != null && !names.includes(active)) throw new Error('Unknown document stylesheet')
@@ -733,7 +719,7 @@ export class OphxEditor {
     }
     const emitUpdate = options.emitUpdate ?? false
     const name = this.archiveDefaults.activeStylesheet
-    const css = numberingCss(name ? this.archiveDefaults.styles?.[name] ?? '' : '')
+    const css = withoutBrowserGlossaries(name ? this.archiveDefaults.styles?.[name] ?? '' : '')
     const useJson = !names.length && typeof content === 'object' && !Array.isArray(content)
     const stored = useJson ? content?.attrs : readCaptionStyles(css)
     const captionStyle = options.captionStyle !== undefined ? options.captionStyle : stored?.captionStyle ?? null
@@ -917,8 +903,8 @@ export class OphxEditor {
           reason: 'documentChanged',
         })
       }
-      const linked = editorStyles(sourceStyles(document.styles), document.activeStylesheet)
-      const css = numberingCss(linked.styles[linked.activeStylesheet])
+      const linked = editorStyles({ ...document.styles }, document.activeStylesheet)
+      const css = withoutBrowserGlossaries(linked.styles[linked.activeStylesheet])
       this.archiveDefaults = {
         specVersion: document.specVersion,
         language: document.language,
@@ -958,7 +944,6 @@ export class OphxEditor {
   /** Create an .ophx archive Blob; callers can persist it or pass it to downloadBlob(). */
   saveOphx(options: OphxExportOptions = {}): Promise<Blob> {
     const merged = mergeArchiveDefaults(this.archiveDefaults, options)
-    merged.styles = this.documentStyles(merged)
     return exportOphx(this.getHTML(), merged).catch((error: unknown) => {
       this.emitError('export', 'EXPORT_FAILED', error instanceof Error ? error.message : String(error))
       throw error

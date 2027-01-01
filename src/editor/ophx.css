@@ -203,20 +203,6 @@
   outline: 2px solid #5868d9;
   outline-offset: 2px;
 }
-.ophx-editor-surface img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.ophx-editor-surface img:not(.ProseMirror-separator, .ophx-image-node img) {
-  display: inline;
-  width: auto;
-  height: 1em;
-  object-fit: contain;
-  vertical-align: middle;
-  border-radius: 0;
-}
 .ophx-editor-surface[contenteditable="true"] img:not(.ProseMirror-separator, .ophx-image-node img, a img) {
   cursor: text;
 }

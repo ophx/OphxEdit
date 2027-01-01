@@ -11,37 +11,10 @@ export function editorStylesheetName(styles: Record<string, string>) {
   return Object.keys(styles).find(name => /^default\d*\.css$/i.test(name) && styles[name].startsWith(defaultCss))
 }
 
-// A linked stylesheet may predate inline icons. A low-priority layer overrides
-// HTML width/height hints while leaving the author's unlayered rules in control.
-const iconFallback = `
-@layer ophx-inline-icons {
-  :where(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, dlcaption, caption, figcaption) img:not(figure > img) {
-    display: inline;
-    width: auto;
-    height: 1em;
-    object-fit: contain;
-    vertical-align: middle;
-  }
-}
-`
-
-export function withoutIconFallback(css: string) {
-  return css.endsWith(iconFallback) ? css.slice(0, -iconFallback.length) : css
-}
-
-export function withIconFallback(css: string) {
-  return css.startsWith(defaultCss) || css.endsWith(iconFallback)
-    ? css : css + iconFallback
-}
-
-export function sourceStyles(styles: Record<string, string>) {
-  return Object.fromEntries(Object.entries(styles).map(([name, css]) => [name, withoutIconFallback(css)]))
-}
-
 let nextPreview = 0
 
 // Keep positioning, generated content and external resources out of the preview.
-const appearance = /^(?:color|background-color|font(?:-family|-size|-style|-weight|-variant)?|line-height|letter-spacing|word-spacing|text-(?:align|decoration(?:-line|-color|-style|-thickness)?|indent|transform)|vertical-align|overflow-wrap|word-break|list-style-(?:type|position)|caption-side|border-(?:collapse|spacing)|box-sizing)$/
+const appearance = /^(?:color|background-color|font(?:-family|-size|-style|-weight|-variant)?|line-height|letter-spacing|word-spacing|text-(?:align|decoration(?:-line|-color|-style|-thickness)?|indent|transform)|object-fit|object-position|vertical-align|overflow-wrap|word-break|list-style-(?:type|position)|caption-side|border-(?:collapse|spacing)|box-sizing)$/
 const spacing = /^(?:margin|padding)(?:-(?:top|right|bottom|left|(?:block|inline)(?:-start|-end)?))?$/
 const border = /^border(?:-(?:top|right|bottom|left|(?:block|inline)(?:-start|-end)?))?(?:-width|-style|-color|-radius)?$/
 const size = /^(?:min-|max-)?(?:width|height)$/
@@ -81,6 +54,8 @@ function scopedSelectors(text: string, scope: string) {
 function previewDeclarations(source: CSSStyleDeclaration, target: CSSStyleDeclaration, prefix: string) {
   target.cssText = ''
   const properties = new Set(Array.from(source))
+  // Some CSSOM implementations enumerate vertical-align as three baseline longhands.
+  if (source.getPropertyValue('vertical-align')) properties.add('vertical-align')
   // CSSOM expands shorthands into longhands with empty values for var().
   for (const key of ['margin', 'padding', 'border', 'border-color', 'border-width', 'font',
     'border-left', 'border-right', 'border-top', 'border-bottom', 'padding-inline', 'padding-block',
@@ -94,7 +69,7 @@ function previewDeclarations(source: CSSStyleDeclaration, target: CSSStyleDeclar
     if (!value || /[{};\\]|(?:url|image-set|attr)\s*\(/i.test(value)) continue
     // Keep document variables separate from the editor's own --ophx-* controls.
     const local = value.replace(/var\(\s*--/gi, 'var(' + prefix)
-    target.setProperty(variable ? prefix + key.slice(2) : key, local)
+    target.setProperty(variable ? prefix + key.slice(2) : key, local, source.getPropertyPriority(key))
   }
   return target.cssText
 }
@@ -129,8 +104,13 @@ export function mountDocumentPreview(surface: HTMLElement) {
         const values = previewDeclarations(declarations, target, `--doc-${id}-`)
         if (values) rules.push(selectors.join(',') + '{' + values + '}')
         const display = declarations.getPropertyValue('display').trim().toLowerCase()
+        const priority = declarations.getPropertyPriority('display') ? ' !important' : ''
+        // Only apply display to document icons, never to editor controls or resize handles.
+        if (['inline', 'inline-block', 'block', 'none', 'initial', 'unset', 'revert'].includes(display)) {
+          const icons = selectors.map(selector => selector + ':where(img:not(.ophx-image-node img, .ProseMirror-separator))')
+          rules.push(icons.join(',') + '{display:' + display + priority + '}')
+        }
         if (['none', 'block', 'revert', 'initial', 'unset'].includes(display)) {
-          const priority = declarations.getPropertyPriority('display') ? ' !important' : ''
           const targets = selectors.map(selector => selector + tocTarget)
           rules.push(targets.join(',') + '{display:' + display + priority + '}')
         }
