@@ -259,11 +259,20 @@
 .ophx-editor-surface :is(td, th) :is(p, ul, ol) { margin: 0; }
 .ophx-editor-surface th { font-weight: 600; text-align: left; }
 .ophx-editor-surface :is(td, th).selectedCell {
+  position: relative;
   background-image: linear-gradient(#1e88c426, #1e88c426);
   --ophx-edge-top: transparent;
   --ophx-edge-right: transparent;
   --ophx-edge-bottom: transparent;
   --ophx-edge-left: transparent;
+}
+/* Span collapsed grid lines so adjacent selection edges meet. */
+.ophx-editor-surface :is(td, th).selectedCell[data-ophx-selection]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  pointer-events: none;
   box-shadow: inset 0 2px var(--ophx-edge-top), inset -2px 0 var(--ophx-edge-right),
     inset 0 -2px var(--ophx-edge-bottom), inset 2px 0 var(--ophx-edge-left);
 }
