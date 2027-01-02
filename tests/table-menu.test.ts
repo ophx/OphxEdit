@@ -90,6 +90,21 @@ it.each([
   expect(rows()).toEqual([['A', 'B'], ['C', 'D']])
 })
 
+it('moves focus into the context menu only for a retained cell selection', () => {
+  const editor = create()
+  editor.view.focus()
+  select(0, 1)
+  open(1)
+  expect(menu()!.contains(document.activeElement)).toBe(true)
+  expect(editor.view.dom.querySelectorAll('.selectedCell')).toHaveLength(2)
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  expect(menu()).toBeNull()
+  expect(document.activeElement).toBe(editor.view.dom)
+  open(2)
+  expect(menu()!.contains(document.activeElement)).toBe(false)
+  expect(button('mergeCells').disabled).toBe(true)
+})
+
 it('retains the range inside a selection and resets it on another cell', () => {
   create()
   select(0, 1)

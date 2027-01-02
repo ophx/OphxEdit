@@ -386,7 +386,10 @@ export function mountTableMenu(editor: Editor, container: HTMLElement | ShadowRo
         buttons[next]?.focus()
       } else if (event.key === 'Tab') close()
     }, { capture: true, signal })
-    if (keyboard) menu.querySelector<HTMLButtonElement>(':scope > button:enabled')?.focus()
+    // WebKit can collapse the cell selection after contextmenu and immediately close the menu.
+    if (keyboard || (kind === 'table' && state.selection instanceof CellSelection)) {
+      menu.querySelector<HTMLButtonElement>(':scope > button:enabled')?.focus({ preventScroll: true })
+    }
   }
 
   function hasSelectedText(event?: MouseEvent) {
