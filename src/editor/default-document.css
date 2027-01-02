@@ -203,6 +203,10 @@ figure {
   margin: 0;
 }
 
+figure:has(> figcaption:last-child) + :is(figure, img, div:has(> img)) {
+  margin-block-start: 0.8em;
+}
+
 body :is(img, video) { max-width: 100%; height: auto; }
 body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, dlcaption, caption, figcaption) img:not(figure > img) {
   width: auto;
