@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.8 (2027-01-02)
+
+### Fixed
+
+- Preserve the selected table cells when opening the context menu in WebKit.
+- Add space between a figure caption and the next image in the default document stylesheet.
+- Wrap long captions to the image width so they move with the image when its alignment changes.
+
 ## 0.9.7 (2027-01-02)
 
 ### Fixed
