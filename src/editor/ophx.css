@@ -902,6 +902,11 @@
 
 .ophx-editor-surface video { max-width: 100%; }
 .ophx-editor-surface figure[data-align] { width: fit-content; max-width: 100%; margin-inline: 0; }
+/* Size the figure from its image, then wrap the caption within that width. */
+.ophx-editor-surface figure[data-align]:has(> .ophx-image-node) > figcaption {
+  contain: inline-size;
+  overflow-wrap: anywhere;
+}
 .ophx-editor-surface figure[data-align="center"] { margin-inline: auto; }
 .ophx-editor-surface figure[data-align="right"] { margin-left: auto; }
 .ophx-editor-surface figure[data-align] > .ophx-image-node { margin-inline: 0; }

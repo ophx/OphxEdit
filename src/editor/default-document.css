@@ -220,6 +220,11 @@ body :is(p, h1, h2, h3, h4, h5, h6, dt, dd, dthd, ddhd, dlcaption, caption, figc
   body :is(tr, figure) { break-inside: avoid; }
 }
 body figure[data-align] { width: fit-content; max-width: 100%; margin-inline: 0; }
+/* Size the figure from its image, then wrap the caption within that width. */
+body figure[data-align]:has(> img) > figcaption {
+  contain: inline-size;
+  overflow-wrap: anywhere;
+}
 body figure[data-align="center"] { margin-inline: auto; }
 body figure[data-align="right"] { margin-left: auto; }
 body figure[data-align] > img { margin-inline: 0; display: block; }
