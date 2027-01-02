@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.7 (2027-01-02)
+
+### Fixed
+
+- Keep the selection outline continuous across table grid lines.
+- Keep the caret after the table caption prefix in WebKit when the last character is deleted.
+
 ## 0.9.6 (2027-01-02)
 
 ### Added
